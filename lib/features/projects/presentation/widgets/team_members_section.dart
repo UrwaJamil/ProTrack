@@ -134,7 +134,12 @@ class _MemberRow extends ConsumerWidget {
     final name = profile?.name ?? 'Unknown user';
 
     return ListTile(
-      leading: UserAvatar(uid: uid, name: profile?.name ?? '', size: 40),
+      leading: UserAvatar.maybeUser(
+        profile,
+        uid: uid,
+        name: profile?.name ?? '',
+        size: 40,
+      ),
       title: Row(
         children: [
           Flexible(

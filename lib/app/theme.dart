@@ -13,15 +13,19 @@ class AppPalette {
   static const accentLight = Color(0xFF4A6B8A);
   static const accentDark = Color(0xFF8FB4D9);
   static const backgroundLight = Color(0xFFF7F9FC);
+  /// Behind the logo mark in both modes (`AppColors.logoTile`).
   static const backgroundDark = Color(0xFF121826);
+
+  /// The dark page background (dark scaffold / `surfaceContainer`).
+  static const pageDark = Color(0xFF0E1826);
   static const surfaceLight = Color(0xFFFFFFFF);
-  static const surfaceDark = Color(0xFF1B2333);
+  static const surfaceDark = Color(0xFF131F30);
   static const borderLight = Color(0xFFE1E7EF);
   static const borderDark = Color(0xFF2A3447);
   static const textPrimaryLight = Color(0xFF1A2433);
-  static const textPrimaryDark = Color(0xFFEDF1F7);
+  static const textPrimaryDark = Color(0xFFF2F5F8);
   static const textSecondaryLight = Color(0xFF64748B);
-  static const textSecondaryDark = Color(0xFF94A3B8);
+  static const textSecondaryDark = Color(0xFF9FB0C2);
   static const successLight = Color(0xFF16A34A);
   static const successDark = Color(0xFF4ADE80);
   static const errorLight = Color(0xFFDC2626);
@@ -31,6 +35,452 @@ class AppPalette {
   // passwords and Blocked task badges.
   static const warningLight = Color(0xFFB45309);
   static const warningDark = Color(0xFFFBBF24);
+
+  // Home screen accents (approved Stitch design): coral for count badges,
+  // yellow / mint / sky behind the Leave, Create and Completed boxes, with
+  // their light-mode pastel tints.
+  static const coral = Color(0xFFFF7A6B);
+  static const yellow = Color(0xFFFFC93C);
+  static const mint = Color(0xFF4CD6A8);
+  static const sky = Color(0xFF5BB8F0);
+  static const yellowTint = Color(0xFFFFF3C4);
+  static const mintTint = Color(0xFFD8F5EA);
+  static const skyTint = Color(0xFFDCEFFC);
+  /// Light Home box subtitles (titles / buttons use primaryLight).
+  static const homeBoxSubtitle = Color(0xFF5B6B7D);
+
+  // Dark Home design (approved Stitch design; close estimates).
+  /// The brand secondary: the selected filter chip in dark mode.
+  static const secondaryUi = Color(0xFF93AFC6);
+  static const navInactiveDark = Color(0xFF7F92A6);
+  static const navIndicatorDark = Color(0xFF1F3047);
+  static const coralDark = Color(0xFFFF6B5B);
+  /// Card / toggle border: rgba(147,175,198,0.18); chips: 0.25.
+  static const hairlineDark = Color(0x2E93AFC6);
+  static const chipBorderDark = Color(0x4093AFC6);
+  /// App bar / bottom bar hairline: rgba(255,255,255,0.08).
+  static const chromeHairlineDark = Color(0x14FFFFFF);
+  /// Small raised chips ("N active", due date).
+  static const raisedDark = Color(0xFF1B2A3D);
+  static const chipTextDark = Color(0xFFC5D2DE);
+  static const toggleSelectedDark = Color(0xFF1E3350);
+  static const activePillDark = Color(0xFF12362B);
+  static const progressTrackDark = Color(0xFF22314A);
+  static const leaveBoxDark = Color(0xFF2B2112);
+  static const leaveBorderDark = Color(0xFF8A6A20);
+  static const leaveSubtitleDark = Color(0xFFD9C79A);
+  static const leaveSecondaryTextDark = Color(0xFFFFE9A8);
+  static const onYellowDark = Color(0xFF1A1405);
+  static const createBoxDark = Color(0xFF11271F);
+  static const createBorderDark = Color(0xFF2E6B4F);
+  static const createSubtitleDark = Color(0xFF9FD9C2);
+  static const onMintDark = Color(0xFF06261B);
+  static const completedBoxDark = Color(0xFF12243A);
+  static const completedBorderDark = Color(0xFF2D5A8C);
+  static const completedSubtitleDark = Color(0xFF9CC3E6);
+  static const onSkyDark = Color(0xFF06223A);
+}
+
+/// The colors of one Home box (Leave, Create or Completed): background,
+/// optional 1 px border, title / subtitle and its filled button.
+@immutable
+class HomeBoxColors {
+  const HomeBoxColors({
+    required this.background,
+    required this.title,
+    required this.subtitle,
+    required this.button,
+    required this.onButton,
+    this.border,
+  });
+
+  final Color background;
+
+  /// 1 px accent border (dark mode); null = none (light mode).
+  final Color? border;
+  final Color title;
+  final Color subtitle;
+
+  /// The box's filled button (Apply leave / + Create / View record) and
+  /// its text / icons.
+  final Color button;
+  final Color onButton;
+
+  static HomeBoxColors lerp(HomeBoxColors a, HomeBoxColors b, double t) =>
+      HomeBoxColors(
+        background: Color.lerp(a.background, b.background, t)!,
+        border: _lerpNullable(a.border, b.border, t),
+        title: Color.lerp(a.title, b.title, t)!,
+        subtitle: Color.lerp(a.subtitle, b.subtitle, t)!,
+        button: Color.lerp(a.button, b.button, t)!,
+        onButton: Color.lerp(a.onButton, b.onButton, t)!,
+      );
+}
+
+/// Dark-only tokens switch halfway (null has no color to blend from).
+Color? _lerpNullable(Color? a, Color? b, double t) =>
+    a == null || b == null ? (t < 0.5 ? a : b) : Color.lerp(a, b, t);
+
+/// The Home screen: its three boxes, the count badge, the Projects area
+/// (count chip, All / My toggle, filter chips, project cards) and the
+/// bottom nav's dark hairline / dot.
+///
+/// Light mode: the pastel boxes with navy text and buttons; the nullable
+/// tokens below are null there, so the Projects area keeps its original
+/// look. Dark mode (the approved Stitch design): dark tinted boxes with a
+/// 1 px accent border, near-white titles, accent-tinted subtitles and
+/// accent buttons with dark text; stickers on a white chip.
+///
+/// Access via `Theme.of(context).homeColors`.
+@immutable
+class HomeColors extends ThemeExtension<HomeColors> {
+  const HomeColors({
+    required this.leave,
+    required this.create,
+    required this.completed,
+    required this.secondaryBackground,
+    required this.secondaryForeground,
+    required this.secondaryBorder,
+    required this.secondaryBorderWidth,
+    required this.leaveAccent,
+    required this.createAccent,
+    required this.completedAccent,
+    required this.badge,
+    required this.onBadge,
+    required this.cardShadow,
+    this.stickerChip,
+    this.cardBorder,
+    this.countChipBackground,
+    this.countChipForeground,
+    this.toggleTrack,
+    this.toggleBorder,
+    this.toggleSelected,
+    this.onToggleSelected,
+    this.toggleUnselected,
+    this.chipSelected,
+    this.onChipSelected,
+    this.chipBackground,
+    this.chipBorder,
+    this.chipForeground,
+    this.chipDanger,
+    this.activePillBackground,
+    this.activePillForeground,
+    this.progressTrack,
+    this.progressFill,
+    this.dueChipBackground,
+    this.dueChipForeground,
+    this.cardMenu,
+    this.navTopBorder,
+    this.navDot,
+  });
+
+  /// The three boxes.
+  final HomeBoxColors leave;
+  final HomeBoxColors create;
+  final HomeBoxColors completed;
+
+  /// The Leave box's secondary (outlined) button: Approve requests / My
+  /// leaves.
+  final Color secondaryBackground;
+  final Color secondaryForeground;
+  final Color secondaryBorder;
+  final double secondaryBorderWidth;
+
+  /// Each box's accent (the sticker fallback circle).
+  final Color leaveAccent;
+  final Color createAccent;
+  final Color completedAccent;
+
+  /// The coral count badge on "Approve requests" and its text.
+  final Color badge;
+  final Color onBadge;
+
+  /// The project cards' soft shadow.
+  final Color cardShadow;
+
+  // ---- Dark-only (null in light mode) ----
+
+  /// A white rounded chip behind each box sticker.
+  final Color? stickerChip;
+
+  /// Project card 1 px border.
+  final Color? cardBorder;
+
+  /// The "N active" chip.
+  final Color? countChipBackground;
+  final Color? countChipForeground;
+
+  /// All / My Projects toggle: track, its border, the selected segment and
+  /// its text, unselected text.
+  final Color? toggleTrack;
+  final Color? toggleBorder;
+  final Color? toggleSelected;
+  final Color? onToggleSelected;
+  final Color? toggleUnselected;
+
+  /// Filter chips: selected fill / text, unselected fill / border / text,
+  /// and the Overdue chip's red.
+  final Color? chipSelected;
+  final Color? onChipSelected;
+  final Color? chipBackground;
+  final Color? chipBorder;
+  final Color? chipForeground;
+  final Color? chipDanger;
+
+  /// The project card's "Active" pill (fill; text and dot).
+  final Color? activePillBackground;
+  final Color? activePillForeground;
+
+  /// The project card's progress bar.
+  final Color? progressTrack;
+  final Color? progressFill;
+
+  /// The project card's due-date chip.
+  final Color? dueChipBackground;
+  final Color? dueChipForeground;
+
+  /// The project card's (vertical) three-dot menu icon.
+  final Color? cardMenu;
+
+  /// The bottom nav's top hairline and the Chat unread dot.
+  final Color? navTopBorder;
+  final Color? navDot;
+
+  static const light = HomeColors(
+    leave: HomeBoxColors(
+      background: AppPalette.yellowTint,
+      title: AppPalette.primaryLight,
+      subtitle: AppPalette.homeBoxSubtitle,
+      button: AppPalette.primaryLight,
+      onButton: AppPalette.surfaceLight,
+    ),
+    create: HomeBoxColors(
+      background: AppPalette.mintTint,
+      title: AppPalette.primaryLight,
+      subtitle: AppPalette.homeBoxSubtitle,
+      button: AppPalette.primaryLight,
+      onButton: AppPalette.surfaceLight,
+    ),
+    completed: HomeBoxColors(
+      background: AppPalette.skyTint,
+      title: AppPalette.primaryLight,
+      subtitle: AppPalette.homeBoxSubtitle,
+      button: AppPalette.primaryLight,
+      onButton: AppPalette.surfaceLight,
+    ),
+    secondaryBackground: AppPalette.surfaceLight,
+    secondaryForeground: AppPalette.primaryLight,
+    secondaryBorder: AppPalette.primaryLight,
+    secondaryBorderWidth: 1,
+    leaveAccent: AppPalette.yellow,
+    createAccent: AppPalette.mint,
+    completedAccent: AppPalette.sky,
+    badge: AppPalette.coral,
+    onBadge: AppPalette.textPrimaryLight,
+    cardShadow: Color(0x1427374D), // primary navy at ~8%
+  );
+
+  static const dark = HomeColors(
+    leave: HomeBoxColors(
+      background: AppPalette.leaveBoxDark,
+      border: AppPalette.leaveBorderDark,
+      title: AppPalette.textPrimaryDark,
+      subtitle: AppPalette.leaveSubtitleDark,
+      button: AppPalette.yellow,
+      onButton: AppPalette.onYellowDark,
+    ),
+    create: HomeBoxColors(
+      background: AppPalette.createBoxDark,
+      border: AppPalette.createBorderDark,
+      title: AppPalette.textPrimaryDark,
+      subtitle: AppPalette.createSubtitleDark,
+      button: AppPalette.mint,
+      onButton: AppPalette.onMintDark,
+    ),
+    completed: HomeBoxColors(
+      background: AppPalette.completedBoxDark,
+      border: AppPalette.completedBorderDark,
+      title: AppPalette.textPrimaryDark,
+      subtitle: AppPalette.completedSubtitleDark,
+      button: AppPalette.sky,
+      onButton: AppPalette.onSkyDark,
+    ),
+    secondaryBackground: Colors.transparent,
+    secondaryForeground: AppPalette.leaveSecondaryTextDark,
+    secondaryBorder: AppPalette.yellow,
+    secondaryBorderWidth: 1.5,
+    leaveAccent: AppPalette.yellow,
+    createAccent: AppPalette.mint,
+    completedAccent: AppPalette.sky,
+    badge: AppPalette.coralDark,
+    onBadge: AppPalette.surfaceLight,
+    cardShadow: Color(0x52000000), // black at ~32%
+    stickerChip: AppPalette.surfaceLight,
+    cardBorder: AppPalette.hairlineDark,
+    countChipBackground: AppPalette.raisedDark,
+    countChipForeground: AppPalette.textSecondaryDark,
+    toggleTrack: AppPalette.surfaceDark,
+    toggleBorder: AppPalette.hairlineDark,
+    toggleSelected: AppPalette.toggleSelectedDark,
+    onToggleSelected: AppPalette.surfaceLight,
+    toggleUnselected: AppPalette.textSecondaryDark,
+    chipSelected: AppPalette.secondaryUi,
+    onChipSelected: AppPalette.pageDark,
+    chipBackground: AppPalette.surfaceDark,
+    chipBorder: AppPalette.chipBorderDark,
+    chipForeground: AppPalette.chipTextDark,
+    chipDanger: AppPalette.coralDark,
+    activePillBackground: AppPalette.activePillDark,
+    activePillForeground: AppPalette.mint,
+    progressTrack: AppPalette.progressTrackDark,
+    progressFill: AppPalette.mint,
+    dueChipBackground: AppPalette.raisedDark,
+    dueChipForeground: AppPalette.chipTextDark,
+    cardMenu: AppPalette.textSecondaryDark,
+    navTopBorder: AppPalette.chromeHairlineDark,
+    navDot: AppPalette.coralDark,
+  );
+
+  @override
+  HomeColors copyWith({
+    HomeBoxColors? leave,
+    HomeBoxColors? create,
+    HomeBoxColors? completed,
+    Color? secondaryBackground,
+    Color? secondaryForeground,
+    Color? secondaryBorder,
+    double? secondaryBorderWidth,
+    Color? leaveAccent,
+    Color? createAccent,
+    Color? completedAccent,
+    Color? badge,
+    Color? onBadge,
+    Color? cardShadow,
+    Color? stickerChip,
+    Color? cardBorder,
+    Color? countChipBackground,
+    Color? countChipForeground,
+    Color? toggleTrack,
+    Color? toggleBorder,
+    Color? toggleSelected,
+    Color? onToggleSelected,
+    Color? toggleUnselected,
+    Color? chipSelected,
+    Color? onChipSelected,
+    Color? chipBackground,
+    Color? chipBorder,
+    Color? chipForeground,
+    Color? chipDanger,
+    Color? activePillBackground,
+    Color? activePillForeground,
+    Color? progressTrack,
+    Color? progressFill,
+    Color? dueChipBackground,
+    Color? dueChipForeground,
+    Color? cardMenu,
+    Color? navTopBorder,
+    Color? navDot,
+  }) => HomeColors(
+    leave: leave ?? this.leave,
+    create: create ?? this.create,
+    completed: completed ?? this.completed,
+    secondaryBackground: secondaryBackground ?? this.secondaryBackground,
+    secondaryForeground: secondaryForeground ?? this.secondaryForeground,
+    secondaryBorder: secondaryBorder ?? this.secondaryBorder,
+    secondaryBorderWidth: secondaryBorderWidth ?? this.secondaryBorderWidth,
+    leaveAccent: leaveAccent ?? this.leaveAccent,
+    createAccent: createAccent ?? this.createAccent,
+    completedAccent: completedAccent ?? this.completedAccent,
+    badge: badge ?? this.badge,
+    onBadge: onBadge ?? this.onBadge,
+    cardShadow: cardShadow ?? this.cardShadow,
+    stickerChip: stickerChip ?? this.stickerChip,
+    cardBorder: cardBorder ?? this.cardBorder,
+    countChipBackground: countChipBackground ?? this.countChipBackground,
+    countChipForeground: countChipForeground ?? this.countChipForeground,
+    toggleTrack: toggleTrack ?? this.toggleTrack,
+    toggleBorder: toggleBorder ?? this.toggleBorder,
+    toggleSelected: toggleSelected ?? this.toggleSelected,
+    onToggleSelected: onToggleSelected ?? this.onToggleSelected,
+    toggleUnselected: toggleUnselected ?? this.toggleUnselected,
+    chipSelected: chipSelected ?? this.chipSelected,
+    onChipSelected: onChipSelected ?? this.onChipSelected,
+    chipBackground: chipBackground ?? this.chipBackground,
+    chipBorder: chipBorder ?? this.chipBorder,
+    chipForeground: chipForeground ?? this.chipForeground,
+    chipDanger: chipDanger ?? this.chipDanger,
+    activePillBackground: activePillBackground ?? this.activePillBackground,
+    activePillForeground: activePillForeground ?? this.activePillForeground,
+    progressTrack: progressTrack ?? this.progressTrack,
+    progressFill: progressFill ?? this.progressFill,
+    dueChipBackground: dueChipBackground ?? this.dueChipBackground,
+    dueChipForeground: dueChipForeground ?? this.dueChipForeground,
+    cardMenu: cardMenu ?? this.cardMenu,
+    navTopBorder: navTopBorder ?? this.navTopBorder,
+    navDot: navDot ?? this.navDot,
+  );
+
+  @override
+  HomeColors lerp(ThemeExtension<HomeColors>? other, double t) {
+    if (other is! HomeColors) return this;
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
+    Color? n(Color? a, Color? b) => _lerpNullable(a, b, t);
+    return HomeColors(
+      leave: HomeBoxColors.lerp(leave, other.leave, t),
+      create: HomeBoxColors.lerp(create, other.create, t),
+      completed: HomeBoxColors.lerp(completed, other.completed, t),
+      secondaryBackground: l(secondaryBackground, other.secondaryBackground),
+      secondaryForeground: l(secondaryForeground, other.secondaryForeground),
+      secondaryBorder: l(secondaryBorder, other.secondaryBorder),
+      secondaryBorderWidth:
+          secondaryBorderWidth +
+          (other.secondaryBorderWidth - secondaryBorderWidth) * t,
+      leaveAccent: l(leaveAccent, other.leaveAccent),
+      createAccent: l(createAccent, other.createAccent),
+      completedAccent: l(completedAccent, other.completedAccent),
+      badge: l(badge, other.badge),
+      onBadge: l(onBadge, other.onBadge),
+      cardShadow: l(cardShadow, other.cardShadow),
+      stickerChip: n(stickerChip, other.stickerChip),
+      cardBorder: n(cardBorder, other.cardBorder),
+      countChipBackground: n(countChipBackground, other.countChipBackground),
+      countChipForeground: n(countChipForeground, other.countChipForeground),
+      toggleTrack: n(toggleTrack, other.toggleTrack),
+      toggleBorder: n(toggleBorder, other.toggleBorder),
+      toggleSelected: n(toggleSelected, other.toggleSelected),
+      onToggleSelected: n(onToggleSelected, other.onToggleSelected),
+      toggleUnselected: n(toggleUnselected, other.toggleUnselected),
+      chipSelected: n(chipSelected, other.chipSelected),
+      onChipSelected: n(onChipSelected, other.onChipSelected),
+      chipBackground: n(chipBackground, other.chipBackground),
+      chipBorder: n(chipBorder, other.chipBorder),
+      chipForeground: n(chipForeground, other.chipForeground),
+      chipDanger: n(chipDanger, other.chipDanger),
+      activePillBackground: n(
+        activePillBackground,
+        other.activePillBackground,
+      ),
+      activePillForeground: n(
+        activePillForeground,
+        other.activePillForeground,
+      ),
+      progressTrack: n(progressTrack, other.progressTrack),
+      progressFill: n(progressFill, other.progressFill),
+      dueChipBackground: n(dueChipBackground, other.dueChipBackground),
+      dueChipForeground: n(dueChipForeground, other.dueChipForeground),
+      cardMenu: n(cardMenu, other.cardMenu),
+      navTopBorder: n(navTopBorder, other.navTopBorder),
+      navDot: n(navDot, other.navDot),
+    );
+  }
+}
+
+/// Convenience accessor: `Theme.of(context).homeColors` (the light set if
+/// a theme lacks the extension, e.g. a bare `ThemeData` in a test).
+extension HomeColorsX on ThemeData {
+  HomeColors get homeColors =>
+      extension<HomeColors>() ??
+      (brightness == Brightness.dark ? HomeColors.dark : HomeColors.light);
 }
 
 /// Design-system colors with no home on [ColorScheme]: the AppBar/nav
@@ -171,9 +621,9 @@ class AppColors extends ThemeExtension<AppColors> {
   );
 
   static final dark = AppColors(
-    // Chrome blends with the dark page instead of a lighter slab.
-    sidebar: AppPalette.surfaceDark,
-    sidebarBorder: AppPalette.borderDark,
+    // Chrome = the dark page, with a white 8 % hairline edge.
+    sidebar: AppPalette.pageDark,
+    sidebarBorder: AppPalette.chromeHairlineDark,
     sidebarHover: Colors.white.withValues(alpha: 0.06),
     sidebarInactive: AppPalette.textSecondaryDark,
     sidebarSelected: AppPalette.textPrimaryDark,
@@ -418,14 +868,14 @@ class AppTheme {
       surface: AppPalette.surfaceDark,
       onSurface: AppPalette.textPrimaryDark,
       onSurfaceVariant: AppPalette.textSecondaryDark,
-      surfaceContainer: AppPalette.backgroundDark,
+      surfaceContainer: AppPalette.pageDark,
       surfaceContainerHighest: AppPalette.borderDark,
       outline: AppPalette.borderDark,
       outlineVariant: AppPalette.borderDark,
       error: AppPalette.errorDark,
       onError: AppPalette.backgroundDark,
     ),
-    scaffoldBackground: AppPalette.backgroundDark,
+    scaffoldBackground: AppPalette.pageDark,
     appColors: AppColors.dark,
   );
 
@@ -574,24 +1024,49 @@ class AppTheme {
         unselectedIconTheme: IconThemeData(color: appColors.sidebarInactive),
         unselectedLabelTextStyle: TextStyle(color: appColors.sidebarInactive),
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: appColors.sidebar,
-        indicatorColor: appColors.sidebarIndicator,
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            color: states.contains(WidgetState.selected)
-                ? appColors.sidebarSelected
-                : appColors.sidebarInactive,
-          ),
-        ),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            color: states.contains(WidgetState.selected)
-                ? appColors.sidebarSelected
-                : appColors.sidebarInactive,
-          ),
-        ),
-      ),
+      // Dark: the page color, a #1F3047 pill with a white icon / label,
+      // #7F92A6 unselected (the top hairline is `HomeColors.navTopBorder`,
+      // drawn by AdaptiveShell). Light keeps the navy chrome.
+      navigationBarTheme: brightness == Brightness.dark
+          ? NavigationBarThemeData(
+              backgroundColor: AppPalette.pageDark,
+              indicatorColor: AppPalette.navIndicatorDark,
+              iconTheme: WidgetStateProperty.resolveWith(
+                (states) => IconThemeData(
+                  color: states.contains(WidgetState.selected)
+                      ? AppPalette.surfaceLight
+                      : AppPalette.navInactiveDark,
+                ),
+              ),
+              labelTextStyle: WidgetStateProperty.resolveWith(
+                (states) => TextStyle(
+                  color: states.contains(WidgetState.selected)
+                      ? AppPalette.surfaceLight
+                      : AppPalette.navInactiveDark,
+                  fontWeight: states.contains(WidgetState.selected)
+                      ? FontWeight.w600
+                      : null,
+                ),
+              ),
+            )
+          : NavigationBarThemeData(
+              backgroundColor: appColors.sidebar,
+              indicatorColor: appColors.sidebarIndicator,
+              iconTheme: WidgetStateProperty.resolveWith(
+                (states) => IconThemeData(
+                  color: states.contains(WidgetState.selected)
+                      ? appColors.sidebarSelected
+                      : appColors.sidebarInactive,
+                ),
+              ),
+              labelTextStyle: WidgetStateProperty.resolveWith(
+                (states) => TextStyle(
+                  color: states.contains(WidgetState.selected)
+                      ? appColors.sidebarSelected
+                      : appColors.sidebarInactive,
+                ),
+              ),
+            ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
@@ -623,7 +1098,10 @@ class AppTheme {
           ),
         ),
       ),
-      extensions: [appColors],
+      extensions: [
+        appColors,
+        brightness == Brightness.dark ? HomeColors.dark : HomeColors.light,
+      ],
     );
   }
 }

@@ -1,0 +1,238 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../auth/data/user_repository.dart';
+import 'meeting.dart';
+import 'meeting_payloads.dart';
+
+final meetingRepositoryProvider = Provider<MeetingRepository>(
+  (ref) => MeetingRepository(ref.watch(firestoreProvider)),
+);
+
+/// The organizer's edit applied to [current]: the new `scheduleVersion`
+/// (+1 only when the time changed), the replies kept (only people still
+/// invited), and whether participants must hear about it.
+typedef MeetingEdit = ({
+  int scheduleVersion,
+  bool rescheduled,
+  Map<String, String> rsvp,
+  List<String> participantIds,
+});
+
+MeetingEdit meetingEditChange(Meeting current, MeetingDraft draft) {
+  final participants = draft.participantsWith(current.organizerId);
+  final rescheduled = draft.timeDiffers(current.startAt, current.endAt);
+  return (
+    scheduleVersion: current.scheduleVersion + (rescheduled ? 1 : 0),
+    rescheduled: rescheduled,
+    rsvp: {
+      for (final e in current.rsvp.entries)
+        if (participants.contains(e.key)) e.key: e.value.value,
+    },
+    participantIds: participants,
+  );
+}
+
+/// Thrown when a meeting can't be changed any more (cancelled or gone).
+class MeetingClosedException implements Exception {
+  const MeetingClosedException();
+
+  @override
+  String toString() => 'This meeting was cancelled or deleted.';
+}
+
+/// `meetings/{mid}`. Permissions are enforced by Firestore rules; callers
+/// check `MeetingPermissions` for the UI. Notices go to every participant
+/// but the organizer, written in the same batch / transaction as the
+/// meeting change that causes them.
+class MeetingRepository {
+  MeetingRepository(this._firestore);
+
+  final FirebaseFirestore _firestore;
+
+  CollectionReference<Map<String, dynamic>> get _meetings =>
+      _firestore.collection('meetings');
+
+  DocumentReference<Map<String, dynamic>> _notice(String id) =>
+      _firestore.collection('notifications').doc(id);
+
+  /// Every meeting [uid] is invited to (the organizer is always a
+  /// participant), unsorted. `array-contains` alone uses Firestore's
+  /// automatic index; sorting happens in the app.
+  Stream<List<Meeting>> watchMine(String uid) => _meetings
+      .where('participantIds', arrayContains: uid)
+      .snapshots()
+      .map((snap) => [for (final doc in snap.docs) ?_tryParse(doc)]);
+
+  /// `null` once deleted (or never existed).
+  Stream<Meeting?> watchMeeting(String id) =>
+      _meetings.doc(id).snapshots().map(_tryParse);
+
+  /// Creates the meeting and, in the same batch, a `meeting_scheduled`
+  /// notice for each participant but the organizer. [detail] is the
+  /// formatted date and time. Returns the new id.
+  Future<String> schedule(
+    MeetingDraft draft, {
+    required String organizerUid,
+    required String organizerName,
+    required String detail,
+  }) async {
+    final doc = _meetings.doc();
+    final batch = _firestore.batch()
+      ..set(doc, {
+        ...draft.toMap(organizerUid: organizerUid),
+        'organizerId': organizerUid,
+        'rsvp': <String, String>{},
+        'status': MeetingStatus.scheduled.value,
+        'scheduleVersion': 0,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    for (final uid in meetingRecipients(
+      draft.participantsWith(organizerUid),
+      organizerUid,
+    )) {
+      batch.set(
+        _notice(meetingScheduledNotificationId(doc.id, uid)),
+        _payload(
+          type: meetingScheduledType,
+          recipient: uid,
+          organizerUid: organizerUid,
+          organizerName: organizerName,
+          title: draft.title.trim(),
+          projectId: draft.projectId,
+          meetingId: doc.id,
+          detail: detail,
+        ),
+      );
+    }
+    await batch.commit();
+    return doc.id;
+  }
+
+  /// The organizer's edit. When the time changes, `scheduleVersion` goes
+  /// up by 1 and each participant but the organizer gets a
+  /// `meeting_updated` notice for that version; other edits notify no one.
+  /// Returns whether it was a reschedule.
+  Future<bool> update(
+    String meetingId,
+    MeetingDraft draft, {
+    required String organizerName,
+    required String detail,
+  }) => _firestore.runTransaction((tx) async {
+    final ref = _meetings.doc(meetingId);
+    final current = _tryParse(await tx.get(ref));
+    if (current == null || current.isCancelled) {
+      throw const MeetingClosedException();
+    }
+    final edit = meetingEditChange(current, draft);
+    tx.update(ref, {
+      ...draft.toMap(organizerUid: current.organizerId, forUpdate: true),
+      'participantIds': edit.participantIds,
+      'rsvp': edit.rsvp,
+      'scheduleVersion': edit.scheduleVersion,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    if (edit.rescheduled) {
+      for (final uid in meetingRecipients(
+        edit.participantIds,
+        current.organizerId,
+      )) {
+        tx.set(
+          _notice(
+            meetingUpdatedNotificationId(meetingId, edit.scheduleVersion, uid),
+          ),
+          _payload(
+            type: meetingUpdatedType,
+            recipient: uid,
+            organizerUid: current.organizerId,
+            organizerName: organizerName,
+            title: draft.title.trim(),
+            projectId: current.projectId,
+            meetingId: meetingId,
+            detail: detail,
+          ),
+        );
+      }
+    }
+    return edit.rescheduled;
+  });
+
+  /// Cancels (final) and notifies each participant but the organizer.
+  Future<void> cancel(
+    String meetingId, {
+    required String organizerName,
+    required String detail,
+  }) => _firestore.runTransaction((tx) async {
+    final ref = _meetings.doc(meetingId);
+    final current = _tryParse(await tx.get(ref));
+    if (current == null || current.isCancelled) {
+      throw const MeetingClosedException();
+    }
+    tx.update(ref, {
+      'status': MeetingStatus.cancelled.value,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    for (final uid in meetingRecipients(
+      current.participantIds,
+      current.organizerId,
+    )) {
+      tx.set(
+        _notice(meetingCancelledNotificationId(meetingId, uid)),
+        _payload(
+          type: meetingCancelledType,
+          recipient: uid,
+          organizerUid: current.organizerId,
+          organizerName: organizerName,
+          title: current.title,
+          projectId: current.projectId,
+          meetingId: meetingId,
+          detail: detail,
+        ),
+      );
+    }
+  });
+
+  /// A participant's own reply: only `rsvp.<uid>` (and `updatedAt`)
+  /// change, as the rules require.
+  Future<void> setRsvp(String meetingId, String uid, Rsvp reply) =>
+      _meetings.doc(meetingId).update({
+        FieldPath(['rsvp', uid]): reply.value,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+  /// Organizer only (rules). The app offers Cancel instead.
+  Future<void> delete(String meetingId) => _meetings.doc(meetingId).delete();
+
+  static Map<String, dynamic> _payload({
+    required String type,
+    required String recipient,
+    required String organizerUid,
+    required String organizerName,
+    required String title,
+    required String projectId,
+    required String meetingId,
+    required String detail,
+  }) => meetingNotification(
+    type: type,
+    recipient: recipient,
+    organizerUid: organizerUid,
+    organizerName: organizerName,
+    meetingTitle: title,
+    projectId: projectId,
+    meetingId: meetingId,
+    detail: detail,
+  )..['createdAt'] = FieldValue.serverTimestamp();
+
+  /// Skips docs with an unknown status (rules prevent them) instead of
+  /// failing the whole list.
+  static Meeting? _tryParse(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    if (data == null) return null;
+    try {
+      return Meeting.fromMap(doc.id, data);
+    } on FormatException {
+      return null;
+    }
+  }
+}

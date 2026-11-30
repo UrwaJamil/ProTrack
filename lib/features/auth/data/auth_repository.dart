@@ -29,6 +29,35 @@ class AuthRepository {
 
   User? get currentUser => _auth.currentUser;
 
+  /// Whether the signed-in account has a password (email / password
+  /// sign-in). Google-only accounts have none to change.
+  bool get hasPasswordProvider =>
+      _auth.currentUser?.providerData.any(
+        (info) => info.providerId == EmailAuthProvider.PROVIDER_ID,
+      ) ??
+      false;
+
+  /// Change password: re-authenticates with [currentPassword]
+  /// (`EmailAuthProvider.credential` + `reauthenticateWithCredential`),
+  /// then `updatePassword`. The session stays signed in. Errors are
+  /// [FirebaseAuthException]s (`wrong-password` / `invalid-credential`,
+  /// `weak-password`, `requires-recent-login`, `network-request-failed`,
+  /// `too-many-requests`). The passwords are never stored or logged.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) {
+      throw FirebaseAuthException(code: 'no-current-user');
+    }
+    await user.reauthenticateWithCredential(
+      EmailAuthProvider.credential(email: email, password: currentPassword),
+    );
+    await user.updatePassword(newPassword);
+  }
+
   Future<UserCredential> signIn({
     required String email,
     required String password,

@@ -21,6 +21,7 @@ import 'package:team_project_manager/features/auth/data/app_user.dart';
 import 'package:team_project_manager/features/notifications/application/notification_providers.dart';
 import 'package:team_project_manager/features/profile/presentation/profile_screen.dart';
 import 'package:team_project_manager/features/projects/application/projects_providers.dart';
+import 'package:team_project_manager/features/meetings/data/meeting_repository.dart';
 import 'package:team_project_manager/features/projects/data/project_repository.dart';
 import 'package:team_project_manager/features/projects/presentation/projects_overview_screen.dart';
 import 'package:team_project_manager/features/tasks/data/task_repository.dart';
@@ -32,6 +33,7 @@ import 'package:team_project_manager/navigation/member_shell.dart';
 import 'package:team_project_manager/navigation/protrack_app_bar.dart';
 
 import '../support/fake_auth.dart';
+import '../support/fake_meetings.dart';
 import '../support/fake_projects.dart';
 import '../support/fake_tasks.dart';
 import '../support/people.dart';
@@ -156,6 +158,7 @@ Future<void> _pump(
           ]),
         ),
         taskRepositoryProvider.overrideWithValue(_tasks()),
+        meetingRepositoryProvider.overrideWithValue(fakeMeetings()),
         todayProvider.overrideWithValue(_today),
         unreadNotificationCountProvider.overrideWithValue(2),
       ],
@@ -219,7 +222,7 @@ void main() {
         tester,
         uid: 'member1',
         mode: mode,
-        home: _memberShell(3, const ProfileScreen()),
+        home: _memberShell(4, const ProfileScreen()),
       );
       await _shot(tester, 'profile_member_$label');
     });

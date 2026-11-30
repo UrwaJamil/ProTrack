@@ -21,21 +21,22 @@ AuthState _signedIn(UserRole role) => AuthState.authenticated(
 );
 
 void main() {
-  test('Admin tabs: Projects, Team, Calendar, Leave, Profile', () {
+  test('Admin tabs: Home, Calendar, Chat, Meet, Profile', () {
     expect(leaderDestinations.map((d) => d.label), [
-      'Projects',
-      'Team',
+      'Home',
       'Calendar',
-      'Leave',
+      'Chat',
+      'Meet',
       'Profile',
     ]);
   });
 
-  test('Member tabs: Projects, My Tasks, Leave, Profile', () {
+  test('Member tabs: Home, My Tasks, Chat, Meet, Profile', () {
     expect(memberDestinations.map((d) => d.label), [
-      'Projects',
+      'Home',
       'My Tasks',
-      'Leave',
+      'Chat',
+      'Meet',
       'Profile',
     ]);
   });
@@ -45,6 +46,44 @@ void main() {
       authRedirect(_signedIn(UserRole.member), '/splash'),
       '/member/projects',
     );
+  });
+
+  test('Home: everyone lands on Home (the Projects path), Admins too', () {
+    expect(
+      authRedirect(_signedIn(UserRole.leader), '/splash'),
+      '/leader/projects',
+    );
+  });
+
+  test('Meet tab, Leave screens, Completed projects: each role only its own', () {
+    const member = [
+      '/member/meet',
+      '/member/leave',
+      '/member/leave/new',
+      '/member/leave/l1',
+      '/member/projects/completed',
+    ];
+    const leader = [
+      '/leader/meet',
+      '/leader/leave',
+      '/leader/leave/new',
+      '/leader/projects/completed',
+    ];
+    for (final path in member) {
+      expect(authRedirect(_signedIn(UserRole.member), path), isNull);
+      expect(
+        authRedirect(_signedIn(UserRole.leader), path),
+        '/leader/projects',
+      );
+    }
+    for (final path in leader) {
+      expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
+      // Members are still redirected from every /leader route.
+      expect(
+        authRedirect(_signedIn(UserRole.member), path),
+        '/member/projects',
+      );
+    }
   });
 
   test('the bell and Analytics pages are reachable outside the tabs', () {
@@ -59,6 +98,65 @@ void main() {
       authRedirect(_signedIn(UserRole.member), '/leader/analytics'),
       '/member/projects',
     );
+  });
+
+  test('Chat tab and the pushed Team page are Admin-only routes', () {
+    for (final path in ['/leader/chat', '/leader/team']) {
+      expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
+      expect(
+        authRedirect(_signedIn(UserRole.member), path),
+        '/member/projects',
+      );
+    }
+  });
+
+  test('Chat routes: each role reaches only its own dashboard', () {
+    const member = [
+      '/member/chat',
+      '/member/chat/new',
+      '/member/chat/u2',
+      '/member/chat/g/grp1',
+      '/member/chat/g/grp1/members',
+    ];
+    // Create group is Admin-dashboard only: Members are sent home.
+    const leader = [
+      '/leader/chat',
+      '/leader/chat/new',
+      '/leader/chat/u2',
+      '/leader/chat/new-group',
+      '/leader/chat/g/grp1',
+      '/leader/chat/g/grp1/members',
+    ];
+    for (final path in member) {
+      expect(authRedirect(_signedIn(UserRole.member), path), isNull);
+      expect(authRedirect(_signedIn(UserRole.leader), path), '/leader/projects');
+    }
+    for (final path in leader) {
+      expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
+      expect(authRedirect(_signedIn(UserRole.member), path), '/member/projects');
+    }
+  });
+
+  test('Settings: /settings/* for both roles; Admin-only pages redirect Members', () {
+    for (final path in [
+      '/settings/appearance',
+      '/settings/change-password',
+      '/settings/monthly-leave',
+    ]) {
+      expect(authRedirect(_signedIn(UserRole.member), path), isNull);
+      expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
+    }
+    for (final path in [
+      '/leader/settings/team',
+      '/leader/meeting-records',
+      '/leader/meeting-records/mt1',
+    ]) {
+      expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
+      expect(
+        authRedirect(_signedIn(UserRole.member), path),
+        '/member/projects',
+      );
+    }
   });
 
   test('creating a project is Admin-dashboard only', () {

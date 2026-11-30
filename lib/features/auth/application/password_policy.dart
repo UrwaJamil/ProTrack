@@ -1,6 +1,8 @@
-/// Registration password rules (CLAUDE.md §9). Pure functions only: the
-/// password is evaluated in memory and never stored, logged or sent
-/// anywhere except `createUserWithEmailAndPassword`.
+/// Registration (and Change password) rules (CLAUDE.md §9). Pure
+/// functions only: the password is evaluated in memory and never stored,
+/// logged or sent anywhere except Firebase Auth
+/// (`createUserWithEmailAndPassword`, and for Change password
+/// `reauthenticateWithCredential` / `updatePassword`).
 library;
 
 const passwordMinLength = 8;

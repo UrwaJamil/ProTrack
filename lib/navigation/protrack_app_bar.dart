@@ -65,7 +65,8 @@ class ProTrackAppBar extends ConsumerWidget implements PreferredSizeWidget {
           IconButton(
             tooltip: 'Your profile',
             onPressed: () => context.go(profileLocation),
-            icon: UserAvatar(uid: profile.uid, name: profile.name, size: 32),
+            // The session profile: an upload / removal shows at once.
+            icon: UserAvatar.user(profile, size: 32),
           ),
         const SizedBox(width: 8),
       ],

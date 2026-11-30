@@ -5,6 +5,18 @@ import '../data/working_days.dart';
 /// Member: the Request Leave form.
 const requestLeavePath = '/member/leave/new';
 
+/// The Request Leave form on each dashboard (Home's "Apply leave"). The
+/// form is the same; Admins get their own path because `authRedirect`
+/// keeps them out of `/member/*`.
+String applyLeavePath({required bool adminView}) =>
+    adminView ? '/leader/leave/new' : requestLeavePath;
+
+/// Admin: Leave requests to decide (Home's "Approve requests").
+const leaveManagementPath = '/leader/leave';
+
+/// Member: balance and my requests (Home's "My leaves").
+const myLeavesPath = '/member/leave';
+
 /// Member: one of their requests.
 String leaveDetailPath(String leaveId) => '/member/leave/$leaveId';
 

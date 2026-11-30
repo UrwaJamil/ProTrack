@@ -58,9 +58,18 @@ class OverdueBadge extends StatelessWidget {
 
 /// The small "PRJ-7F3K" / "TSK-7F3K" / count style pill.
 class LabelPill extends StatelessWidget {
-  const LabelPill({super.key, required this.label});
+  const LabelPill({
+    super.key,
+    required this.label,
+    this.background,
+    this.foreground,
+  });
 
   final String label;
+
+  /// Optional overrides (default: `AppColors.chipBackground` / `chipText`).
+  final Color? background;
+  final Color? foreground;
 
   @override
   Widget build(BuildContext context) {
@@ -70,13 +79,13 @@ class LabelPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: theme.appColors.chipBackground,
+        color: background ?? theme.appColors.chipBackground,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: theme.textTheme.labelMedium?.copyWith(
-          color: theme.appColors.chipText,
+          color: foreground ?? theme.appColors.chipText,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.3,
         ),

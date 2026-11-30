@@ -9,7 +9,10 @@ enum NotificationType {
   commentAdded('comment_added'),
   leaveRequested('leave_requested'),
   leaveApproved('leave_approved'),
-  leaveRejected('leave_rejected');
+  leaveRejected('leave_rejected'),
+  meetingScheduled('meeting_scheduled'),
+  meetingUpdated('meeting_updated'),
+  meetingCancelled('meeting_cancelled');
 
   const NotificationType(this.value);
 
@@ -40,6 +43,7 @@ class AppNotification {
     this.leaveId,
     this.commentId,
     this.detail,
+    this.meetingId,
   });
 
   final String id;
@@ -50,6 +54,9 @@ class AppNotification {
   final String? taskId;
   final String? leaveId;
   final String? commentId;
+
+  /// Set on the meeting types (Phase 13).
+  final String? meetingId;
   final String message;
 
   /// Extra line under the message (a comment's text, a leave's dates, a
@@ -78,6 +85,7 @@ class AppNotification {
       taskId: map['taskId'] as String?,
       leaveId: map['leaveId'] as String?,
       commentId: map['commentId'] as String?,
+      meetingId: map['meetingId'] as String?,
       message: message,
       detail: map['detail'] as String?,
       read: map['read'] as bool? ?? false,

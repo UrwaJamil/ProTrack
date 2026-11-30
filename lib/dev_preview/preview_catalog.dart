@@ -1,9 +1,15 @@
 import '../features/auth/data/app_user.dart';
+import '../features/chat/presentation/chat_paths.dart';
+import '../features/home/presentation/home_paths.dart';
+import '../features/profile/presentation/settings_paths.dart';
 import '../features/leave/presentation/leave_paths.dart';
+import '../features/meetings/presentation/meeting_paths.dart';
 import '../features/team/presentation/team_paths.dart';
 import '../features/tasks/presentation/task_activity_paths.dart';
 import '../features/tasks/presentation/task_paths.dart';
 import 'mock/mock_activity.dart';
+import 'mock/mock_chats.dart';
+import 'mock/mock_meetings.dart';
 import 'mock/mock_people.dart';
 import 'mock/mock_projects.dart';
 import 'mock/mock_tasks.dart';
@@ -56,18 +62,148 @@ const _api = MockActivity.apiSpecs;
 final previewEntries = <PreviewEntry>[
   // ------------------------------------------------------------- Admin
   ..._admin([
-    ('Projects', '/leader/projects', 'Phase 2', null, true),
-    ('Team', '/leader/team', 'Phase 6', 'Bilal is on leave today', true),
-    ('Calendar', '/leader/calendar', 'Phase 7', 'Nov 9 selected', true),
     (
-      'Leave',
-      '/leader/leave',
-      'Phase 6',
-      'Leave Management: 4 pending, 3 decided',
+      'Home',
+      '/leader/projects',
+      'Home',
+      'Leave banner (4 to approve), Create, Projects, Completed',
       true,
     ),
-    ('Profile', '/leader/profile', 'Phase 1', null, true),
+    ('Calendar', '/leader/calendar', 'Phase 7', 'Nov 9 selected', true),
+    ('Chat', '/leader/chat', 'Chat v1', '2 unread from Hamza', true),
+    ('Meet', '/leader/meet', 'Home', 'Meetings list (tab)', true),
+    (
+      'Leave requests',
+      leaveManagementPath,
+      'Phase 6',
+      'From Home: 4 pending, 3 decided',
+      false,
+    ),
+    ('Apply leave', applyLeavePath(adminView: true), 'Home', null, false),
+    (
+      'Completed projects',
+      completedProjectsPath(adminView: true),
+      'Home',
+      'Finished + Archived',
+      false,
+    ),
+    (
+      'Profile',
+      '/leader/profile',
+      'Profile photo',
+      'Tap the photo → Choose from gallery',
+      true,
+    ),
+    ('Appearance', appearancePath, 'Settings', 'Light / Dark / System', false),
+    (
+      'Team members (all)',
+      allMembersPath,
+      'Settings',
+      'Everyone but me; Bilal on leave',
+      false,
+    ),
+    (
+      'Meeting records',
+      meetingRecordsPath,
+      'Settings',
+      'Tariq hosts; retro has a transcript',
+      false,
+    ),
+    (
+      'Meeting record',
+      meetingRecordPath(MockMeetings.retro),
+      'Settings',
+      'Sprint retro (transcript)',
+      false,
+    ),
+    (
+      'Monthly leave',
+      monthlyLeavePath,
+      'Settings',
+      'Requests I approve',
+      false,
+    ),
+    (
+      'Change password',
+      changePasswordPath,
+      'Settings',
+      'Current password: Secret123!',
+      false,
+    ),
+    (
+      'Team',
+      '/leader/team',
+      'Phase 6',
+      'From Profile; Bilal is on leave today',
+      false,
+    ),
     ('Analytics', '/leader/analytics', 'Phase 9', 'Active projects I lead', false),
+    ('New chat', newChatPath(adminView: true), 'Chat v1', 'Everyone but me', false),
+    (
+      'Conversation',
+      conversationPath(MockPeople.hamza, adminView: true),
+      'Chat v1',
+      'Hamza: Yesterday + Today',
+      false,
+    ),
+    (
+      'Conversation: You',
+      conversationPath(MockPeople.tariq, adminView: true),
+      'Chat v1',
+      'Message yourself: 2 notes',
+      false,
+    ),
+    ('Create group', newGroupPath, 'Chat groups', 'Admin only', false),
+    (
+      'Group: Design Team',
+      groupPath(MockChats.designTeam, adminView: true),
+      'Chat groups',
+      '4 members, 1 unread',
+      false,
+    ),
+    (
+      'Group members',
+      groupMembersPath(MockChats.designTeam, adminView: true),
+      'Chat groups',
+      'Design Team',
+      false,
+    ),
+    (
+      'Meetings',
+      meetingsPath(adminView: true),
+      'Phase 13',
+      'Upcoming / Past; Schedule meeting',
+      false,
+    ),
+    ('Schedule meeting', newMeetingPath, 'Phase 13', 'Bilal is on leave Nov 9', false),
+    (
+      'Meeting detail: organizer',
+      meetingDetailPath(MockMeetings.sprintReview, adminView: true),
+      'Phase 13',
+      'Sprint review (Edit, Cancel meeting)',
+      false,
+    ),
+    (
+      'Edit meeting',
+      editMeetingPath(MockMeetings.sprintReview),
+      'Phase 13',
+      'Sprint review',
+      false,
+    ),
+    (
+      'Meeting detail: invited',
+      meetingDetailPath(MockMeetings.phoenixKickoff, adminView: true),
+      'Phase 13',
+      'Phoenix kickoff (Hamza organizes; Accept / Decline)',
+      false,
+    ),
+    (
+      'Meeting detail: cancelled',
+      meetingDetailPath(MockMeetings.designSync, adminView: true),
+      'Phase 13',
+      'Design sync (read-only)',
+      false,
+    ),
     ('New project', '/leader/projects/new', 'Phase 2', null, false),
     (
       'Project detail',
@@ -158,9 +294,33 @@ final previewEntries = <PreviewEntry>[
 
   // ------------------------------------------------------------ Member
   ..._member([
-    ('Projects', '/member/projects', 'Phase 2', null, true),
+    ('Home', '/member/projects', 'Home', 'Leave banner, Projects', true),
     ('My Tasks', '/member/tasks', 'Phase 3', null, true),
-    ('Leave', '/member/leave', 'Phase 6', 'Ayesha: 3 requests', true),
+    ('Meet', '/member/meet', 'Home', 'Meetings list (tab)', true),
+    (
+      'Completed projects',
+      completedProjectsPath(adminView: false),
+      'Home',
+      null,
+      false,
+    ),
+    ('Chat', '/member/chat', 'Chat v1', '1 unread from Sara', true),
+    ('New chat', newChatPath(adminView: false), 'Chat v1', null, false),
+    (
+      'Conversation',
+      conversationPath(MockPeople.sara, adminView: false),
+      'Chat v1',
+      'Sara',
+      false,
+    ),
+    (
+      'Group: Design Team',
+      groupPath(MockChats.designTeam, adminView: false),
+      'Chat groups',
+      'Ayesha reads and sends',
+      false,
+    ),
+    ('My leaves', myLeavesPath, 'Phase 6', 'From Home: 3 requests', false),
     ('Request leave', requestLeavePath, 'Phase 6', null, false),
     (
       'Leave detail: pending',
@@ -177,6 +337,15 @@ final previewEntries = <PreviewEntry>[
       false,
     ),
     ('Profile', '/member/profile', 'Phase 1', null, true),
+    ('Appearance', appearancePath, 'Settings', null, false),
+    ('Monthly leave', monthlyLeavePath, 'Settings', 'My leave only', false),
+    (
+      'Change password',
+      changePasswordPath,
+      'Settings',
+      'Current password: Secret123!',
+      false,
+    ),
     (
       'Project detail',
       '/member/projects/$_mobile',
@@ -210,6 +379,27 @@ final previewEntries = <PreviewEntry>[
       '/member/projects/$_mobile/chat',
       'Placeholder → Phase 5',
       null,
+      false,
+    ),
+    (
+      'Meetings',
+      meetingsPath(adminView: false),
+      'Phase 13',
+      'Starting soon, today, cancelled',
+      false,
+    ),
+    (
+      'Meeting detail: participant',
+      meetingDetailPath(MockMeetings.sprintReview, adminView: false),
+      'Phase 13',
+      'Sprint review (Accept / Decline)',
+      false,
+    ),
+    (
+      'Meeting detail: past',
+      meetingDetailPath(MockMeetings.retro, adminView: false),
+      'Phase 13',
+      'Sprint retro (read-only)',
       false,
     ),
     ('Notifications', '/notifications', 'Phase 8', 'Mark all as read', false),

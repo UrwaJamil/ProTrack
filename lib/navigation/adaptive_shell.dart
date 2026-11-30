@@ -26,6 +26,7 @@ class AdaptiveShell extends StatelessWidget {
     required this.selectedIndex,
     required this.onDestinationSelected,
     required this.body,
+    this.dotIndexes = const {},
   });
 
   final PreferredSizeWidget appBar;
@@ -34,10 +35,23 @@ class AdaptiveShell extends StatelessWidget {
   final ValueChanged<int> onDestinationSelected;
   final Widget body;
 
+  /// Destinations whose icon shows a small unread dot (e.g. Chat).
+  final Set<int> dotIndexes;
+
+  /// The same small dot as the bell's unread Badge in ProTrackAppBar.
+  /// Dark mode: coral (`HomeColors.navDot`); light: the Badge default.
+  static Widget _dot(IconData icon, bool show, [Color? color]) => Badge(
+    isLabelVisible: show,
+    smallSize: 8,
+    backgroundColor: color,
+    child: Icon(icon),
+  );
+
   @override
   Widget build(BuildContext context) {
     final wide = isWideScreen(context);
     final appColors = Theme.of(context).appColors;
+    final navDot = Theme.of(context).homeColors.navDot;
 
     if (wide) {
       return Scaffold(
@@ -61,10 +75,11 @@ class AdaptiveShell extends StatelessWidget {
                       ? NavigationRailLabelType.none
                       : NavigationRailLabelType.selected,
                   destinations: [
-                    for (final d in destinations)
+                    for (final (i, d) in destinations.indexed)
                       NavigationRailDestination(
-                        icon: Icon(d.icon),
-                        selectedIcon: Icon(d.selectedIcon),
+                        icon: _dot(d.icon, dotIndexes.contains(i)),
+                        selectedIcon:
+                            _dot(d.selectedIcon, dotIndexes.contains(i)),
                         label: Text(d.label),
                       ),
                   ],
@@ -82,19 +97,48 @@ class AdaptiveShell extends StatelessWidget {
       body: body,
       bottomNavigationBar: Theme(
         data: Theme.of(context).copyWith(hoverColor: appColors.sidebarHover),
-        child: NavigationBar(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onDestinationSelected,
-          destinations: [
-            for (final d in destinations)
-              NavigationDestination(
-                icon: Icon(d.icon),
-                selectedIcon: Icon(d.selectedIcon),
-                label: d.label,
-              ),
-          ],
+        // Dark mode: a top hairline (none in light mode, as before).
+        child: _TopHairline(
+          color: Theme.of(context).homeColors.navTopBorder,
+          child: NavigationBar(
+            selectedIndex: selectedIndex,
+            onDestinationSelected: onDestinationSelected,
+            destinations: [
+              for (final (i, d) in destinations.indexed)
+                NavigationDestination(
+                  icon: _dot(d.icon, dotIndexes.contains(i), navDot),
+                  selectedIcon: _dot(
+                    d.selectedIcon,
+                    dotIndexes.contains(i),
+                    navDot,
+                  ),
+                  label: d.label,
+                ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _TopHairline extends StatelessWidget {
+  const _TopHairline({required this.color, required this.child});
+
+  final Color? color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color;
+    if (c == null) return child;
+    return DecoratedBox(
+      key: const ValueKey('nav-top-hairline'),
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: c)),
+      ),
+      child: child,
     );
   }
 }

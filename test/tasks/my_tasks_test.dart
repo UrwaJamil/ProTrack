@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:team_project_manager/app/theme.dart';
 import 'package:team_project_manager/features/auth/data/user_repository.dart';
 import 'package:team_project_manager/features/projects/application/projects_providers.dart';
+import 'package:team_project_manager/features/meetings/data/meeting_repository.dart';
 import 'package:team_project_manager/features/projects/data/project_repository.dart';
 import 'package:team_project_manager/features/tasks/data/task.dart';
 import 'package:team_project_manager/features/tasks/data/task_repository.dart';
@@ -13,6 +14,7 @@ import 'package:team_project_manager/features/tasks/data/task_status.dart';
 import 'package:team_project_manager/features/tasks/presentation/my_tasks_screen.dart';
 import 'package:team_project_manager/features/tasks/presentation/widgets/task_card.dart';
 
+import '../support/fake_meetings.dart';
 import '../support/fake_projects.dart';
 import '../support/fake_tasks.dart';
 import '../support/people.dart';
@@ -52,6 +54,7 @@ Future<void> _pump(WidgetTester tester, FakeTaskRepository repo) async {
         ),
         taskRepositoryProvider.overrideWithValue(repo),
         userRepositoryProvider.overrideWithValue(testUsers()),
+        meetingRepositoryProvider.overrideWithValue(fakeMeetings()),
         currentUidProvider.overrideWithValue('member1'),
         todayProvider.overrideWithValue(DateTime(2026, 10, 15)),
       ],

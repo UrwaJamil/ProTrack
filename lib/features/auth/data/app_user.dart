@@ -42,6 +42,7 @@ class AppUser {
     required this.defaultRole,
     required this.skillTags,
     required this.createdAt,
+    this.photoB64,
   });
 
   final String uid;
@@ -51,7 +52,11 @@ class AppUser {
   final List<String> skillTags;
   final DateTime createdAt;
 
+  /// Profile photo: a small (160 px) JPEG as base64, or null (initials).
+  final String? photoB64;
+
   factory AppUser.fromMap(String uid, Map<String, dynamic> map) {
+    final photo = map['photoB64'];
     return AppUser(
       uid: uid,
       name: map['name'] as String? ?? '',
@@ -59,9 +64,12 @@ class AppUser {
       defaultRole: UserRole.fromValue(map['defaultRole'] as String?),
       skillTags: List<String>.from(map['skillTags'] as List? ?? const []),
       createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      photoB64: photo is String && photo.isNotEmpty ? photo : null,
     );
   }
 
+  /// The stored shape. `photoB64` only when set (never at signup: the
+  /// rules refuse a photo on create).
   Map<String, dynamic> toMap() => {
     'name': name,
     'email': email,
@@ -69,14 +77,21 @@ class AppUser {
     'defaultRole': defaultRole.value,
     'skillTags': skillTags,
     'createdAt': Timestamp.fromDate(createdAt),
+    'photoB64': ?photoB64,
   };
 
-  AppUser copyWith({String? name, List<String>? skillTags}) => AppUser(
+  AppUser copyWith({
+    String? name,
+    List<String>? skillTags,
+    String? photoB64,
+    bool clearPhoto = false,
+  }) => AppUser(
     uid: uid,
     name: name ?? this.name,
     email: email,
     defaultRole: defaultRole,
     skillTags: skillTags ?? this.skillTags,
     createdAt: createdAt,
+    photoB64: clearPhoto ? null : photoB64 ?? this.photoB64,
   );
 }

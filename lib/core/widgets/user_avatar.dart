@@ -1,6 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
+import '../../features/auth/application/user_photo_provider.dart';
+import '../../features/auth/data/app_user.dart';
 
 /// Up to two initials from a display name ("Ada Lovelace" → "AL").
 String initialsFor(String name) {
@@ -10,8 +15,46 @@ String initialsFor(String name) {
   return result.isEmpty ? '?' : result;
 }
 
-/// Initials in a circle, colored deterministically from [uid] so a person
-/// keeps the same color everywhere.
+/// Decoded avatar photos, so a photo is decoded once (not on every
+/// rebuild or scroll) and the same [MemoryImage] — and Flutter's image
+/// cache entry — is reused. Least recently used first; at most 200.
+abstract final class AvatarImageCache {
+  static const maxEntries = 200;
+  // Map literals keep insertion order, so the first key is the oldest.
+  static final _images = <String, MemoryImage>{};
+
+  /// The image for [photoB64], or null if it isn't valid base64.
+  static MemoryImage? imageFor(String uid, String photoB64) {
+    final key = '$uid:${photoB64.length}:${photoB64.hashCode}';
+    final hit = _images.remove(key);
+    if (hit != null) return _images[key] = hit;
+    final MemoryImage image;
+    try {
+      image = MemoryImage(base64Decode(photoB64));
+    } on FormatException {
+      return null;
+    }
+    _images[key] = image;
+    if (_images.length > maxEntries) _images.remove(_images.keys.first);
+    return image;
+  }
+
+  @visibleForTesting
+  static int get length => _images.length;
+
+  @visibleForTesting
+  static void clear() => _images.clear();
+}
+
+/// A person's avatar everywhere in the app: their profile photo when they
+/// have one, else their initials in a circle colored from [uid] (the same
+/// color everywhere).
+///
+/// - `UserAvatar.user(user)` when the [AppUser] is at hand: uses its
+///   `photoB64`, no extra read.
+/// - `UserAvatar(uid:, name:)` otherwise: looks the photo up with
+///   `userPhotoProvider` (mine live; others once per session). It shows
+///   the initials while that loads or if it fails, never a spinner.
 class UserAvatar extends StatelessWidget {
   const UserAvatar({
     super.key,
@@ -19,7 +62,37 @@ class UserAvatar extends StatelessWidget {
     required this.name,
     this.size = 36,
     this.ringColor,
-  });
+  }) : _photoB64 = null,
+       _photoKnown = false;
+
+  UserAvatar.user(
+    AppUser user, {
+    super.key,
+    this.size = 36,
+    this.ringColor,
+  }) : uid = user.uid,
+       name = user.name,
+       _photoB64 = user.photoB64,
+       _photoKnown = true;
+
+  /// `.user` once [user] (e.g. a loaded profile) is known, else the
+  /// lookup form for [uid] / [name].
+  factory UserAvatar.maybeUser(
+    AppUser? user, {
+    Key? key,
+    required String uid,
+    required String name,
+    double size = 36,
+    Color? ringColor,
+  }) => user != null
+      ? UserAvatar.user(user, key: key, size: size, ringColor: ringColor)
+      : UserAvatar(
+          key: key,
+          uid: uid,
+          name: name,
+          size: size,
+          ringColor: ringColor,
+        );
 
   final String uid;
   final String name;
@@ -27,6 +100,64 @@ class UserAvatar extends StatelessWidget {
 
   /// Draws a 2px ring (e.g. the card surface) so overlapping avatars separate.
   final Color? ringColor;
+
+  final String? _photoB64;
+
+  /// False: look the photo up by [uid].
+  final bool _photoKnown;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_photoKnown) return _view(context, _photoB64);
+    return Consumer(
+      builder: (context, ref, _) =>
+          _view(context, ref.watch(userPhotoProvider(uid)).value),
+    );
+  }
+
+  Widget _view(BuildContext context, String? photoB64) {
+    final image = photoB64 == null
+        ? null
+        : AvatarImageCache.imageFor(uid, photoB64);
+    final initials = _Initials(uid: uid, name: name, size: size);
+    if (image == null) return _ring(initials);
+    return _ring(
+      ClipOval(
+        child: Image(
+          key: const ValueKey('avatar-photo'),
+          image: image,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          semanticLabel: name,
+          errorBuilder: (_, _, _) => initials,
+        ),
+      ),
+    );
+  }
+
+  /// The optional ring, painted over the avatar's edge (as before), so
+  /// the avatar keeps its full size.
+  Widget _ring(Widget child) => Container(
+    width: size,
+    height: size,
+    foregroundDecoration: ringColor == null
+        ? null
+        : BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: ringColor!, width: 2),
+          ),
+    child: child,
+  );
+}
+
+class _Initials extends StatelessWidget {
+  const _Initials({required this.uid, required this.name, required this.size});
+
+  final String uid;
+  final String name;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -36,13 +167,7 @@ class UserAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: colors[index],
-        shape: BoxShape.circle,
-        border: ringColor == null
-            ? null
-            : Border.all(color: ringColor!, width: 2),
-      ),
+      decoration: BoxDecoration(color: colors[index], shape: BoxShape.circle),
       child: Text(
         initialsFor(name),
         semanticsLabel: name,

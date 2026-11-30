@@ -1,6 +1,6 @@
-# ProTrack build plan (Phases 4 – 9)
+# ProTrack build plan (Phases 4 – 9, 13)
 
-> **ADD-ONLY RULE:** never modify or delete files that exist in origin/main. New screens go in new files using the existing theme and widgets. The only allowed edits to existing files are additive (new routes, rules for new collections, pubspec dependencies), each shown to me as a diff and approved first. CLAUDE.md is read-only.
+> **ADD-ONLY RULE:** never modify or delete files that exist in origin/main. New screens go in new files using the existing theme and widgets. The only allowed edits to existing files are additive (new routes, rules for new collections, pubspec dependencies), each shown to me as a diff and approved first. CLAUDE.md is now updated by the repo owner at the end of each phase.
 >
 > **Exceptions (approved 2026-11-13):**
 > - **Placeholders are unfinished work.** The `build` body of a placeholder screen may be replaced (Notifications, Analytics, Calendar, Leave Management, Team, member Leave). Its file name, class name, constructor and route stay exactly as they are. The diff is shown before the edit.
@@ -12,7 +12,7 @@ Source of truth: `design/screens/*.jpg` (screenshots = spec) plus the decisions 
 
 Build order: **4 → 6 → 8 → 7 → 9**. One phase at a time; each ships model + repository + Firestore rules for new collections + emulator tests + UI, and is done only when `flutter analyze`, `flutter test` and `firestore-tests` `npm test` all pass. Every new screen is also added to the dev preview (`lib/dev_preview/`). Any edit to an existing file is shown as a diff first. Stop after each phase.
 
-Environment: Flutter 3.47.1 / Dart 3.13.1 at `C:\src\flutter`. Rules tests need **JDK 21**: Temurin 21.0.13 at `C:\Program Files\Eclipse Adoptium\jdk-21.0.13.9-hotspot` (set `JAVA_HOME` to it if Java 8 is picked up). Verified 2026-11-13: `firestore-tests` `npm test` → 30 passing.
+Environment: Flutter 3.47.1 / Dart 3.13.1 at `C:\src\flutter`. Rules tests need **JDK 21**: Temurin 21.0.13 at `C:\Program Files\Eclipse Adoptium\jdk-21.0.13.9-hotspot` (set `JAVA_HOME` to it if Java 8 is picked up). Verified 2026-11-13: `firestore-tests` `npm test` → 30 passing. Since 2026-11-19 Java 21.0.13 is on `PATH`, so no `JAVA_HOME` change is needed.
 
 Apart from the exceptions above, existing screens, repositories, models and widgets stay exactly as they are. New screens are reached through **new** routes. Adding each route to `lib/routing/app_router.dart` is an additive diff, shown for approval first.
 
@@ -30,11 +30,19 @@ Mock files are in `design/screens/`. Status values: Not started → In progress 
 | Leave Detail (Cancel while pending) | none (decided 2026-11-13) | **New** screen + new route | 6 | Done (see Phase 6 notes) |
 | Request Leave | `02_member_leave_help.jpg` | **New** screen + new route; class `LeaveRequestFormScreen` (`RequestLeaveScreen` is already the placeholder's name) | 6 | Done (see Phase 6 notes) |
 | Leave Management (admin) | `03_admin_leave_notif_analytics_profile.jpg` | **Placeholder**: `LeaveRequestsScreen` (`features/leader/screens/leave_requests_screen.dart`, `/leader/leave`) | 6 | Done (see Phase 6 notes) |
-| Team | `04_admin_team_calendar.jpg` | **Placeholder**: `TeamMembersScreen` (`features/leader/screens/team_members_screen.dart`, `/leader/team`) | 6 | Done (see Phase 6 notes) |
+| Team | `04_admin_team_calendar.jpg` | **Placeholder**: `TeamMembersScreen` (`features/leader/screens/team_members_screen.dart`, `/leader/team`); a pushed page from Profile since 2026-11-28, no longer a tab | 6 | Done (see Phase 6 notes) |
+| Chats list (Admin + Member Chat tab) | none | `ChatScreen` (`features/leader/screens/chat_screen.dart`, `/leader/chat`, `/member/chat`); a placeholder until Chat v1 filled its body | Chat v1 | Done (see Chat v1 notes) |
+| New chat | none | **New** screen + routes `/leader/chat/new`, `/member/chat/new` | Chat v1 | Done (see Chat v1 notes) |
+| Conversation | none | **New** screen + routes `/leader/chat/:uid`, `/member/chat/:uid` | Chat v1 | Done (see Chat v1 notes) |
 | Member Profile (opened from Team) | `04_admin_team_calendar.jpg` | **New** screen + new route `/leader/team/:uid` | 6 | Done (see Phase 6 notes) |
 | Notifications (member + admin) | `01_member_task_notif_profile.jpg`, `03_admin_leave_notif_analytics_profile.jpg` | **Placeholder**: `NotificationsScreen` (`features/common/notifications_screen.dart`, `/notifications`) | 8 | Done (see Phase 8 notes) |
 | Calendar | `04_admin_team_calendar.jpg` | **Placeholder**: `CalendarScreen` (`features/leader/screens/calendar_screen.dart`, `/leader/calendar`) | 7 | Done (see Phase 7 notes) |
 | Analytics | `03_admin_leave_notif_analytics_profile.jpg` | **Placeholder**: `AnalyticsScreen` (`features/leader/screens/analytics_screen.dart`, `/leader/analytics`) | 9 | Done (see Phase 9 notes) |
+| Meetings list (Upcoming / Past) | none (spec 2026-11-17) | **New** screen + routes `/leader/meetings`, `/member/meetings` | 13 | Done (see Phase 13 notes) |
+| Schedule / Edit meeting | none | **New** screen + routes `/leader/meetings/new`, `/leader/meetings/:id/edit` | 13 | Done (see Phase 13 notes) |
+| Meeting detail | none | **New** screen + routes `/leader/meetings/:id`, `/member/meetings/:id` | 13 | Done (see Phase 13 notes) |
+| Calendar meetings (markers, day panel) | none | Additions to the Phase 7 Calendar ("All meetings" bar replaced by the card on 2026-11-28) | 13 | Done (see Phase 13 notes) |
+| Next-meeting card ("Schedule a meeting" / "Meetings") | none | Top of Calendar (Admin; Schedule button while they lead an active project; moved from Team on 2026-11-28) and My Tasks (Member); moved off Projects and enlarged on 2026-11-19 | 13 | Done (see Phase 13 notes) |
 | Profile (member + admin) | `01_member_task_notif_profile.jpg`, `03_admin_leave_notif_analytics_profile.jpg` | **Existing, built. Not touched** (gaps listed below for your decision) | — | Built |
 
 ---
@@ -308,6 +316,333 @@ Bugs found in files that existed before the add-only rule. They aren't fixed her
 - *Tiles:* the icons are Material equivalents (folder, check, clock, alert). The Completed % number isn't tinted.
 - *Legend:* Not Started is a fifth entry (it was in the request), so the 2-column legend has a third row.
 - *Preview data:* the totals (11 tasks, 3 projects) are the preview's own data, not the mock's 124 / 8.
+
+---
+
+## Phase 13 — Meetings (FR unknown; no mock — spec given 2026-11-17)
+
+**Phase 13 — decided (2026-11-17)**
+- **Notifications:** the existing `notifications` rules are extended **additively** (three lines extended, one function and one create clause added); existing types behave exactly as before.
+- **`scheduleVersion`** (new field, int): 0 at create; only the organizer changes it, by exactly +1, and only in a write that changes `startAt` or `endAt`. RSVP-only updates can't touch it. "Rescheduled" notices use `meeting_updated_<mid>_<version>_<uid>`, so one reschedule is never notified twice.
+- **Calendar entry:** "All meetings" sits at the top of the Calendar body; the shared `ProTrackAppBar` is not touched. (Superseded 2026-11-28: the Meetings card replaces it; see the Admin nav follow-up below.)
+- **Defaults** (from the plan, not contested): the organizer is always a participant and shows "Organizer" instead of an RSVP; cancelled meetings are read-only and can't be un-cancelled; past meetings are read-only in the app; the project can't change after scheduling; no Delete button (Cancel instead; the rules still allow the organizer to delete); no index (the list query is `participantIds array-contains uid`, sorted in the app); the next-meeting card sits at the top of Team for Admins (headline "Schedule a meeting", with a Schedule button that opens the form, shown only while they lead an active project, as in the Meetings list) and of My Tasks for Members (headline "Meetings"); moved off Projects and enlarged in follow-ups, 2026-11-19.
+- **Participant cap: 50** (rules + form). Verified in the emulator: schedule, reschedule and cancel with 15, 30 and 50 participants each succeed as one batch (meeting + one notice per participant); 51 is refused.
+
+**Data model:** `meetings/{mid}`: `title` (1–100), `agenda` (≤1000, optional), `projectId`, `organizerId`, `startAt` / `endAt` (UTC timestamps, shown local; end after start; since the 2026-11-19 follow-up the app always sets `endAt` = start + 60 min), `link` (optional, ≤300, `^https?://\S+$`), `location` (optional, ≤100), `participantIds` (2–50 project members, organizer included, so at least one besides the organizer; on update the minimum applies only when the list changes), `rsvp` {uid: yes|no} (missing = no reply), `status` (scheduled|cancelled; "past" is computed from `endAt`), `scheduleVersion`, `createdAt`, `updatedAt`.
+
+**Rules (new `meetings` block + additive `notifications` changes):**
+- **Create:** the organizer is the writer and a `leader` of the project, the project is active, field validation as above, `participantIds.size() >= 2` (the organizer plus at least one other), `status == scheduled`, `scheduleVersion == 0`, empty `rsvp`, server timestamps.
+- **Read:** the organizer or anyone in `participantIds`.
+- **Organizer update** (while scheduled): same validation; `organizerId`, `projectId`, `createdAt` fixed; status may become `cancelled`; replies can only be dropped (for removed participants), never set; if `participantIds` changes it must keep size ≥ 2 (unchanged lists pass, so older organizer-only meetings stay editable); the `scheduleVersion` rule above.
+- **Participant update** (while scheduled, not the organizer, still a project member): only `rsvp.<own uid>` (yes|no) and `updatedAt` (affectedKeys checks).
+- **Delete:** the organizer.
+- **Notices:** `meeting_scheduled_<mid>_<uid>` (only in the create batch), `meeting_updated_<mid>_<version>_<uid>` (only in the write that raises `scheduleVersion` to `<version>`), `meeting_cancelled_<mid>_<uid>` (only in the cancelling write); from the organizer, to a participant other than the organizer, with `meetingId`. Recipient-only read / mark read / delete, as before.
+
+**Who gets what:** every participant except the organizer, on schedule, on a date/time change, and on cancel; the organizer never gets a `meeting_scheduled` / `meeting_updated` / `meeting_cancelled` notice (the app skips them and the rules refuse `userId == request.auth.uid`). Other edits (title, link, participants) notify no one.
+
+**Phase 13 notes (2026-11-19)**
+- New:
+  - `features/meetings/data/`: `meeting.dart` (`Meeting`, `MeetingDraft`, `MeetingStatus`, `Rsvp`), `meeting_repository.dart` (schedule = batch; update / cancel = transactions with their notices; `setRsvp`; `delete`; pure `meetingEditChange`), `meeting_payloads.dart`.
+  - `features/meetings/application/`: `meeting_timing.dart` (past / today / starting soon, grouping, `meetingDuration`, "Tue, 17 Nov · 3:00 PM"), `meeting_validation.dart`, `meeting_permissions.dart`, `meeting_leave_warnings.dart`, `meetings_providers.dart` (incl. `meetingClockProvider`).
+  - `features/meetings/presentation/`: `meetings_screen.dart` (one `MeetingsListBody` for both dashboards), `meeting_form_screen.dart`, `meeting_detail_screen.dart`, `meeting_paths.dart`, `meeting_routes.dart` (shared by both routers) and widgets (card, pills, participant picker, leave warning, info card, participants list, actions, next-meeting card, calendar bar / day list).
+  - `core/widgets/time_field.dart` (time-of-day partner of `DateField`).
+  - Dev preview: `fakes/preview_meeting_repository.dart` (refuses what the rules refuse; writes notices into the preview center), `mock/mock_meetings.dart`.
+- Existing files changed (approved diff, 2026-11-19; 14 files, 14 lines changed in place, the rest added):
+  - `firestore.rules` (as above), `app_router.dart` and the preview router (`...meetingRoutes()`), `app_notification.dart` (3 types, `meetingId`), `notification_center_providers.dart` (tap → meeting), `notification_tile.dart` (3 icons), `month_calendar_card.dart` (`meetingDays` + square marker), `calendar_body.dart` (bar on top, day meetings above tasks), preview overrides and catalog. (`project_list.dart` had the card at first; the follow-up restored it exactly.)
+  - Tests: one meeting-repository override in `calendar_screen_test.dart` (2×), `projects_overview_test.dart` and the skipped `screenshots_test.dart`.
+  - No index, pubspec or shell changes.
+- States: every new screen has loading, empty (per tab) and error states; the detail treats a refused read as "You may not be invited to it".
+- Dev preview: Admin › Meetings, Schedule meeting, Meeting detail (organizer / invited / cancelled), Edit meeting; Member › Meetings, Meeting detail (participant / past). The preview clock is Mon, 9 Nov 2026, 10:00: "Daily stand-up" is starting soon, "Sprint review" is today.
+- Tests: results of the 2026-11-19 run, all in this repo: `flutter analyze` 0 issues; `flutter test` 410 passed, 2 skipped (the known Project Detail issue + one earlier skip), 0 failed (new: `test/meetings/`); rules tests (`npm test`, Java 21.0.13) 152 passing, 0 failing (new: `firestore-tests/test/meetings.test.js`, 38 cases). Final participant cap: **50**, unchanged: one batch (meeting + one notice per participant) passed for schedule, reschedule and cancel at 15, 30 and 50 participants, so no lower cap was needed; 51 is refused by the rules. Verified in the emulator only, not yet against the live project.
+- **Deploy step (you run it):** `firebase deploy --only firestore:rules`. No index to deploy.
+
+**Known limitations**
+- Removing someone from a project doesn't take them out of its meetings: they keep read access to meetings they were invited to, but can't RSVP (rules) and the organizer's next edit drops them (the form keeps only current members). If that leaves no one besides the organizer, the edit asks for another participant first.
+- Participants added by an edit that doesn't change the time get no notice.
+- A notice's date/time text is formatted in the organizer's time zone.
+- "Starting soon" / "Past" are computed when a screen builds; there's no timer, so an open screen updates on its next rebuild.
+- The list loads every meeting you were ever invited to (no paging); fine at team scale.
+
+**Differences from the spec**
+- Upcoming / Past are the app's `PillToggle` with counts ("Upcoming (4)"), not Material tabs.
+- Participants are mandatory: at least one besides the organizer, who is always added and doesn't count (form and rules, since the 2026-11-19 follow-up).
+- The card's date format ("Tue, 17 Nov · 3:00 PM", start time only) is used on meeting screens only; the rest of the app keeps "Nov 17, 2026".
+- No "Join" button (`url_launcher` isn't a dependency): "Copy link" only.
+- The Calendar's Meetings entry is a button at the top of the body ("All meetings"), not an app-bar icon (decided). (Superseded 2026-11-28: the Meetings card replaces it.)
+- `scheduleVersion` added to the data model (decided).
+- The selected-day panel shows "Meetings on selected day" only when that day has meetings.
+
+**Follow-up (2026-11-19): card moved off Projects**
+- `NextMeetingCard` left `project_list.dart` (the file is back to its pre-Phase 13 state). Content and tap (→ Meetings list) are unchanged; Calendar markers and "All meetings" are unchanged.
+- **Admin › Team:** the card is at the very top of the Team body, outside the list's async state, so it shows in **every** state (loading, empty "No team members yet", error with Retry, and the list), with a 16 px gap above the search bar when there is one.
+- **Member › My Tasks:** the card is at the top, above the "My Tasks" header, and also on the "No tasks yet" empty state.
+- Existing files changed (approved diff): `team_body.dart`, `my_tasks_screen.dart`, `project_list.dart` (restored); tests: `leave_screens_test.dart` and `my_tasks_test.dart` get the meeting-repository override, `projects_overview_test.dart` loses it (back to its pre-Phase 13 state), `meeting_integration_test.dart` checks the card on Team (list with the 16 px gap, empty state, error state), on My Tasks (list and empty state) and that Projects has none for either role.
+- Tests: results of the 2026-11-19 run in this repo: `flutter analyze` 0 issues; `flutter test` 415 passed, 2 skipped (the known Project Detail issue + one earlier skip), 0 failed (413 before the two new Team empty / error tests). Rules tests were not re-run (no rules change in this follow-up).
+
+**Follow-up (2026-11-19): simpler meeting form**
+- The Schedule / Edit form asks only for, in this order: Title, Project, Date, Meeting time, Meeting link (optional), then Participants last, just above the Schedule meeting / Save changes button. End time, Location and Agenda fields are gone. ("Meeting time" was labelled "Start time" until the field-order change below; it is still the meeting's start, and its error reads "Pick a meeting time".)
+- `endAt` is still stored and required (model and rules unchanged): the form sets it to start + `meetingDuration` (60 min, one constant in `meeting_timing.dart`) on create, and on edit whenever the start (date or time) changes. An edit that keeps the start keeps the end it had, so an older meeting with another duration keeps it until its start moves.
+- Meeting detail, the list card, the Calendar day list and the notices' detail line show the start only ("Tue, 17 Nov · 3:00 PM"). Starting soon, Today and Past still use `endAt`.
+- Agenda and location stay in Firestore for meetings that have them: an edit passes the stored values back unchanged, so they're never erased. The rules accept that (emulator test).
+- There is no Join button or join window (no `url_launcher`); the link keeps its Copy link.
+- **Participants are mandatory.** The Admin must select at least one participant besides themselves; otherwise "Schedule meeting" is refused with the inline error "Select at least one participant" (it clears as soon as someone is selected). The organizer is still added automatically and doesn't count. On edit the check applies only when the list differs from the stored one, so an older organizer-only meeting can still be renamed, rescheduled or cancelled.
+- **Rules:** create requires `participantIds.size() >= 2` (organizer + at least one other); an organizer update requires it only when `participantIds` changes. The preview fake refuses the same.
+- **Picker:** the "N of M selected · you are added as organizer" line and its "Select all" button are gone. The organizer shows first as a fixed (non-toggle) "You (organizer)" chip; selected participants stay visible as selected chips.
+- **Notifications unchanged:** only the selected participants get `meeting_scheduled` / `meeting_updated` / `meeting_cancelled`, never the organizer (new tests: preview fake across schedule → reschedule → cancel; rules refuse an updated / cancelled notice addressed to the organizer).
+- Tests: results of the 2026-11-19 run in this repo: `flutter analyze` 0 issues; `flutter test` 424 passed, 2 skipped (the known Project Detail issue + one earlier skip), 0 failed; rules tests (`npm test`, Java 21.0.13) 155 passing, 0 failing (3 new: 60-minute meeting accepted, moving the start moves `endAt`, an organizer edit keeps a stored agenda and location). The unused helpers `formatMeetingWhen` and `validateMeetingTimes` were removed with their tests.
+- Tests after the participants change, results of the 2026-11-19 run in this repo: `flutter analyze` 0 issues; `flutter test` 430 passed, 2 skipped (the known Project Detail preview issue + the on-demand screenshot script), 0 failed (6 new: 4 form tests, 2 preview-fake tests); rules tests (`npm test`, Java 21.0.13) 160 passing, 0 failing (5 new in "participants are mandatory"). Against the previous rules, 2 of the new rules tests fail as expected (create with only the organizer; an edit dropping everyone but the organizer). Emulator only, not yet against the live project; deploy with `firebase deploy --only firestore:rules`.
+- **Label and field order:** "Start time" is now "Meeting time" (error "Pick a meeting time"), and Participants moved to the end of the form: Title, Project, Date, Meeting time, Meeting link, Participants. The "Select at least one participant" error still shows under the participant chips. UI only: no model, rules or notification change. The "When" heading above Title was removed (it no longer described the section); "Participants" keeps its heading.
+- Tests after the label / order change (and the "When" heading removal), results of the 2026-11-19 run in this repo: `flutter analyze` 0 issues; `flutter test` 431 passed, 2 skipped (the known Project Detail preview issue + the on-demand screenshot script), 0 failed (1 new: the field-order test, which fails against the previous layout). Rules tests were not re-run (no rules change in this step).
+
+**Follow-up (2026-11-28): Admin nav — Chat tab, Team from Profile, Meetings card on Calendar**
+- **Admin nav** (bottom bar and wide sidebar, one list `leaderDestinations`): Projects, Calendar, Chat, Leave, Profile. Calendar moved up one place; Team is no longer a tab; Chat (`Icons.chat_bubble_outline` / `Icons.chat_bubble` when selected) is new. The Member nav is unchanged.
+- **Chat** (`/leader/chat`, new `features/leader/screens/chat_screen.dart`, `ChatScreen`): a placeholder with a large bold "Chat" body heading above the empty state "Chat is coming soon". No second app bar under the shell's shared one (decided). No chat logic.
+- **Team** (`/leader/team`, same path, class and body): now a top-level pushed route outside the shell; `TeamMembersScreen` wraps `TeamBody` in a Scaffold with the AppBar "Team members" and the back arrow. Opened from the Admin Profile's settings card, a new **"Team members"** row (`Icons.groups_outlined`, chevron) above "Analytics & reports", same style. Member Profile (`/leader/team/:uid`) and its links are unchanged. `authRedirect` is unchanged (Member sessions are still sent away from `/leader/*`).
+- **Meetings card:** off the Team body (`team_body.dart` is back to its pre-card content, doc comment updated) and on top of the Calendar body, replacing the "All meetings" bar (`CalendarMeetingsBar` removed; the card opens the Meetings list and has the Schedule button). It shows in every Calendar state: as the first item of the scrolling list, and above the "No projects you lead" empty state, the loading spinner and the error state with Retry. The Member keeps it at the top of My Tasks, unchanged.
+- Existing files changed (approved diff): `leader_shell.dart`, `app_router.dart`, `preview_router.dart`, `preview_catalog.dart` (Admin tabs Projects, Calendar, Chat, Leave, Profile; Team is a pushed entry "From Profile"), `team_members_screen.dart`, `team_body.dart`, `calendar_body.dart`, `calendar_meetings.dart`, `next_meeting_card.dart` (doc comment), `profile_settings_section.dart`, `CLAUDE.md` (decision 11, Phase 13 summary). Tests: `navigation_test.dart` (new order; Chat / Team are Admin-only routes), `meeting_integration_test.dart` (card on Calendar: list, empty, error; "All meetings" gone; not on Team; the day-list "3:00 PM" check is scoped to the day tile because the card shows the time too), `calendar_screen_test.dart` (the loading-state test now sets `devicePixelRatio = 1` like the rest of the file: at the default 3× its 390 px view is 130 logical px wide, too narrow for the card), new `test/admin_navigation_test.dart` (bottom-nav labels and Chat icons, sidebar order, Chat placeholder, Profile → Team members with back arrow and no card, no Team row for Members). No calendar test needed `ensureVisible`.
+- Tests: results of the 2026-11-28 run in this repo: `flutter analyze` 0 issues; `flutter test` 439 passed, 2 skipped (the known Project Detail preview issue + the on-demand screenshot script), 0 failed (431 before; 8 new: 5 in `admin_navigation_test.dart`, 1 route test, 1 net in `meeting_integration_test.dart`, 1 preview smoke entry for Admin › Chat). Rules tests were not re-run (no rules change).
+
+**Phase 13 checklist**
+
+| Item | Status |
+|---|---|
+| Model + repository + providers | Done |
+| Rules (`meetings` + notification types) + emulator tests (incl. 15 / 30 / 50 participants) | Done |
+| Meetings list (both dashboards) | Done |
+| Schedule / Edit form (+ leave warning) | Done |
+| Meeting detail (organizer / participant / read-only) | Done |
+| Calendar markers, day panel | Done |
+| "Meetings" card: Calendar (Admin), My Tasks (Member) | Done |
+| Notifications (3 types, icons, tap → meeting) | Done |
+| Dev preview entries (both roles) | Done |
+| Deploy rules | **You** (`firebase deploy --only firestore:rules`) |
+
+---
+
+## Chat v1 — direct messages (no mock — spec given 2026-11-28)
+
+**Decided (2026-11-28)**
+- 1:1 direct messages only (no groups, no attachments, no push). No notification document per message.
+- **Unread = a per-conversation counter** `unreadCounts {uid: int}` (not computed from `lastMessageAt` vs `readAt`, which only gives yes/no; and not a count query per row, which costs reads and isn't live). It arrives with the conversation snapshot, so it is exact, live and free. The rules keep it safe: the sender may raise only the other member's count, by exactly 1, in the write that creates a new message; their own must be 0; on open a member may only set their own count to 0. `readAt {uid: Timestamp}` is kept as well (each member stamps only their own).
+- **`lastMessageId`** (added to the spec's model) ties each message to its conversation write: a message can only be created when the conversation (after the write) points at it, and a conversation write must point at a message that is new in the same write, from me.
+- **Name search:** `name` is case-sensitive in Firestore and there is no `nameLower`; the query is title-cased word by word ("mo mem" → "Mo Mem") for a `name` prefix query, plus an `emailLower` prefix query; results merged, me excluded, 30 per query. Odd capitalization (e.g. "McKay") must be typed. A `nameLower` field would fix that later (users schema + rules change).
+- Chats list: my newest 100 conversations. Messages: newest 30 live; "Load older" (automatic near the top, plus a button) raises the live limit by 30.
+- Search field hint: "Search by name or email".
+
+**Data model:** `conversations/{cid}`: `cid` = `dm_` + the two uids sorted, joined with `_` (Auth uids contain no `_`); `type` "dm", `memberIds` [a, b] sorted, `createdAt`, `lastMessage` (≤ 200 preview), `lastMessageAt`, `lastSenderId`, `lastMessageId`, `readAt {uid: ts}`, `unreadCounts {uid: int}`. `conversations/{cid}/messages/{mid}`: `senderId`, `text` (1–2000), `createdAt`. The first message creates the conversation in the same transaction; opening someone with no chat writes nothing.
+
+**Rules (new `conversations` block, before the catch-all; no existing line changed):**
+- **Read:** `get` by a member; a missing DM by either of its two people (the screen watches it before the first message); `list` only with `memberIds array-contains me`.
+- **Create:** exact keys; `type == 'dm'`; 2 sorted distinct `memberIds` including me; `cid == 'dm_' + a + '_' + b`; the other user exists; `createdAt` / `lastMessageAt` / my `readAt` == `request.time`; `readAt` only mine; `unreadCounts` me 0 / other 1; the new-message tie above; `lastMessage` == the text when ≤ 200 characters, else 1–200 characters.
+- **Update (member):** a send (only `last*`, own `readAt` = now, own count 0, other's count = old + 1, the new-message tie) or a read (only own `readAt` = now and own count 0). `memberIds`, `type`, `createdAt` never change. No delete.
+- **Messages:** read by members; create by a member with exact keys, `senderId == uid`, text 1–2000, `createdAt == request.time`, and the conversation (after the write) pointing at this message; never updated or deleted.
+- **Index:** `conversations (memberIds CONTAINS, lastMessageAt DESC)` in `firestore.indexes.json`.
+- The emulator accepted the rules as planned (incl. `?:` in `get`); no syntax changes were needed.
+
+**Chat v1 notes (2026-11-28)**
+- New:
+  - `features/chat/data/`: `conversation.dart` (`Conversation`, `dmConversationId`, `dmMemberIds`), `chat_message.dart` (`ChatMessage`, text limits, `normalizeMessageText`, `validateMessageText`, `messagePreview`), `chat_payloads.dart` (pure `sendWrites` / `markReadUpdate`), `chat_repository.dart` (`ChatRepository`: list, conversation, messages, `send` transaction, `markRead`), `user_directory_repository.dart` (`UserDirectoryRepository`: paged by name, name / email prefix search; separate from `UserRepository` so its fakes are unchanged).
+  - `features/chat/application/`: `chat_providers.dart` (`myConversationsProvider`, `hasUnreadChatsProvider`, `conversationProvider`, `messageLimitProvider`, `chatMessagesProvider`, `chatClockProvider`), `chat_time.dart` (clock, day labels, relative time, `chatItems` with day separators), `new_chat_controller.dart` (paging, debounced search, retry).
+  - `features/chat/presentation/`: `chats_list_body.dart`, `new_chat_screen.dart`, `conversation_screen.dart`, `chat_paths.dart`, `chat_routes.dart` (shared by both routers) and widgets (conversation tile, unread badge, message bubble, day separator, composer, messages list).
+  - `core/widgets/role_pill.dart` (`RolePill`: Admin / Member via `UserRole.label`).
+  - Dev preview: `fakes/preview_chat_repository.dart` (`PreviewChatRepository`, `PreviewUserDirectory`; refuse what the rules refuse), `mock/mock_chats.dart` (Tariq ↔ Hamza, 2 unread for Tariq, Yesterday + Today; Tariq ↔ Ayesha, read; Ayesha ↔ Sara, 1 unread for Ayesha).
+  - Rules tests: `firestore-tests/test/chat.test.js` (28 cases).
+  - Tests: `test/chat/` (model / id / preview / payloads, time and day separators, preview fake refusals and counters, `hasUnreadChatsProvider` signed out / loading / error / unread, widget tests for the list, empty state, "+" button, New chat search and paging, conversation send / empty blocked / over-long / failed send / first message / Load older / day separators / mark read), `test/support/fake_chat.dart`.
+- Existing files changed (approved diff): `chat_screen.dart` (body only: chats list + round "+" FAB "New chat"; class, constructor and route kept), `adaptive_shell.dart` (`dotIndexes`, the bell's Badge style), `leader_shell.dart` / `member_shell.dart` (ConsumerWidget, Chat dot at index 2; Member gets the Chat tab), `app_router.dart` and `preview_router.dart` (`...chatRoutes()`, `/member/chat` tab), `preview_overrides.dart` (chat + directory fakes), `preview_catalog.dart` (Admin: Chat, New chat, Conversation; Member: Chat, New chat, Conversation), `firestore.rules` (new block), `firestore.indexes.json` (one index), `CLAUDE.md`. Tests: `navigation_test.dart` (Member tabs; chat routes per role), `admin_navigation_test.dart` (Badge-wrapped icons, dot, Chat tab content), `screenshots_test.dart` (Member Profile is index 4).
+- Fixed while testing: `RolePill` and the unread badge used `Container(alignment: center)`, which stretches to the full width in a `ListTile`'s trailing slot; both now size to their label (`Center(widthFactor: 1)`).
+- States: every new screen has loading, empty ("No chats yet", "No people found", "Say hello to …") and error (Retry) states; a failed send keeps the text and shows "Couldn't send. Try again.".
+- Tests: results of the 2026-11-28 run in this repo: `flutter analyze` 0 issues; `flutter test` 492 passed, 2 skipped (the known Project Detail preview issue + the on-demand screenshot script), 0 failed (439 before; 53 new); rules tests (`npm test`, Java 21) 188 passing, 0 failing (160 before; 28 new in `chat.test.js`, incl. a send with `lastMessageAt != request.time` and a message with `senderId` = the other member, both rejected). Emulator only, not yet against the live project.
+- **Deploy (you run it):** `firebase deploy --only firestore:rules,firestore:indexes`. Until the new index is built, the Chats list shows its error state ("requires an index").
+
+**Known limitations**
+- Only the newest 100 conversations are listed; unread ones beyond those don't light the tab dot.
+- When a message is longer than 200 characters, the rules check only the preview's length (1–200), not that it is the text's prefix (rules have no substring); only the sender can write it.
+- Name search is case-sensitive after title-casing (see above).
+- "Load older" re-reads the loaded messages when the live limit grows; fine at team scale.
+- Sending needs a connection (it's a transaction).
+- A member who leaves every project still sees and can use their DMs (chat isn't tied to projects).
+
+**Follow-up (2026-11-28): never spin forever + "Message yourself"**
+- **Spinner cause:** Riverpod 3 retries a provider whose stream throws a non-`Error` exception (Firestore `FirebaseException`) up to 10 times (200 ms doubling to 6.4 s, ≈ 38 s), reporting it as `AsyncLoading` meanwhile, so `.when()` showed the spinner while rules / the index weren't deployed.
+- **Fix (chat only):** `myConversationsProvider`, `conversationProvider` and `chatMessagesProvider` have `retry: null` (Retry buttons retry manually) and wrap the repository stream in `firstEventWithin(…, 20 s)` (a listen that never answers becomes a `TimeoutException`; later silences are fine). The Chats list and the conversation show the error state first when there's an error and no data; an empty list is "No chats yet". The other `StreamProvider`s in the app still auto-retry (not changed; separate request).
+- **"Message yourself":** `dm_<me>_<me>`, `memberIds [me]`, `unreadCounts {me: 0}` always, `readAt {me}`; messages exactly as normal (same subcollection, `lastMessageId` tie, `senderId == me`, 1–2000). `sendWrites` for `me == other` touches no other key (no increment). New chat pins my own profile (from `users/{me}`, best effort) as "Name (You)" on top; search still finds me, first. Chats list: a "You" tile (my initials), preview without "You:", never a badge, sorted by `lastMessageAt`; it and the pinned row open the same `dm_<me>_<me>`. Conversation: AppBar "You", empty state "Message yourself: notes, links, reminders" (the old "You can't chat with yourself" state is gone).
+- **Rules (approved text, accepted by the emulator unchanged, incl. the `?:` branches):** new `validNewSelfDm` and `selfSendUpdate`; `create` branches on `memberIds.size() == 1` (self) vs `validNewDm`, `update` on `resource.data.memberIds.size() == 1` (`selfSendUpdate() || readUpdate()`) vs `sendUpdate() || readUpdate()`. Two-person rules unchanged; `memberIds` is in no update whitelist, so neither kind can turn into the other; reads / list / messages stay member-only; `idHasMe` covers `dm_<me>_<me>`.
+- Dev preview: Tariq's self chat with 2 notes; Admin › "Conversation: You". The preview fake creates and updates the self chat like the rules (no other key, no "user exists" check for self) and refuses others on my self chat.
+- Files changed: `firestore.rules`, `chat.test.js`, `conversation.dart`, `chat_payloads.dart`, `chat_providers.dart`, `new_chat_controller.dart`, `chats_list_body.dart`, `conversation_tile.dart`, `new_chat_screen.dart`, `conversation_screen.dart`, `preview_chat_repository.dart`, `mock_chats.dart`, `preview_catalog.dart`, tests in `test/chat/`, `CLAUDE.md`. No shell, router or other feature changes.
+- Tests: results of the 2026-11-28 run in this repo: `flutter analyze` 0 issues; `flutter test` 505 passed, 2 skipped (the known Project Detail preview issue + the on-demand screenshot script), 0 failed (492 before; 13 new: permission-denied and failed-precondition list errors with Retry, the 20 s timeout, a failing conversation, `firstEventWithin`, self id / payloads / fake, the "You" tile, the pinned "(You)" row → `dm_admin_admin`, the self conversation, search finds me first); rules tests (`npm test`, Java 21) 198 passing, 0 failing (188 before; 10 new self-chat cases incl. no conversion two-person ↔ self via `memberIds`). Emulator only.
+- **Deploy (you run it):** `firebase deploy --only firestore:rules` (no index change in this follow-up).
+
+**Chat v1 checklist**
+
+| Item | Status |
+|---|---|
+| Model, deterministic id, payloads, repository, directory | Done |
+| Rules + index + emulator tests (28) | Done |
+| Chats list + "+" (both roles) | Done |
+| New chat (paging, name / email search) | Done |
+| Conversation (live, Load older, day separators, composer) | Done |
+| Unread badge per row + Chat tab dot; mark read on open | Done |
+| Member Chat tab (Projects, My Tasks, Chat, Leave, Profile) | Done |
+| Dev preview entries (both roles) | Done |
+| Never spin forever (no auto-retry, 20 s first-event timeout, error-first states) | Done |
+| "Message yourself" (self chat, rules + tests) | Done |
+| Deploy rules + index | **You** (`firebase deploy --only firestore:rules,firestore:indexes`) |
+
+---
+
+## Chat groups + WhatsApp-style list (Chat v1.1, spec given 2026-11-28)
+
+**Decided (2026-11-28)**
+- **Empty groups allowed** (WhatsApp-like): one document, `lastMessage` / `lastMessageId` `''`, `lastMessageAt` = creation time (so it sorts in the list at once), `lastSenderId` = the creator; the list shows "Group created" (computed, no stored system message). The create rule needs no message tie; every later message has the same `lastMessageId` tie as DMs.
+- **Unread in groups = `messageCount` + per-member `readCount`** ("read up to"): unread for me = `messageCount − readCount[me]`. A send: `messageCount` + 1 and my own `readCount` = it; opening: my own `readCount` = the current count. Exact, live, one comparison per check (no loops), a send writes 2 numbers instead of N and can't touch anyone else's entry. Not chosen: per-member +1 counters (rules can't loop over N members), `lastMessageAt > readAt` (a dot only). Trade-off: a busy group's sends contend on one document (the send is a transaction and retries); DMs keep `unreadCounts`, so there are two mechanisms.
+- **2–30 members** (me included); `memberIds`, `name`, `createdBy` fixed in v1 (no add / remove / rename / leave).
+- **Admin = `users/{uid}.defaultRole == "leader"`** (the field is `defaultRole`, read from the users doc, never from the request); a new `isAdminUser()` in the conversations block (the project rules are untouched). The app's `canCreateGroupsProvider` reads the auth profile's `defaultRole` (false when auth isn't available).
+
+**Data model:** `conversations/{cid}` (auto id, never `dm_…`): `type` "group", `name` (trimmed, 1–50), `memberIds` (2–30, me included), `createdBy`, `createdAt`, `lastMessage`, `lastMessageAt`, `lastSenderId`, `lastMessageId`, `messageCount`, `readCount {uid: int}`. Messages in the same `messages` subcollection.
+
+**Rules (approved text; the emulator accepted it unchanged: `toSet()`, `trim()`, `values().toSet().hasOnly()` and the nested `?:` all compiled):** new `isAdminUser`, `validNewGroup`, `groupSendUpdate`, `groupReadUpdate`; `create` / `update` branch on `type` first (group vs the unchanged self / two-person branches). Reads, list, messages and delete (false) unchanged. No index change (the Groups / Unread filters run in the app).
+
+**UI**
+- Chats list: header "Chat" left, 3-dot (`more_vert`, tooltip "More options") right only for Admins with "Create group"; the All / Unread / Groups `ChoiceChip`s directly below (single-select, All default; empty states "No chats yet" / "No unread chats" / "No groups yet"). Rows are flat (no Card, elevation, radius or tint): avatar 52, name bold one line, preview one line ("You: …", in groups "Sender: …", "Group created"), time top-right (highlighted when unread), unread badge on the preview line; a 0.5 px `Divider` inset 80 px (after the avatar) in `onSurface` at alpha 0.12. The "+" FAB and the "You" self tile are unchanged.
+- Create group (`/leader/chat/new-group`): "Add members" (same paged list / search as New chat, without me; checkboxes; "N of 29 selected"; removable chips; Next needs ≥ 1) → "New group" (name 1–50, "Members: you + N", Create disabled until valid) → creates and opens the group. Back from the name step returns to the picker, keeping the selection.
+- Group conversation (`/leader|member/chat/g/:cid`): AppBar group avatar + name + "N members" (tap → members); other people's bubbles show their first name above the text in their avatar color (`AppColors.avatarColors` by uid), mine on the right without a name; "No messages yet / Say hi to the group" while empty; mark read on open; error-first states.
+- Group members (`…/g/:cid/members`): read-only, me first as "(You)", Admin / Member pills.
+
+**Notes (2026-11-28)**
+- New: `group_draft_controller.dart`, `create_group_screen.dart`, `group_conversation_screen.dart`, `group_members_screen.dart`, `widgets/group_avatar.dart` (+ `senderColor`, `firstNameOf`); rules tests `chat_groups.test.js` (22); tests `chat_groups_test.dart` (13), `chat_groups_screens_test.dart` (14).
+- Changed: `firestore.rules`; chat `conversation.dart` (group fields, `isGroup`, `hasNoMessages`, group unread; DM stored shape unchanged), `chat_payloads.dart` (`newGroup`, `groupSendWrites`, `groupMarkReadUpdate`), `chat_repository.dart` (`createGroup`, `sendToGroup` / `markGroupRead` transactions), `chat_providers.dart` (`ChatFilter`, `filterConversations`, `chatFilterProvider`, `canCreateGroupsProvider`), `new_chat_controller.dart` (`includeSelf`; `groupPickerControllerProvider`), `chats_list_body.dart`, `conversation_tile.dart` (flat row, `ChatDivider`), `message_bubble.dart` / `messages_list.dart` (sender label), `chat_paths.dart`, `chat_routes.dart`; preview `preview_chat_repository.dart` (`isAdmin`, group methods refusing what the rules refuse), `mock_chats.dart` ("Design Team", 4 members, 1 unread for Tariq; empty "QA Sync"), `preview_overrides.dart`, `preview_catalog.dart` (Admin: Create group, Group: Design Team, Group members; Member: Group: Design Team); tests `chat_screens_test.dart` (overrides `canCreateGroupsProvider`), `fake_chat.dart` (`testGroup`, `isAdmin`), `navigation_test.dart` (group routes per role), the payload fixture + `chat_app_payloads.test.js` (group create / send / mark read replayed). No shell, router or pubspec change.
+- Tests: results of the 2026-11-28 run in this repo: `flutter analyze` 0 issues; `flutter test` 538 passed, 2 skipped (the known Project Detail preview issue + the on-demand screenshot script), 0 failed (507 before; 31 new incl. 4 preview smoke entries); rules tests (`npm test`, Java 21) 229 passing, 0 failing (204 before; 22 in `chat_groups.test.js` incl. a token claiming Admin for a `member` users doc rejected, the creator listed twice rejected, an extra non-member `readCount` key rejected; 3 group app-payload replays). Emulator only.
+- **Deploy (you run it):** `firebase deploy --only firestore:rules` (no index change).
+
+**Known limitations**
+- No add / remove members, rename, group icon or leaving a group.
+- The rules can't check that every listed member is a real user (no loops); the app only offers existing users.
+- Groups count toward the newest-100 list; unread ones beyond it don't light the tab dot.
+- Two unread mechanisms (DM `unreadCounts`, group `messageCount` / `readCount`).
+- "Group created" isn't a stored message (list preview only).
+- A busy group's sends contend on one document (transaction retries); sends and mark read need a connection.
+- `/member/chat/new-group` isn't a Create group route; it falls through to the 1:1 conversation route with an unknown uid (nothing can be written there).
+
+**Chat groups checklist**
+
+| Item | Status |
+|---|---|
+| WhatsApp-style list (flat rows, themed hairline dividers) | Done |
+| Header 3-dot (Admins only) + All / Unread / Groups chips | Done |
+| Group model, payloads, repository (create / send / mark read) | Done |
+| Group rules + emulator tests (22) + app-payload replay (3) | Done |
+| Create group (picker → name → Create) | Done |
+| Group conversation (sender names / colors) + members list | Done |
+| Dev preview (groups, fakes refuse what the rules refuse) | Done |
+| Deploy rules | **You** (`firebase deploy --only firestore:rules`) |
+
+---
+
+## Home redesign + bottom nav (spec given 2026-11-30; implemented directly, no plan step)
+
+**Decisions (made while implementing, per the brief)**
+- **Home** keeps the route paths `/leader/projects`, `/member/projects` and the class `ProjectsOverviewScreen`; tab label "Home", house icon. One scroll view: Leave banner → (Admin) Create box → Projects section → Completed box. The tab no longer has its own Scaffold / FAB (the Create box replaces "New Project").
+- **Projects section:** heading "Projects" for both roles (Members used to see "My Projects"), an "N active" chip (non-archived, not overdue = the Active chip's count), "Admin View" for Admins; the All / My Projects toggle and the All / Active / Overdue / Archived chips unchanged (same providers, same behavior). Cards: surface, 20 px radius, a soft theme shadow; the status badge + PRJ code now wrap instead of overflowing at large text.
+- **Completed projects:** there is no separate completed status (projects are `active` / `archived`; progress comes from tasks). "View record" opens a read-only screen (`/…/projects/completed`) with **Finished** (not archived, every task completed, progress 100) and **Archived**, newest deadline first, as the same cards with only "View details" (→ project detail). The main list is unchanged.
+- **Leave:** no longer a tab for either role. Same paths as pushed routes (`/leader/leave` "Leave requests", `/member/leave` "My leaves", `/member/leave/new` and `/member/leave/:id`), so notification links (which `push`) keep working. **Admins can now apply for leave too**: "Apply leave" opens the same form at `/leader/leave/new` (Admins are kept out of `/member/*`); approvers are, as before, the leaders of their projects (an Admin who is the only leader of all their projects sees "No approver available"). An Admin's own requests aren't listed anywhere yet (Admins had no Request Leave screen before) — a known gap.
+- **Meet tab:** `/leader/meet`, `/member/meet` (`MeetTabScreen`: "Meetings" heading + the existing `MeetingsListBody`; "Schedule meeting" for Admins leading an active project, as on the Meetings list). Detail, form and notification links stay at `/…/meetings/…`. `NextMeetingCard` was removed (Calendar and My Tasks no longer show it; Calendar keeps meeting markers and the day's meetings).
+- **Colors:** new `HomeColors` theme extension (box tints light / dark, accents, coral badge with dark text — white on coral is under 3:1 — card shadow); raw values in `AppPalette`. The light page / surface colors were **not** changed.
+- **Dark Home design (2026-11-30, the approved Stitch design; replaces the earlier dark-accent and "identical in both themes" box passes):** light stays pastel (navy text / buttons; secondary button white with a navy border). Dark: page `#0E1826`, surfaces `#131F30`, text `#F2F5F8` / `#9FB0C2`, app bar and bottom bar on the page color with white 8 % hairlines (app-wide; `backgroundDark` `#121826` stays for the logo tile); boxes = dark tint + 1 px accent border + near-white title + accent-tinted subtitle + solid accent button with dark text (Leave `#2B2112` / `#8A6A20` / `#D9C79A`, yellow + `#1A1405`; Create `#11271F` / `#2E6B4F` / `#9FD9C2`, mint + `#06261B`; Completed `#12243A` / `#2D5A8C` / `#9CC3E6`, sky + `#06223A`); secondary transparent with a 1.5 px yellow border and `#FFE9A8` text; badge `#FF6B5B` + white bold (2.80:1, as specified); stickers on a white 64 px / radius-16 chip; "N active" chip `#1B2A3D` / `#9FB0C2`; All / My toggle track `#131F30` + .18 border, selected `#1E3350` + white; filter chips selected `#93AFC6` + `#0E1826`, unselected `#131F30` / .25 border / `#C5D2DE`, Overdue `#FF6B5B`; cards `#131F30` + .18 border, Active pill `#12362B` / `#4CD6A8`, progress `#22314A` / mint, due-date chip `#1B2A3D` / `#C5D2DE`, vertical three-dot `#9FB0C2`; nav pill `#1F3047` with white icon / label, unselected `#7F92A6`, Chat dot `#FF6B5B`. In both themes: filter labels "All (2)" / "Active (2)" / "Overdue (0)" / "Archived" (no count bubble; screen readers still hear "Archived, N"), and "Admin View" at the far right of the heading row. All via `HomeColors` (`HomeBoxColors` per box; Projects-area tokens null in light). Tests: `test/home/home_screen_test.dart` ("Home theme tokens").
+- **Stickers:** `assets/leave.png`, `assets/newProject.png`, `assets/completeProject.png` (your files, unchanged), registered one by one in `pubspec.yaml` (no folder entry, so `Logo.png` isn't listed twice); shown only through `StickerImage` (falls back to a pastel circle + icon).
+- **Narrow screens:** box buttons are capped (118 px) so labels wrap to two lines; verified at 360 px with text scale 1.3 in light and dark for both roles.
+
+**Files**
+- New: `core/widgets/sticker_image.dart`; `features/home/presentation/home_paths.dart` (`completedProjectsPath`, `HomeStickers`), `home_routes.dart` (Leave pushed routes + Completed), `widgets/home_box.dart`, `widgets/home_boxes.dart` (`LeaveBanner`, `CreateProjectBox`, `CompletedProjectsBox`); `features/projects/application/completed_projects.dart`; `features/projects/presentation/completed_projects_screen.dart`; `features/meetings/presentation/meet_tab_screen.dart`; tests `test/home/home_screen_test.dart` (17).
+- Changed: `app/theme.dart` (`AppPalette` accents, `HomeColors`, registered in both themes), `pubspec.yaml` (3 assets), `leader_shell.dart` / `member_shell.dart` (tabs), `app_router.dart` + `preview_router.dart` (`...homeRoutes()`, Meet tabs instead of Leave tabs), `projects_overview_screen.dart` (Home), `project_list.dart` (non-scrolling section; public `ProjectListItem` with `readOnly`), `projects_header.dart` ("Projects" + "N active"), `project_card.dart` (restyle, wrapping header), `leave_paths.dart` (`applyLeavePath`, `leaveManagementPath`, `myLeavesPath`), `leave_requests_screen.dart` / `request_leave_screen.dart` (Scaffold + AppBar, now pushed), `calendar_body.dart` / `my_tasks_screen.dart` (card removed), `preview_catalog.dart` (Home, Meet, Leave requests, Apply leave, My leaves, Completed projects). Removed: `meetings/presentation/widgets/next_meeting_card.dart`.
+- **Existing tests adjusted:** `test/navigation_test.dart` (tab labels; new redirect tests for Meet / Leave / Completed per role), `test/admin_navigation_test.dart` (tab labels ×2; the old-Team-page test lost its `NextMeetingCard` assertion), `test/projects/projects_overview_test.dart` (the two empty-state tests: Create box instead of "New Project" buttons, heading "Projects" for Members), `test/meetings/meeting_screens_test.dart` (the 5 next-meeting-card tests → 3 Meet tab tests), `test/meetings/meeting_integration_test.dart` (the Calendar "card replaces the bar" test → "no card any more"; the card group → "no card on My Tasks / Home"), `test/meetings/meeting_test_harness.dart` (Meet tab routes).
+- Tests: results of the 2026-11-30 run in this repo: `flutter analyze` 0 issues; `flutter test` 635 passed, 2 skipped (the known Project Detail preview issue + the on-demand screenshot script), 0 failed (618 before). The overflow tests failed on the first run (the card header row and the box buttons at 360 px / 1.3) and pass after the fixes. No Firestore rules or index change (none needed); `npm test` not re-run.
+
+**Known limitations**
+- An Admin's own leave requests (now possible from Home) have no list screen yet.
+- Completed = finished (100 % of tasks) + archived; a project with no tasks never counts as finished.
+- The page background stays the app's existing color (see Colors above).
+
+---
+
+## Settings list redesign + new options (spec given 2026-11-28)
+
+**Decided (2026-11-28)**
+- **Layout (Instagram-settings style)** below the unchanged profile header: section headers (`labelSmall`, `onSurfaceVariant`), flat rows (`SettingsRow`: outlined icon, title, optional subtitle, chevron; 16 px padding, ≥ 56 px; no card / background), `onSurface` alpha 0.12 dividers only between sections, Sign out as a red text row at the bottom (the same confirm dialog, now `confirmAndSignOut`, shared with `SignOutButton`).
+- **Visibility (stored role, `isAdminSessionProvider`):** Admin — Appearance, Team members, Meeting records, Analytics & reports, Monthly leave, Change password, Sign out. Member — Appearance, Monthly leave (own), Change password, Sign out.
+- **Team members:** a new all-users list (`/leader/settings/team`) on the existing users directory (paged 30 by name, name / email search; no new query), sorted **by name** (paging makes "Admins first" unreliable); each row: avatar, name, stored-role `RolePill`, `OnLeaveBadge` from `onLeaveTodayProvider`; tap → Member Profile. The old project-team page `/leader/team` keeps its route but is **not linked** (decided).
+- **Monthly leave:** working days as the app counts them (Mon–Fri minus holidays; half day 0.5), each request clipped to the month. **Admin = the requests they're an approver on** (`approverLeaveRequestsProvider`; the leave rules let an Admin read nothing more — no rules change); Member = their own.
+- **Change password:** `AuthRepository.changePassword` (re-authenticate with `EmailAuthProvider.credential`, then `updatePassword`) and `hasPasswordProvider`; the register password policy; errors mapped (wrong / invalid current → under Current; weak → under New; recent login, network, too many → under the form); only the code is logged.
+- **Meeting records v1:** paste / type transcript (≤ 50,000) + notes (≤ 2,000) by the host Admin, for ended or cancelled meetings; private in `meetingRecords/{meetingId}`. Automatic transcription later needs an audio source (Meet / Zoom APIs or a bot), Cloud Functions on Blaze, a paid speech-to-text API, audio storage, consent and retention. File import (.txt / .vtt) would need `file_picker` (not added). Meeting detail gets a "Meeting record" shortcut for the host Admin once the meeting is over.
+
+**Rules (new `meetingRecords` block; approved text with condition 1 — the emulator accepted it unchanged):** existing records authorize by their own `organizerId == me && isAdminUser()` for get / update / delete (no meeting lookup, so they survive the meeting's deletion); only create (and get of a missing record) uses `meeting()`: `organizerId == me` and (`endAt <= request.time` or cancelled). Field whitelist, `meetingId` == doc id, `organizerId == me`, sizes, `updatedAt == request.time`, `createdAt` fixed; `list` only with `organizerId == me`.
+
+**Notes (2026-11-28)**
+- New: `profile/presentation/` `settings_paths.dart`, `settings_routes.dart`, `appearance_screen.dart`, `change_password_screen.dart`, widgets `settings_list.dart`, `settings_row.dart`; `auth/application/session_role_provider.dart`; `leave/application/monthly_leave.dart`, `leave/presentation/monthly_leave_screen.dart`; `team/presentation/all_members_screen.dart`; `meetings/data/meeting_record.dart`, `meeting_record_repository.dart`, `meetings/application/meeting_records_providers.dart`, `meetings/presentation/meeting_records_screen.dart`, `meeting_record_screen.dart`; preview `fakes/preview_meeting_record_repository.dart`, `mock/mock_meeting_records.dart` (Tariq's past "Sprint retro" has a transcript; he also hosts upcoming meetings and the cancelled "Design sync"; `mock_meetings.dart` unchanged); rules tests `meeting_records.test.js` (10); tests `test/settings/` — `settings_logic_test.dart` (15), `settings_screens_test.dart` (15), `meeting_records_test.dart` (9).
+- Changed: `firestore.rules` (new block only), `profile_screen.dart` (settings area → `SettingsList`), `profile_settings_section.dart` (**removed**, replaced by `SettingsList`), `sign_out_button.dart` (`confirmAndSignOut`), `auth_repository.dart`, `password_policy.dart` (comment), `meeting_detail_screen.dart` (shortcut), `app_router.dart` + `preview_router.dart` (`...settingsRoutes()`), preview `preview_auth_repository.dart` (current password "Secret123!"), `preview_overrides.dart`, `preview_catalog.dart` (Admin: Appearance, Team members (all), Meeting records, Meeting record, Monthly leave, Change password; Member: Appearance, Monthly leave, Change password); test support `fake_auth.dart` (`hasPasswordProvider`, `changePassword`, `currentPassword`, `changePasswordErrorCode`); `navigation_test.dart` (settings routes per role).
+- Fixed while testing: the Settings list read `hasPasswordProvider` once (`ref.read`), so if it built before the session restored, Change password stayed disabled; it now rebuilds when the signed-in user changes.
+- **Existing tests adjusted:** `test/admin_navigation_test.dart` (the Profile "Team members" tests used the removed `ProfileSettingsSection`: now `SettingsList`, the row opens the all-users list; a new test keeps the old `/leader/team` page covered) and `test/profile/profile_screen_test.dart` (one assertion: the "Theme" row is now "Appearance").
+- Tests: results of the 2026-11-28 run in this repo: `flutter analyze` 0 issues; `flutter test` 618 passed, 2 skipped (the known Project Detail preview issue + the on-demand screenshot script), 0 failed (568 before; 50 new incl. 9 preview smoke entries); rules tests (`npm test`, Java 21) 247 passing, 0 failing (237 before; 10 new incl. the host reading / editing / deleting a record after the meeting doc was deleted while another Admin and a Member still can't). Emulator only.
+- **Deploy (you run it):** `firebase deploy --only firestore:rules` (no index change).
+
+**Known limitations**
+- An Admin's Monthly leave covers only the requests they're an approver on (the leave rules), not everyone's leave.
+- Team members is sorted by name (not Admins first) because of paging.
+- Meeting transcripts are entered by hand (no audio, no automatic transcription, no file import); text only.
+- Change password isn't available for Google-only accounts (shown disabled with the reason).
+- The old `/leader/team` page is unlinked (route kept).
+
+**Settings checklist**
+
+| Item | Status |
+|---|---|
+| Settings list (sections, flat rows, themed dividers, red Sign out) | Done |
+| Appearance | Done |
+| Team members (all users, pills, On leave, search) | Done |
+| Monthly leave (Admin / Member, month switch, per person) | Done |
+| Change password | Done |
+| Meeting records (list, record screen, detail shortcut) + rules + tests | Done |
+| Dev preview entries (both roles) | Done |
+| Deploy rules | **You** (`firebase deploy --only firestore:rules`) |
+
+---
+
+## Profile redesign + profile photo (spec given 2026-11-28)
+
+**Decided (2026-11-28)**
+- **Option A:** the photo is a small JPEG as base64 in `users/{uid}.photoB64` (≤ 20,000 chars, rules-capped). No Firebase Storage, no Blaze plan, comes with Firestore's offline cache; one users read gives name + photo. Trade-off: users docs grow by ~6–14 KB with a photo, so a 30-person users page reads ~200–400 KB more. (Option B, Storage + `photoUrl`, needs the Blaze plan for a new bucket, `storage.rules`, a `firebase.json` change and an image cache; not chosen.)
+- **Dependencies:** `image_picker ^1.2.4` (resolved 1.2.4; official, gallery on Android / web / Windows, native pre-shrink to ≤ 1024 px) and `image ^4.12.0` (resolved **4.13.1**, the newest version the caret allows; pure Dart; JPEG encoding — `dart:ui` only encodes PNG, and a 160 px PNG is ~30–50 KB, over the cap). No Android manifest change (the system Photo Picker on API 33+, `GET_CONTENT` below; no storage permission). iOS would need `NSPhotoLibraryUsageDescription` (not a target).
+- **Lookup:** `userPhotoProvider(uid)` — mine follows the session profile (an upload shows at once); anyone else is read once per session (`fetchMany([uid])`, no back-fill write), kept alive, no auto-retry, 15 s timeout; a missing doc / error / timeout is null (initials).
+
+**Rules (approved text; the emulator accepted it unchanged — the `matches()` regex on a 20,000-char string ran without trouble):** `users/{uid}` `allow create, update` split: create refuses `photoB64`; update adds `photoOk()` (missing, or a string ≤ 20,000 matching `^/9j/[A-Za-z0-9+/]+={0,2}$`) and `photoOnlyChange()` (a write touching `photoB64` touches nothing else). Everything else in the block is unchanged.
+
+**UI**
+- Profile header (both roles, flat): 88 px avatar left with a camera badge (tap → bottom sheet "Choose from gallery" / "Remove photo", the latter only with a photo); name (bold `titleLarge`), email (muted), `RolePill` stacked on the right; pencil far right ("Edit name" dialog, "Enter your name" when empty, as on register). Removed from the screen: Name / Email / Default role fields, the skill-tags editor (the field stays in the model / Firestore; `skill_tags_editor.dart` kept, unused) and Save. A hairline, then `ProfileSettingsSection` unchanged.
+- Upload: progress ring over the avatar (disabled) while saving; "Profile photo updated" / "Profile photo removed"; "Couldn't update your photo." with Retry (re-uses the processed image, no new pick); "Couldn't use that image. Try another photo." for an unreadable file; the real cause is `debugPrint`ed.
+- Shared avatar: `UserAvatar.user(appUser)` / `UserAvatar.maybeUser(...)` / `UserAvatar(uid:, name:)` (lookup); decoded once into `AvatarImageCache` (uid + hash, max 200), drawn with `gaplessPlayback`; the ring is a foreground decoration (same look as before). Group chats get a 28 px avatar beside other people's messages (not mine, not in 1:1).
+
+**Call sites** (all were already `UserAvatar` / `AvatarStack`): `.user` — app bar, Profile header, New chat, Create-group picker rows + chips, group members, add-member search, "Who can help?", Team rows, Member Profile; `.maybeUser` — Chats list 1:1, 1:1 conversation AppBar, project members list, task info assignees; lookup — group bubbles, project card / task card `AvatarStack`, assignee picker, comments, history, leave approval, meeting participants list + picker. Notifications show type icons (no people).
+
+**Notes (2026-11-28)**
+- New: `profile/application/profile_photo.dart` (pipeline, picker / processor providers, `ProfilePhotoController`), `profile/application/profile_photo_payloads.dart`, `profile/presentation/widgets/profile_header.dart`, `profile_photo_sheet.dart`, `edit_name_dialog.dart`, `auth/application/user_photo_provider.dart`, `dev_preview/mock/mock_photos.dart` (generated 160 px JPEGs for Hamza and Sara; the preview's gallery returns a generated 400×300 JPEG); rules tests `users_photo.test.js` (8); tests `test/profile/profile_photo_test.dart` (10), `profile_screen_test.dart` (8), `photo_everywhere_test.dart` (6), `test/core/user_avatar_test.dart` (6).
+- Changed: `pubspec.yaml` / `pubspec.lock`, `firestore.rules`, `app_user.dart` (`photoB64`, `copyWith(photoB64:, clearPhoto:)`), `user_repository.dart` (`setPhoto`, `removePhoto`), `auth_controller.dart` (`updatePhoto`, `removePhoto`), `user_avatar.dart`, `profile_screen.dart`, `protrack_app_bar.dart` and the call sites above, `messages_list.dart` (group sender avatar), preview `preview_user_repository.dart` (photo set / remove, refuses what the rules refuse), `preview_overrides.dart` (people with photos, picker override), `preview_catalog.dart` (Profile note); test support `fake_auth.dart` (`FakeUserRepository.setPhoto` / `removePhoto`, `photoError`, `photoCalls`). No existing test needed adjusting.
+- Tests: results of the 2026-11-28 run in this repo: `flutter pub get` OK; `flutter analyze` 0 issues; `flutter test` 568 passed, 2 skipped (the known Project Detail preview issue + the on-demand screenshot script), 0 failed (538 before; 30 new); rules tests (`npm test`, Java 21) 237 passing, 0 failing (229 before; 8 new incl. exactly 20,000 chars accepted / 20,001 rejected). Emulator only.
+- **Deploy (you run it):** `firebase deploy --only firestore:rules` (no index change, no Storage).
+
+**Known limitations**
+- Other people's photos are read once per session: a change shows on their next app start for others (mine updates at once).
+- Heavier users reads (see above); gallery only (no camera), center-crop (no manual crop); HEIC on the web depends on the browser.
+
+**Profile photo checklist**
+
+| Item | Status |
+|---|---|
+| Profile header (photo left; name, email, pill right; pencil) | Done |
+| Skill tags / Save / form fields removed (data kept) | Done |
+| Pipeline (crop, 160 px, JPEG ≤ 20,000 chars) + upload / remove / retry | Done |
+| Rules + emulator tests (8) | Done |
+| Shared `UserAvatar` with photo + cache, used everywhere | Done |
+| Dev preview photos + picker | Done |
+| Deploy rules | **You** (`firebase deploy --only firestore:rules`) |
 
 ---
 

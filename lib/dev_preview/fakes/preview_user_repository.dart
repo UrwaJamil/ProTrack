@@ -30,6 +30,18 @@ class PreviewUserRepository implements UserRepository {
   Future<void> update(String uid, Map<String, dynamic> patch) async =>
       _docs[uid]!.addAll(patch);
 
+  /// Like the rules: only a JPEG base64 of at most 20,000 characters.
+  @override
+  Future<void> setPhoto(String uid, String photoB64) async {
+    if (photoB64.length > 20000 || !photoB64.startsWith('/9j/')) {
+      throw StateError('permission-denied: photo must be a small JPEG');
+    }
+    _docs[uid]!['photoB64'] = photoB64;
+  }
+
+  @override
+  Future<void> removePhoto(String uid) async => _docs[uid]!.remove('photoB64');
+
   @override
   Future<List<AppUser>> searchByEmailPrefix(
     String prefix, {

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/state_views.dart';
+import '../../meetings/application/meetings_providers.dart';
+import '../../meetings/presentation/widgets/calendar_meetings.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../tasks/application/task_filters.dart';
 import '../../tasks/application/tasks_providers.dart';
@@ -28,6 +30,8 @@ class CalendarBody extends ConsumerWidget {
         message: 'Task deadlines from the projects you lead show up here.',
       );
     }
+    // Meetings live in the Meet tab; the Calendar keeps their markers and
+    // the selected day's meetings.
     return ref
         .watch(calendarTasksProvider)
         .when(
@@ -55,6 +59,7 @@ class _Calendar extends ConsumerWidget {
     final controller = ref.read(calendarSelectionProvider.notifier);
     final byDay = tasksByDay(tasks);
     final onDay = byDay[selection.selected] ?? const <CalendarTask>[];
+    final meetingDays = ref.watch(meetingsByDayProvider).keys.toSet();
 
     return Align(
       alignment: Alignment.topCenter,
@@ -75,8 +80,10 @@ class _Calendar extends ConsumerWidget {
               onPrevious: () => controller.shiftMonth(-1),
               onNext: () => controller.shiftMonth(1),
               onSelect: controller.select,
+              meetingDays: meetingDays,
             ),
             const SizedBox(height: 20),
+            CalendarDayMeetings(day: selection.selected),
             Text(
               'Tasks on selected day',
               style: Theme.of(context).textTheme.titleSmall

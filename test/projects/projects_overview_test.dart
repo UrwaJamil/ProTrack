@@ -67,15 +67,19 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Retry'), findsOneWidget);
   });
 
-  testWidgets('Admin empty state offers New Project', (tester) async {
+  testWidgets('Admin empty state: the Create box creates (no FAB)', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _app(projects: FakeProjectRepository(), adminView: true),
     );
     await tester.pumpAndSettle();
     expect(find.text('No projects yet'), findsOneWidget);
     expect(find.text('Admin View'), findsOneWidget);
-    // The empty-state button and the floating button.
-    expect(find.text('New Project'), findsNWidgets(2));
+    // Home's Create box replaced the New Project buttons.
+    expect(find.byKey(const ValueKey('home-create-project')), findsOneWidget);
+    expect(find.text('New Project'), findsNothing);
+    expect(find.byType(FloatingActionButton), findsNothing);
   });
 
   testWidgets('Member empty state explains, with no create controls', (
@@ -85,13 +89,15 @@ void main() {
       _app(projects: FakeProjectRepository(), adminView: false, uid: 'm'),
     );
     await tester.pumpAndSettle();
-    expect(find.text('My Projects'), findsOneWidget);
+    // Home's section heading is "Projects" for both roles now.
+    expect(find.text('Projects'), findsOneWidget);
     expect(find.text('Admin View'), findsNothing);
     expect(
       find.text('Projects appear here once an Admin adds you to one.'),
       findsOneWidget,
     );
     expect(find.text('New Project'), findsNothing);
+    expect(find.byKey(const ValueKey('home-create-box')), findsNothing);
     expect(find.byType(FloatingActionButton), findsNothing);
   });
 

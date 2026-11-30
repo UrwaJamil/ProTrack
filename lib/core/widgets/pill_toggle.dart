@@ -19,11 +19,25 @@ class PillToggle<T> extends StatelessWidget {
     required this.segments,
     required this.value,
     required this.onChanged,
+    this.selectedColor,
+    this.selectedForeground,
+    this.trackBorder,
+    this.trackColor,
+    this.unselectedForeground,
   });
 
   final List<PillSegment<T>> segments;
   final T value;
   final ValueChanged<T> onChanged;
+
+  /// Optional overrides for the selected pill's fill and text, the track
+  /// border and fill, and the unselected text (defaults: primary,
+  /// onPrimary, outline, surfaceContainer, onSurfaceVariant).
+  final Color? selectedColor;
+  final Color? selectedForeground;
+  final Color? trackBorder;
+  final Color? trackColor;
+  final Color? unselectedForeground;
 
   @override
   Widget build(BuildContext context) {
@@ -31,9 +45,9 @@ class PillToggle<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: colors.surfaceContainer,
+        color: trackColor ?? colors.surfaceContainer,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: colors.outline),
+        border: Border.all(color: trackBorder ?? colors.outline),
       ),
       child: Row(
         children: [
@@ -42,6 +56,10 @@ class PillToggle<T> extends StatelessWidget {
               child: _Segment(
                 segment: segment,
                 selected: segment.value == value,
+                selectedColor: selectedColor ?? colors.primary,
+                selectedForeground: selectedForeground ?? colors.onPrimary,
+                unselectedForeground:
+                    unselectedForeground ?? colors.onSurfaceVariant,
                 onTap: () => onChanged(segment.value),
               ),
             ),
@@ -55,18 +73,23 @@ class _Segment<T> extends StatelessWidget {
   const _Segment({
     required this.segment,
     required this.selected,
+    required this.selectedColor,
+    required this.selectedForeground,
+    required this.unselectedForeground,
     required this.onTap,
   });
 
   final PillSegment<T> segment;
   final bool selected;
+  final Color selectedColor;
+  final Color selectedForeground;
+  final Color unselectedForeground;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final foreground = selected ? colors.onPrimary : colors.onSurfaceVariant;
+    final foreground = selected ? selectedForeground : unselectedForeground;
     final radius = BorderRadius.circular(999);
     final icon = segment.icon;
 
@@ -74,7 +97,7 @@ class _Segment<T> extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? colors.primary : Colors.transparent,
+        color: selected ? selectedColor : Colors.transparent,
         borderRadius: radius,
         child: InkWell(
           borderRadius: radius,

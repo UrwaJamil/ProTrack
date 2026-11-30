@@ -13,6 +13,9 @@ IconData notificationIcon(NotificationType type) => switch (type) {
   NotificationType.leaveRequested => Icons.event_note_outlined,
   NotificationType.leaveApproved => Icons.event_available_outlined,
   NotificationType.leaveRejected => Icons.event_busy_outlined,
+  NotificationType.meetingScheduled => Icons.event_outlined,
+  NotificationType.meetingUpdated => Icons.update,
+  NotificationType.meetingCancelled => Icons.event_busy,
 };
 
 /// One notice (mocks 01 / 03): icon in a circle (with a dot while

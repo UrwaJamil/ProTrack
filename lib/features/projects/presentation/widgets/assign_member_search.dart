@@ -168,11 +168,7 @@ class _AssignMemberSearchState extends ConsumerState<AssignMemberSearch> {
           for (var i = 0; i < candidates.length; i++) ...[
             if (i > 0) const Divider(height: 1),
             ListTile(
-              leading: UserAvatar(
-                uid: candidates[i].uid,
-                name: candidates[i].name,
-                size: 40,
-              ),
+              leading: UserAvatar.user(candidates[i], size: 40),
               title: Text(
                 candidates[i].name,
                 overflow: TextOverflow.ellipsis,

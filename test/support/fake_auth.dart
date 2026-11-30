@@ -162,6 +162,38 @@ class FakeAuthRepository implements AuthRepository {
     currentUser = null;
     _changes.add(null);
   }
+
+  /// False for Google-only accounts (in [googleUids]).
+  @override
+  bool get hasPasswordProvider =>
+      currentUser != null && !googleUids.contains(currentUser!.uid);
+
+  /// The signed-in account's current password (Change password checks it).
+  String currentPassword = 'Secret123!';
+
+  /// Error code the next [changePassword] throws after the check, if any
+  /// (e.g. `network-request-failed`, `requires-recent-login`).
+  String? changePasswordErrorCode;
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    calls.add('changePassword');
+    if (currentUser == null) {
+      throw FirebaseAuthException(code: 'no-current-user');
+    }
+    if (currentPassword != this.currentPassword) {
+      throw FirebaseAuthException(code: 'invalid-credential');
+    }
+    final code = changePasswordErrorCode;
+    if (code != null) {
+      changePasswordErrorCode = null;
+      throw FirebaseAuthException(code: code);
+    }
+    this.currentPassword = newPassword;
+  }
 }
 
 /// In-memory `users` collection. Stores the raw maps [AppUser.toMap]
@@ -186,6 +218,32 @@ class FakeUserRepository implements UserRepository {
   @override
   Future<void> update(String uid, Map<String, dynamic> patch) async {
     docs[uid]!.addAll(patch);
+  }
+
+  /// Makes the next photo write fail (e.g. offline).
+  Object? photoError;
+
+  /// Every photo write, for tests ("set:uid", "remove:uid").
+  final photoCalls = <String>[];
+
+  @override
+  Future<void> setPhoto(String uid, String photoB64) async {
+    if (photoError case final e?) {
+      photoError = null;
+      throw e;
+    }
+    photoCalls.add('set:$uid');
+    docs[uid]!['photoB64'] = photoB64;
+  }
+
+  @override
+  Future<void> removePhoto(String uid) async {
+    if (photoError case final e?) {
+      photoError = null;
+      throw e;
+    }
+    photoCalls.add('remove:$uid');
+    docs[uid]!.remove('photoB64');
   }
 
   @override

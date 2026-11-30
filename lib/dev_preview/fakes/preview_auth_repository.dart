@@ -111,6 +111,25 @@ class PreviewAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async => _setUser(null);
 
+  /// Preview accounts are email / password accounts.
+  @override
+  bool get hasPasswordProvider => currentUser != null;
+
+  /// Preview's current password for everyone is "Secret123!"; anything
+  /// else is refused like Firebase does.
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (currentUser == null) {
+      throw FirebaseAuthException(code: 'no-current-user');
+    }
+    if (currentPassword != 'Secret123!') {
+      throw FirebaseAuthException(code: 'invalid-credential');
+    }
+  }
+
   @override
   Future<void> deleteUser(User user) async {
     _uidByEmail.removeWhere((_, uid) => uid == user.uid);

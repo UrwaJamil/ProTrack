@@ -6,17 +6,21 @@ import '../features/auth/presentation/choose_role_screen.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/register_screen.dart';
+import '../features/chat/presentation/chat_routes.dart';
 import '../features/common/notifications_screen.dart';
 import '../features/common/splash_screen.dart';
 import '../features/leader/screens/analytics_screen.dart';
 import '../features/leader/screens/calendar_screen.dart';
-import '../features/leader/screens/leave_requests_screen.dart';
+import '../features/leader/screens/chat_screen.dart';
+import '../features/home/presentation/home_routes.dart';
 import '../features/leader/screens/team_members_screen.dart';
 import '../features/leave/presentation/leave_detail_screen.dart';
 import '../features/leave/presentation/leave_request_form_screen.dart';
+import '../features/meetings/presentation/meet_tab_screen.dart';
+import '../features/meetings/presentation/meeting_routes.dart';
 import '../features/member/screens/project_chat_screen.dart';
-import '../features/member/screens/request_leave_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
+import '../features/profile/presentation/settings_routes.dart';
 import '../features/projects/presentation/project_detail_screen.dart';
 import '../features/projects/presentation/project_form_screen.dart';
 import '../features/projects/presentation/projects_overview_screen.dart';
@@ -69,10 +73,19 @@ final previewRouterProvider = Provider<GoRouter>(
         path: '/notifications',
         builder: (context, state) => const NotificationsScreen(),
       ),
+      // Phase 13 (same as app_router.dart).
+      ...meetingRoutes(),
+      // Chat v1 (same as app_router.dart).
+      ...chatRoutes(),
+      // Settings (same as app_router.dart).
+      ...settingsRoutes(),
       GoRoute(
         path: '/leader/analytics',
         builder: (context, state) => const AnalyticsScreen(),
       ),
+      // Home: Leave screens + Completed projects (same as app_router.dart;
+      // before '/…/projects/:projectId').
+      ...homeRoutes(),
       // Phase 6 (same as app_router.dart).
       GoRoute(
         path: '/member/leave/new',
@@ -82,6 +95,11 @@ final previewRouterProvider = Provider<GoRouter>(
         path: '/member/leave/:leaveId',
         builder: (context, state) =>
             LeaveDetailScreen(leaveId: state.pathParameters['leaveId']!),
+      ),
+      // Team is no longer a tab: pushed from the Admin's Profile tab.
+      GoRoute(
+        path: '/leader/team',
+        builder: (context, state) => const TeamMembersScreen(),
       ),
       GoRoute(
         path: '/leader/team/:uid',
@@ -158,9 +176,9 @@ final previewRouterProvider = Provider<GoRouter>(
             '/leader/projects',
             const ProjectsOverviewScreen(adminView: true),
           ),
-          _tab('/leader/team', const TeamMembersScreen()),
           _tab('/leader/calendar', const CalendarScreen()),
-          _tab('/leader/leave', const LeaveRequestsScreen()),
+          _tab('/leader/chat', const ChatScreen()),
+          _tab('/leader/meet', const MeetTabScreen()),
           _tab('/leader/profile', const ProfileScreen()),
         ],
       ),
@@ -173,7 +191,8 @@ final previewRouterProvider = Provider<GoRouter>(
             const ProjectsOverviewScreen(adminView: false),
           ),
           _tab('/member/tasks', const MyTasksScreen()),
-          _tab('/member/leave', const RequestLeaveScreen()),
+          _tab('/member/chat', const ChatScreen()),
+          _tab('/member/meet', const MeetTabScreen()),
           _tab('/member/profile', const ProfileScreen()),
         ],
       ),

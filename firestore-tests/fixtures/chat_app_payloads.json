@@ -1,0 +1,185 @@
+{
+  "selfFirst": {
+    "me": "c",
+    "conversationId": "dm_c_c",
+    "messageId": "app1",
+    "createsConversation": true,
+    "message": {
+      "senderId": "c",
+      "text": "Note to self",
+      "createdAt": "__serverTimestamp__"
+    },
+    "conversation": {
+      "type": "dm",
+      "memberIds": [
+        "c"
+      ],
+      "createdAt": "__serverTimestamp__",
+      "lastMessage": "Note to self",
+      "lastMessageAt": "__serverTimestamp__",
+      "lastSenderId": "c",
+      "lastMessageId": "app1",
+      "readAt": {
+        "c": "__serverTimestamp__"
+      },
+      "unreadCounts": {
+        "c": 0
+      }
+    }
+  },
+  "selfFollowUp": {
+    "me": "a",
+    "conversationId": "dm_a_a",
+    "messageId": "app2",
+    "createsConversation": false,
+    "message": {
+      "senderId": "a",
+      "text": "Another note",
+      "createdAt": "__serverTimestamp__"
+    },
+    "conversation": {
+      "lastMessage": "Another note",
+      "lastMessageAt": "__serverTimestamp__",
+      "lastSenderId": "a",
+      "lastMessageId": "app2",
+      "readAt.a": "__serverTimestamp__",
+      "unreadCounts.a": 0
+    }
+  },
+  "selfLong": {
+    "me": "c",
+    "conversationId": "dm_c_c",
+    "messageId": "app3",
+    "createsConversation": true,
+    "message": {
+      "senderId": "c",
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "createdAt": "__serverTimestamp__"
+    },
+    "conversation": {
+      "type": "dm",
+      "memberIds": [
+        "c"
+      ],
+      "createdAt": "__serverTimestamp__",
+      "lastMessage": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "lastMessageAt": "__serverTimestamp__",
+      "lastSenderId": "c",
+      "lastMessageId": "app3",
+      "readAt": {
+        "c": "__serverTimestamp__"
+      },
+      "unreadCounts": {
+        "c": 0
+      }
+    }
+  },
+  "dmFirst": {
+    "me": "a",
+    "conversationId": "dm_a_c",
+    "messageId": "app4",
+    "createsConversation": true,
+    "message": {
+      "senderId": "a",
+      "text": "Hello C",
+      "createdAt": "__serverTimestamp__"
+    },
+    "conversation": {
+      "type": "dm",
+      "memberIds": [
+        "a",
+        "c"
+      ],
+      "createdAt": "__serverTimestamp__",
+      "lastMessage": "Hello C",
+      "lastMessageAt": "__serverTimestamp__",
+      "lastSenderId": "a",
+      "lastMessageId": "app4",
+      "readAt": {
+        "a": "__serverTimestamp__"
+      },
+      "unreadCounts": {
+        "a": 0,
+        "c": 1
+      }
+    }
+  },
+  "dmFollowUp": {
+    "me": "b",
+    "conversationId": "dm_a_b",
+    "messageId": "app5",
+    "createsConversation": false,
+    "message": {
+      "senderId": "b",
+      "text": "Hey A",
+      "createdAt": "__serverTimestamp__"
+    },
+    "conversation": {
+      "lastMessage": "Hey A",
+      "lastMessageAt": "__serverTimestamp__",
+      "lastSenderId": "b",
+      "lastMessageId": "app5",
+      "readAt.b": "__serverTimestamp__",
+      "unreadCounts.b": 0,
+      "unreadCounts.a": "__increment1__"
+    }
+  },
+  "markRead": {
+    "me": "b",
+    "conversationId": "dm_a_b",
+    "update": {
+      "readAt.b": "__serverTimestamp__",
+      "unreadCounts.b": 0
+    }
+  },
+  "groupCreate": {
+    "me": "lead",
+    "conversationId": "grpApp",
+    "group": {
+      "type": "group",
+      "name": "Design Team",
+      "memberIds": [
+        "lead",
+        "m1",
+        "m2"
+      ],
+      "createdBy": "lead",
+      "createdAt": "__serverTimestamp__",
+      "lastMessage": "",
+      "lastMessageAt": "__serverTimestamp__",
+      "lastSenderId": "lead",
+      "lastMessageId": "",
+      "messageCount": 0,
+      "readCount": {
+        "lead": 0,
+        "m1": 0,
+        "m2": 0
+      }
+    }
+  },
+  "groupSend": {
+    "me": "m1",
+    "conversationId": "g1",
+    "messageId": "app6",
+    "message": {
+      "senderId": "m1",
+      "text": "Hi all",
+      "createdAt": "__serverTimestamp__"
+    },
+    "group": {
+      "lastMessage": "Hi all",
+      "lastMessageAt": "__serverTimestamp__",
+      "lastSenderId": "m1",
+      "lastMessageId": "app6",
+      "messageCount": 2,
+      "readCount.m1": 2
+    }
+  },
+  "groupMarkRead": {
+    "me": "m2",
+    "conversationId": "g1",
+    "update": {
+      "readCount.m2": 1
+    }
+  }
+}

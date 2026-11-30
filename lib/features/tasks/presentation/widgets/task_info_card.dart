@@ -114,7 +114,12 @@ class _Assignees extends ConsumerWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              UserAvatar(uid: id, name: profiles[id]?.name ?? '', size: 28),
+              UserAvatar.maybeUser(
+                profiles[id],
+                uid: id,
+                name: profiles[id]?.name ?? '',
+                size: 28,
+              ),
               const SizedBox(width: 8),
               Text(
                 profiles[id]?.name ?? 'Unknown user',

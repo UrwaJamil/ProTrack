@@ -35,6 +35,7 @@ class MonthCalendarCard extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     required this.onSelect,
+    this.meetingDays = const {},
   });
 
   final DateTime month;
@@ -49,6 +50,10 @@ class MonthCalendarCard extends StatelessWidget {
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final ValueChanged<DateTime> onSelect;
+
+  /// Days with a meeting (midnight keys), marked with a small square
+  /// beside the task dot (Phase 13).
+  final Set<DateTime> meetingDays;
 
   @override
   Widget build(BuildContext context) {
@@ -119,6 +124,7 @@ class MonthCalendarCard extends StatelessWidget {
                         isSelected: day == selected,
                         marker: markers[day] ?? DayMarker.none,
                         count: counts[day] ?? 0,
+                        hasMeeting: meetingDays.contains(day),
                         onTap: () => onSelect(day),
                       ),
                     ),
@@ -140,6 +146,7 @@ class _DayCell extends StatelessWidget {
     required this.marker,
     required this.count,
     required this.onTap,
+    this.hasMeeting = false,
   });
 
   final DateTime day;
@@ -149,6 +156,7 @@ class _DayCell extends StatelessWidget {
   final DayMarker marker;
   final int count;
   final VoidCallback onTap;
+  final bool hasMeeting;
 
   String get _label {
     final parts = [
@@ -157,6 +165,7 @@ class _DayCell extends StatelessWidget {
       if (isToday) 'today',
       if (count > 0) '$count ${count == 1 ? 'task' : 'tasks'} due',
       if (marker == DayMarker.overdue) 'overdue',
+      if (hasMeeting) 'has a meeting',
     ];
     return parts.join(', ');
   }
@@ -212,16 +221,39 @@ class _DayCell extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Container(
-                key: dotColor == null
-                    ? null
-                    : ValueKey('dot-${marker.name}-${day.toIso8601String()}'),
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: dotColor,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    key: dotColor == null
+                        ? null
+                        : ValueKey(
+                            'dot-${marker.name}-${day.toIso8601String()}',
+                          ),
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: dotColor,
+                    ),
+                  ),
+                  // Meeting: a square in primary, unlike the round task
+                  // dot (shape and color both differ).
+                  if (hasMeeting) ...[
+                    const SizedBox(width: 3),
+                    Container(
+                      key: ValueKey('meeting-${day.toIso8601String()}'),
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: inMonth
+                            ? colors.primary
+                            : colors.primary.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(1),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),

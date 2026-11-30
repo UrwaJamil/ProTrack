@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/utils/date_format.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../data/project.dart';
@@ -44,37 +45,69 @@ class ProjectCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 4, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  ProjectStatusBadge(kind: _badge),
-                  const SizedBox(width: 10),
-                  Text(
-                    project.shortId,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.4,
+    const radius = BorderRadius.all(Radius.circular(20));
+    // Home style: surface (white in light), 20 px radius, a soft shadow.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: theme.homeColors.cardShadow,
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: colors.surface,
+        // Dark mode: a subtle 1 px border (none in light mode).
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: theme.homeColors.cardBorder == null
+              ? BorderSide.none
+              : BorderSide(color: theme.homeColors.cardBorder!),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 6, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    // Badge + short id wrap under each other on narrow
+                    // screens / large text instead of overflowing.
+                    Expanded(
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          IntrinsicWidth(
+                            child: ProjectStatusBadge(kind: _badge),
+                          ),
+                          Text(
+                            project.shortId,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                  _menu(),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: _body(theme),
-              ),
-            ],
+                    _menu(theme.homeColors),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: _body(theme),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -111,19 +144,10 @@ class ProjectCard extends StatelessWidget {
         const SizedBox(height: 14),
         Row(
           children: [
-            Icon(
-              Icons.calendar_today_outlined,
-              size: 16,
-              color: overdue ? colors.error : colors.onSurfaceVariant,
-            ),
-            const SizedBox(width: 6),
             Expanded(
-              child: Text(
-                formatDate(project.deadline),
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: overdue ? colors.error : colors.onSurfaceVariant,
-                  fontWeight: overdue ? FontWeight.w700 : FontWeight.w600,
-                ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _DueDate(date: project.deadline, overdue: overdue),
               ),
             ),
             AvatarStack(people: people),
@@ -133,10 +157,13 @@ class ProjectCard extends StatelessWidget {
     );
   }
 
-  Widget _menu() {
+  Widget _menu(HomeColors home) {
+    // Dark mode: a vertical three-dot icon in the muted text color.
     return PopupMenuButton<_CardAction>(
       tooltip: 'More actions for ${project.name}',
-      icon: const Icon(Icons.more_horiz),
+      icon: home.cardMenu == null
+          ? const Icon(Icons.more_horiz)
+          : Icon(Icons.more_vert, color: home.cardMenu),
       onSelected: (action) => switch (action) {
         _CardAction.open => onOpen(),
         _CardAction.edit => onEdit?.call(),
@@ -155,6 +182,53 @@ class ProjectCard extends StatelessWidget {
             child: Text(project.isArchived ? 'Restore' : 'Archive'),
           ),
       ],
+    );
+  }
+}
+
+/// The deadline: a calendar icon + date (red and bold when overdue); in
+/// dark mode inside a small raised chip (`HomeColors.dueChip*`).
+class _DueDate extends StatelessWidget {
+  const _DueDate({required this.date, required this.overdue});
+
+  final DateTime date;
+  final bool overdue;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final home = theme.homeColors;
+    final chip = home.dueChipBackground;
+    final color = overdue
+        ? colors.error
+        : home.dueChipForeground ?? colors.onSurfaceVariant;
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.calendar_today_outlined, size: 16, color: color),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            formatDate(date),
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: color,
+              fontWeight: overdue ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+    if (chip == null) return content;
+    return Container(
+      key: const ValueKey('project-due-chip'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: chip,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: content,
     );
   }
 }

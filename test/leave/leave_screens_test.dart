@@ -18,12 +18,14 @@ import 'package:team_project_manager/features/leave/presentation/leave_managemen
 import 'package:team_project_manager/features/leave/presentation/leave_overview_body.dart';
 import 'package:team_project_manager/features/leave/presentation/leave_request_form_screen.dart';
 import 'package:team_project_manager/features/projects/application/projects_providers.dart';
+import 'package:team_project_manager/features/meetings/data/meeting_repository.dart';
 import 'package:team_project_manager/features/projects/data/project_repository.dart';
 import 'package:team_project_manager/features/tasks/application/task_activity_providers.dart';
 import 'package:team_project_manager/features/tasks/data/task_repository.dart';
 import 'package:team_project_manager/features/team/presentation/member_profile_screen.dart';
 import 'package:team_project_manager/features/team/presentation/team_body.dart';
 
+import '../support/fake_meetings.dart';
 import '../support/fake_projects.dart';
 import '../support/fake_tasks.dart';
 import '../support/people.dart';
@@ -148,6 +150,7 @@ Future<_Fakes> _pump(
         taskRepositoryProvider.overrideWithValue(tasks),
         userRepositoryProvider.overrideWithValue(users),
         leaveRepositoryProvider.overrideWithValue(leave),
+        meetingRepositoryProvider.overrideWithValue(fakeMeetings()),
         currentUidProvider.overrideWithValue(uid),
         todayProvider.overrideWithValue(_today),
       ],

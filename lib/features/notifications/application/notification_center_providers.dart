@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/application/auth_controller.dart';
 import '../../auth/data/app_user.dart';
+import '../../meetings/presentation/meeting_paths.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../tasks/presentation/task_activity_paths.dart';
 import '../data/app_notification.dart';
@@ -49,5 +50,11 @@ String? notificationTarget(AppNotification n, UserRole role) {
     case NotificationType.leaveRejected:
       if (admin || leaveId == null) return null;
       return '/member/leave/$leaveId';
+    case NotificationType.meetingScheduled:
+    case NotificationType.meetingUpdated:
+    case NotificationType.meetingCancelled:
+      final meetingId = n.meetingId;
+      if (meetingId == null) return null;
+      return meetingDetailPath(meetingId, adminView: admin);
   }
 }

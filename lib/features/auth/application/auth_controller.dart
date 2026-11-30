@@ -371,4 +371,21 @@ class AuthController extends Notifier<AuthState> {
     await _userRepo.update(current.uid, patch);
     state = state.withProfile(updated);
   }
+
+  /// Sets my profile photo, then the session profile, so every avatar of
+  /// mine (app bar, header) changes at once.
+  Future<void> updatePhoto(String photoB64) async {
+    final current = state.profile;
+    if (current == null) return;
+    await _userRepo.setPhoto(current.uid, photoB64);
+    state = state.withProfile(current.copyWith(photoB64: photoB64));
+  }
+
+  /// Removes my profile photo (back to initials).
+  Future<void> removePhoto() async {
+    final current = state.profile;
+    if (current == null) return;
+    await _userRepo.removePhoto(current.uid);
+    state = state.withProfile(current.copyWith(clearPhoto: true));
+  }
 }

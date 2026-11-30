@@ -42,6 +42,11 @@ dependencies:
   cloud_firestore: ^6.10.0
   google_sign_in: ^7.2.0
   fl_chart: ^1.3.1
+  # Profile photo: pick from the gallery (pre-shrunk natively).
+  image_picker: ^1.2.4
+  # Profile photo: center-crop, resize to 160 px and encode JPEG (dart:ui
+  # can only encode PNG, which is too big for the users-doc field).
+  image: ^4.12.0
 
 dev_dependencies:
   flutter_test:
@@ -67,6 +72,10 @@ flutter:
 
   assets:
     - assets/Logo.png
+    # Home screen stickers (Leave banner, Create box, Completed box).
+    - assets/leave.png
+    - assets/newProject.png
+    - assets/completeProject.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

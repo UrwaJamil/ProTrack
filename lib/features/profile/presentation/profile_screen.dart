@@ -3,12 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/application/auth_controller.dart';
 import '../../auth/data/app_user.dart';
-import 'profile_settings_section.dart';
-import 'skill_tags_editor.dart';
+import '../application/profile_photo.dart';
+import 'widgets/edit_name_dialog.dart';
+import 'widgets/profile_header.dart';
+import 'widgets/profile_photo_sheet.dart';
+import 'widgets/settings_list.dart';
+import 'widgets/settings_row.dart';
 
-/// Profile tab for both roles: editable name + skill tags, the default
-/// dashboard role shown read-only (a project's own `members` map is what
-/// decides role per project), then settings and Sign out.
+/// Profile tab for both roles: a flat header (photo on the left; name,
+/// email and the Admin / Member pill on the right; a pencil to edit the
+/// name), then the grouped [SettingsList] (Admin-only rows by role) and
+/// Sign out. Skill tags stay in the data but aren't shown here.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -17,32 +22,67 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  final _nameController = TextEditingController();
-  List<String> _skillTags = [];
-  bool _saving = false;
-  bool _initialized = false;
+  ScaffoldMessengerState get _messenger => ScaffoldMessenger.of(context);
 
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
+  void _snack(String text, {VoidCallback? onRetry}) {
+    _messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          action: onRetry == null
+              ? null
+              : SnackBarAction(label: 'Retry', onPressed: onRetry),
+        ),
+      );
   }
 
-  Future<void> _save() async {
-    setState(() => _saving = true);
-    try {
-      await ref
-          .read(authControllerProvider.notifier)
-          .updateProfile(
-            name: _nameController.text.trim(),
-            skillTags: _skillTags,
+  Future<void> _changePhoto(AppUser profile) async {
+    final choice = await showProfilePhotoSheet(
+      context,
+      hasPhoto: profile.photoB64 != null,
+    );
+    if (choice == null || !mounted) return;
+    final controller = ref.read(profilePhotoControllerProvider.notifier);
+    _report(
+      await switch (choice) {
+        ProfilePhotoChoice.gallery => controller.chooseFromGallery(),
+        ProfilePhotoChoice.remove => controller.remove(),
+      },
+    );
+  }
+
+  void _report(PhotoOutcome outcome) {
+    if (!mounted) return;
+    final controller = ref.read(profilePhotoControllerProvider.notifier);
+    switch (outcome) {
+      case PhotoOutcome.cancelled:
+        return;
+      case PhotoOutcome.updated:
+        _snack('Profile photo updated');
+      case PhotoOutcome.removed:
+        _snack('Profile photo removed');
+      case PhotoOutcome.failed:
+        if (controller.canRetry) {
+          _snack(
+            "Couldn't update your photo.",
+            onRetry: () async => _report(await controller.retry()),
           );
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Profile saved')));
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
+        } else {
+          _snack("Couldn't use that image. Try another photo.");
+        }
+    }
+  }
+
+  Future<void> _editName(AppUser profile) async {
+    final name = await showEditNameDialog(context, profile.name);
+    if (name == null || name == profile.name || !mounted) return;
+    try {
+      await ref.read(authControllerProvider.notifier).updateProfile(name: name);
+      _snack('Name updated');
+    } catch (e) {
+      debugPrint('profile name update failed: $e');
+      if (mounted) _snack("Couldn't update your name. Try again.");
     }
   }
 
@@ -52,57 +92,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (profile == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (!_initialized) {
-      _nameController.text = profile.name;
-      _skillTags = List.of(profile.skillTags);
-      _initialized = true;
-    }
-
+    final saving = ref.watch(profilePhotoControllerProvider);
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  prefixIcon: Icon(Icons.badge_outlined),
-                ),
+              ProfileHeader(
+                profile: profile,
+                saving: saving,
+                onAvatarTap: () => _changePhoto(profile),
+                onEditName: () => _editName(profile),
               ),
-              const SizedBox(height: 16),
-              InputDecorator(
-                decoration: const InputDecoration(labelText: 'Email'),
-                child: Text(profile.email),
-              ),
-              const SizedBox(height: 16),
-              InputDecorator(
-                decoration: const InputDecoration(labelText: 'Default role'),
-                child: Text(profile.defaultRole.label),
-              ),
-              const SizedBox(height: 24),
-              SkillTagsEditor(
-                tags: _skillTags,
-                onChanged: (tags) => setState(() => _skillTags = tags),
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: _saving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Save'),
-              ),
-              const SizedBox(height: 32),
-              ProfileSettingsSection(
-                showAnalytics: profile.defaultRole == UserRole.leader,
-              ),
+              const SettingsSectionDivider(),
+              // Grouped settings; Admin-only rows by the stored role.
+              SettingsList(isAdmin: profile.defaultRole == UserRole.leader),
             ],
           ),
         ),

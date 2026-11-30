@@ -20,8 +20,29 @@ service cloud.firestore {
 
       allow get: if signedIn();
       allow list: if signedIn() && request.query.limit <= 30;
-      allow create, update: if signedIn() && request.auth.uid == uid
-        && emailLowerOk();
+
+      // Profile photo (photoB64): a small JPEG as base64 (starts with
+      // "/9j/"), at most 20,000 characters. Only its owner writes it, in
+      // a write that changes nothing else; "Remove photo" deletes the
+      // field. Not set at signup.
+      function photoOk() {
+        let d = request.resource.data;
+        return !('photoB64' in d)
+          || (d.photoB64 is string
+            && d.photoB64.size() <= 20000
+            && d.photoB64.matches('^/9j/[A-Za-z0-9+/]+={0,2}$'));
+      }
+
+      function photoOnlyChange() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        return !changed.hasAny(['photoB64']) || changed.hasOnly(['photoB64']);
+      }
+
+      allow create: if signedIn() && request.auth.uid == uid
+        && emailLowerOk()
+        && !('photoB64' in request.resource.data);
+      allow update: if signedIn() && request.auth.uid == uid
+        && emailLowerOk() && photoOk() && photoOnlyChange();
       allow delete: if false;
     }
 
@@ -297,18 +318,21 @@ service cloud.firestore {
       function validNotification(d) {
         return d.keys().hasOnly(['userId', 'senderId', 'type', 'projectId',
             'taskId', 'leaveId', 'commentId', 'message', 'detail', 'read',
-            'createdAt'])
+            'createdAt', 'meetingId'])
           && d.keys().hasAll(['userId', 'senderId', 'type', 'projectId',
             'message', 'read', 'createdAt'])
           && d.userId is string && d.projectId is string
           && d.senderId == request.auth.uid
           && d.type in ['help_accepted', 'help_requested',
             'leave_approved', 'leave_rejected', 'leave_requested',
-            'comment_added', 'task_blocked']
+            'comment_added', 'task_blocked', 'meeting_scheduled',
+            'meeting_updated', 'meeting_cancelled']
           && (!('leaveId' in d)
             || d.type in ['leave_approved', 'leave_rejected',
               'leave_requested'])
           && (!('commentId' in d) || d.type == 'comment_added')
+          && (!('meetingId' in d) || d.type in ['meeting_scheduled',
+            'meeting_updated', 'meeting_cancelled'])
           && (!('detail' in d)
             || (d.detail is string && d.detail.size() <= 200))
           && d.message is string && d.message.size() > 0
@@ -428,6 +452,39 @@ service cloud.firestore {
             .data.members.get(d.userId, '') == 'leader';
       }
 
+      // Phase 13. Meeting notices, from the organizer to a participant
+      // other than themselves, only in the write that causes them:
+      // - meeting_scheduled_<mid>_<uid>: the batch that creates the meeting;
+      // - meeting_updated_<mid>_<version>_<uid>: the write that raises its
+      //   scheduleVersion to <version> (a reschedule), so each reschedule
+      //   is notified once;
+      // - meeting_cancelled_<mid>_<uid>: the write that cancels it.
+      function meetingNotice(d) {
+        let path = /databases/$(database)/documents/meetings/$(d.meetingId);
+        let after = getAfter(path).data;
+        return d.meetingId is string
+          && !('taskId' in d) && !('leaveId' in d)
+          && after.organizerId == request.auth.uid
+          && after.projectId == d.projectId
+          && d.userId in after.participantIds
+          && d.userId != request.auth.uid
+          && ((d.type == 'meeting_scheduled'
+              && !exists(path)
+              && notificationId == 'meeting_scheduled_' + d.meetingId + '_'
+                + d.userId)
+            || (d.type == 'meeting_updated'
+              && exists(path)
+              && after.scheduleVersion == get(path).data.scheduleVersion + 1
+              && notificationId == 'meeting_updated_' + d.meetingId + '_'
+                + string(after.scheduleVersion) + '_' + d.userId)
+            || (d.type == 'meeting_cancelled'
+              && exists(path)
+              && get(path).data.status == 'scheduled'
+              && after.status == 'cancelled'
+              && notificationId == 'meeting_cancelled_' + d.meetingId + '_'
+                + d.userId));
+      }
+
       allow read: if signedIn() && resource.data.userId == request.auth.uid;
 
       allow create: if signedIn()
@@ -445,7 +502,10 @@ service cloud.firestore {
         && (request.resource.data.type != 'comment_added'
           || commentAdded(request.resource.data))
         && (request.resource.data.type != 'leave_requested'
-          || leaveRequested(request.resource.data));
+          || leaveRequested(request.resource.data))
+        && (!(request.resource.data.type in ['meeting_scheduled',
+            'meeting_updated', 'meeting_cancelled'])
+          || meetingNotice(request.resource.data));
 
       allow update: if signedIn()
         && resource.data.userId == request.auth.uid
@@ -541,6 +601,414 @@ service cloud.firestore {
     match /settings/leave {
       allow read: if signedIn();
       allow write: if false;
+    }
+
+    // Meetings (Phase 13). A leader of an active project schedules one for
+    // members of that project; only the organizer and the participants
+    // (the organizer is always one) read it. The organizer edits and
+    // cancels (final). A participant changes only their own rsvp entry.
+    // scheduleVersion goes up by exactly 1, only in an organizer write
+    // that changes startAt or endAt, so each reschedule has its own
+    // notification ids. "Past" is computed in the app from endAt.
+    // A meeting needs someone besides the organizer (participantIds size
+    // >= 2): always on create, and on update only when participantIds
+    // changes, so older meetings with just the organizer stay editable.
+    match /meetings/{meetingId} {
+      function meetingProject(d) {
+        return get(/databases/$(database)/documents/projects/$(d.projectId))
+          .data;
+      }
+
+      // Shape shared by create and the organizer's updates.
+      function validMeeting(d) {
+        return d.keys().hasOnly(['title', 'agenda', 'projectId',
+            'organizerId', 'startAt', 'endAt', 'link', 'location',
+            'participantIds', 'rsvp', 'status', 'scheduleVersion',
+            'createdAt', 'updatedAt'])
+          && d.keys().hasAll(['title', 'projectId', 'organizerId',
+            'startAt', 'endAt', 'participantIds', 'rsvp', 'status',
+            'scheduleVersion', 'createdAt', 'updatedAt'])
+          && d.title is string && d.title.size() > 0
+          && d.title.size() <= 100
+          && (!('agenda' in d)
+            || (d.agenda is string && d.agenda.size() <= 1000))
+          && (!('link' in d)
+            || (d.link is string && d.link.size() <= 300
+              && d.link.matches('^https?://\\S+$')))
+          && (!('location' in d)
+            || (d.location is string && d.location.size() <= 100))
+          && d.startAt is timestamp && d.endAt is timestamp
+          && d.endAt > d.startAt
+          && d.participantIds is list
+          && d.participantIds.size() >= 1
+          && d.participantIds.size() <= 50
+          && d.participantIds.toSet().size() == d.participantIds.size()
+          && d.organizerId in d.participantIds
+          && d.participantIds.toSet()
+            .hasOnly(meetingProject(d).memberIds)
+          && d.rsvp is map
+          && d.rsvp.keys().toSet().hasOnly(d.participantIds)
+          && d.rsvp.values().toSet().hasOnly(['yes', 'no'])
+          && d.status in ['scheduled', 'cancelled']
+          && d.scheduleVersion is int && d.scheduleVersion >= 0;
+      }
+
+      // Edit details, reschedule (scheduleVersion + 1), or cancel, while
+      // scheduled. The project and organizer never change; replies can
+      // only be dropped (for removed participants), never set.
+      function organizerUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let timeChanged = after.startAt != before.startAt
+          || after.endAt != before.endAt;
+        return before.organizerId == request.auth.uid
+          && before.status == 'scheduled'
+          && validMeeting(after)
+          && after.organizerId == before.organizerId
+          && after.projectId == before.projectId
+          && after.createdAt == before.createdAt
+          && after.updatedAt == request.time
+          && after.rsvp.diff(before.rsvp).addedKeys().size() == 0
+          && after.rsvp.diff(before.rsvp).changedKeys().size() == 0
+          && (after.participantIds == before.participantIds
+            || after.participantIds.size() >= 2)
+          && ((timeChanged
+              && after.scheduleVersion == before.scheduleVersion + 1)
+            || (!timeChanged
+              && after.scheduleVersion == before.scheduleVersion));
+      }
+
+      // A participant (not the organizer) still in the project sets only
+      // their own reply, while scheduled.
+      function rsvpUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return request.auth.uid in before.participantIds
+          && before.organizerId != request.auth.uid
+          && before.status == 'scheduled'
+          && request.auth.uid in meetingProject(before).memberIds
+          && after.diff(before).affectedKeys().hasOnly(['rsvp', 'updatedAt'])
+          && after.updatedAt == request.time
+          && after.rsvp.diff(before.rsvp).affectedKeys()
+            .hasOnly([request.auth.uid])
+          && after.rsvp[request.auth.uid] in ['yes', 'no'];
+      }
+
+      allow read: if signedIn()
+        && (resource.data.organizerId == request.auth.uid
+          || request.auth.uid in resource.data.participantIds);
+
+      allow create: if signedIn()
+        && validMeeting(request.resource.data)
+        && request.resource.data.participantIds.size() >= 2
+        && request.resource.data.organizerId == request.auth.uid
+        && meetingProject(request.resource.data).members
+          .get(request.auth.uid, '') == 'leader'
+        && meetingProject(request.resource.data).status == 'active'
+        && request.resource.data.status == 'scheduled'
+        && request.resource.data.scheduleVersion == 0
+        && request.resource.data.rsvp.size() == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if signedIn() && (organizerUpdate() || rsvpUpdate());
+
+      allow delete: if signedIn()
+        && resource.data.organizerId == request.auth.uid;
+    }
+
+    // Chat v1: 1:1 direct messages (CLAUDE.md decision 4). The id is
+    // "dm_" + the two uids sorted and joined with "_" (Auth uids never
+    // contain "_"). A conversation is created together with its first
+    // message in one write; each later message updates last* in the same
+    // write, tied together by lastMessageId. unreadCounts: the sender adds
+    // exactly 1 for the other member per new message; each member resets
+    // only their own count to 0 (and stamps only their own readAt).
+    // Messages are never edited or deleted.
+    // A self chat (memberIds [me], id dm_<me>_<me>) has the same message
+    // tie; its only count is mine, always 0.
+    // Groups (type "group", auto id): only Admins create them, empty;
+    // members read and send (the same tie); unread = messageCount minus
+    // each member's own readCount.
+    match /conversations/{cid} {
+      function otherOf(ids) {
+        return ids[0] == request.auth.uid ? ids[1] : ids[0];
+      }
+
+      function idHasMe() {
+        let parts = cid.split('_');
+        return parts.size() == 3 && parts[0] == 'dm'
+          && (parts[1] == request.auth.uid || parts[2] == request.auth.uid);
+      }
+
+      function messagePath(mid) {
+        return /databases/$(database)/documents/conversations/$(cid)/messages/$(mid);
+      }
+
+      // d points at a message created in this same write, by me, now.
+      function newMessageOk(d) {
+        return d.lastMessageId is string
+          && !exists(messagePath(d.lastMessageId))
+          && existsAfter(messagePath(d.lastMessageId))
+          && getAfter(messagePath(d.lastMessageId)).data.senderId
+            == request.auth.uid
+          && d.lastSenderId == request.auth.uid
+          && d.lastMessageAt == request.time
+          && d.lastMessage is string
+          && d.lastMessage.size() >= 1 && d.lastMessage.size() <= 200
+          && (getAfter(messagePath(d.lastMessageId)).data.text.size() > 200
+            || d.lastMessage
+              == getAfter(messagePath(d.lastMessageId)).data.text);
+      }
+
+      function validNewDm(d) {
+        return d.keys().hasOnly(['type', 'memberIds', 'createdAt',
+            'lastMessage', 'lastMessageAt', 'lastSenderId',
+            'lastMessageId', 'readAt', 'unreadCounts'])
+          && d.keys().hasAll(['type', 'memberIds', 'createdAt',
+            'lastMessage', 'lastMessageAt', 'lastSenderId',
+            'lastMessageId', 'readAt', 'unreadCounts'])
+          && d.type == 'dm'
+          && d.memberIds is list && d.memberIds.size() == 2
+          && d.memberIds[0] < d.memberIds[1]
+          && request.auth.uid in d.memberIds
+          && cid == 'dm_' + d.memberIds[0] + '_' + d.memberIds[1]
+          && exists(/databases/$(database)/documents/users/$(otherOf(d.memberIds)))
+          && d.createdAt == request.time
+          && d.readAt is map && d.readAt.keys().hasOnly([request.auth.uid])
+          && d.readAt[request.auth.uid] == request.time
+          && d.unreadCounts is map && d.unreadCounts.size() == 2
+          && d.unreadCounts.keys().hasOnly(d.memberIds)
+          && d.unreadCounts[request.auth.uid] == 0
+          && d.unreadCounts[otherOf(d.memberIds)] == 1
+          && newMessageOk(d);
+      }
+
+      // "Message yourself": a single-member DM, id dm_<me>_<me>.
+      function validNewSelfDm(d) {
+        return d.keys().hasOnly(['type', 'memberIds', 'createdAt',
+            'lastMessage', 'lastMessageAt', 'lastSenderId',
+            'lastMessageId', 'readAt', 'unreadCounts'])
+          && d.keys().hasAll(['type', 'memberIds', 'createdAt',
+            'lastMessage', 'lastMessageAt', 'lastSenderId',
+            'lastMessageId', 'readAt', 'unreadCounts'])
+          && d.type == 'dm'
+          && d.memberIds == [request.auth.uid]
+          && cid == 'dm_' + request.auth.uid + '_' + request.auth.uid
+          && d.createdAt == request.time
+          && d.readAt is map && d.readAt.keys().hasOnly([request.auth.uid])
+          && d.readAt[request.auth.uid] == request.time
+          && d.unreadCounts is map
+          && d.unreadCounts.keys().hasOnly([request.auth.uid])
+          && d.unreadCounts[request.auth.uid] == 0
+          && newMessageOk(d);
+      }
+
+      // A new note to myself: last*, my readAt (now); my count stays the
+      // only key and stays 0.
+      function selfSendUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return after.diff(before).affectedKeys().hasOnly(['lastMessage',
+            'lastMessageAt', 'lastSenderId', 'lastMessageId', 'readAt',
+            'unreadCounts'])
+          && after.readAt.diff(before.readAt).affectedKeys()
+            .hasOnly([request.auth.uid])
+          && after.readAt[request.auth.uid] == request.time
+          && after.unreadCounts.keys().hasOnly([request.auth.uid])
+          && after.unreadCounts[request.auth.uid] == 0
+          && newMessageOk(after);
+      }
+
+      // Groups (Chat v1.1): only Admins (users/{uid}.defaultRole ==
+      // 'leader') create them; members read and send. memberIds, name and
+      // createdBy never change in v1.
+      function isAdminUser() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid))
+          .data.defaultRole == 'leader';
+      }
+
+      // A new, empty group: me + 1–29 others (2–30, distinct), trimmed
+      // name 1–50, no message yet (lastMessage/lastMessageId ''), sorted
+      // by its creation time; messageCount 0 and everyone's readCount 0.
+      function validNewGroup(d) {
+        return d.keys().hasOnly(['type', 'name', 'memberIds', 'createdBy',
+            'createdAt', 'lastMessage', 'lastMessageAt', 'lastSenderId',
+            'lastMessageId', 'messageCount', 'readCount'])
+          && d.keys().hasAll(['type', 'name', 'memberIds', 'createdBy',
+            'createdAt', 'lastMessage', 'lastMessageAt', 'lastSenderId',
+            'lastMessageId', 'messageCount', 'readCount'])
+          && d.type == 'group'
+          && !cid.matches('^dm_.*')
+          && d.name is string && d.name.trim() == d.name
+          && d.name.size() >= 1 && d.name.size() <= 50
+          && d.memberIds.size() >= 2 && d.memberIds.size() <= 30
+          && d.memberIds.toSet().size() == d.memberIds.size()
+          && request.auth.uid in d.memberIds
+          && d.createdBy == request.auth.uid
+          && d.createdAt == request.time
+          && d.lastMessage == '' && d.lastMessageId == ''
+          && d.lastSenderId == request.auth.uid
+          && d.lastMessageAt == request.time
+          && d.messageCount == 0
+          && d.readCount is map
+          && d.readCount.keys().toSet() == d.memberIds.toSet()
+          && d.readCount.values().toSet().hasOnly([0]);
+      }
+
+      // A group message: last* (the same new-message tie as DMs),
+      // messageCount + 1, and my own readCount = the new count.
+      function groupSendUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return after.diff(before).affectedKeys().hasOnly(['lastMessage',
+            'lastMessageAt', 'lastSenderId', 'lastMessageId',
+            'messageCount', 'readCount'])
+          && after.messageCount == before.messageCount + 1
+          && after.readCount.diff(before.readCount).affectedKeys()
+            .hasOnly([request.auth.uid])
+          && after.readCount[request.auth.uid] == after.messageCount
+          && newMessageOk(after);
+      }
+
+      // Opening a group: only my own readCount, set to the current count.
+      function groupReadUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return after.diff(before).affectedKeys().hasOnly(['readCount'])
+          && after.readCount.diff(before.readCount).affectedKeys()
+            .hasOnly([request.auth.uid])
+          && after.readCount[request.auth.uid] == before.messageCount;
+      }
+
+      // A new message: last*, my own readAt (now) and my own count (0),
+      // the other member's count + 1.
+      function sendUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let other = otherOf(before.memberIds);
+        return after.diff(before).affectedKeys().hasOnly(['lastMessage',
+            'lastMessageAt', 'lastSenderId', 'lastMessageId', 'readAt',
+            'unreadCounts'])
+          && after.readAt.diff(before.readAt).affectedKeys()
+            .hasOnly([request.auth.uid])
+          && after.readAt[request.auth.uid] == request.time
+          && after.unreadCounts.diff(before.unreadCounts).affectedKeys()
+            .hasOnly([request.auth.uid, other])
+          && after.unreadCounts[request.auth.uid] == 0
+          && after.unreadCounts[other]
+            == before.unreadCounts.get(other, 0) + 1
+          && newMessageOk(after);
+      }
+
+      // Opening the chat: my own readAt (now) and my own count (0) only.
+      function readUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return after.diff(before).affectedKeys()
+            .hasOnly(['readAt', 'unreadCounts'])
+          && after.readAt.diff(before.readAt).affectedKeys()
+            .hasOnly([request.auth.uid])
+          && after.readAt[request.auth.uid] == request.time
+          && after.unreadCounts.diff(before.unreadCounts).affectedKeys()
+            .hasOnly([request.auth.uid])
+          && after.unreadCounts[request.auth.uid] == 0;
+      }
+
+      // A missing DM may be fetched by either of its two people (the
+      // conversation screen watches it before the first message).
+      allow get: if signedIn()
+        && (resource == null ? idHasMe()
+          : request.auth.uid in resource.data.memberIds);
+      allow list: if signedIn()
+        && request.auth.uid in resource.data.memberIds;
+      allow create: if signedIn()
+        && request.resource.data.memberIds is list
+        && (request.resource.data.type == 'group'
+          ? (isAdminUser() && validNewGroup(request.resource.data))
+          : (request.resource.data.memberIds.size() == 1
+            ? validNewSelfDm(request.resource.data)
+            : validNewDm(request.resource.data)));
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.memberIds
+        && (resource.data.type == 'group'
+          ? (groupSendUpdate() || groupReadUpdate())
+          : (resource.data.memberIds.size() == 1
+            ? (selfSendUpdate() || readUpdate())
+            : (sendUpdate() || readUpdate())));
+      allow delete: if false;
+
+      match /messages/{mid} {
+        function convAfter() {
+          return getAfter(/databases/$(database)/documents/conversations/$(cid)).data;
+        }
+
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(cid)).data.memberIds;
+        allow create: if signedIn()
+          && request.auth.uid in convAfter().memberIds
+          && convAfter().lastMessageId == mid
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && request.resource.data.keys().hasAll(['senderId', 'text', 'createdAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Meeting records (transcript + notes), private to the Admin who
+    // hosts the meeting: meetingRecords/{meetingId}. Kept out of the
+    // meeting doc, which participants can read. Only an Admin
+    // (users/{uid}.defaultRole == 'leader') may touch one. An EXISTING
+    // record is authorized by its own organizerId (so the host can still
+    // read / edit / delete it after the meeting doc was deleted); only
+    // creating one (and fetching a missing one) looks the meeting up:
+    // its organizer must be me, and it must have ended or been cancelled.
+    match /meetingRecords/{meetingId} {
+      function meeting() {
+        return get(/databases/$(database)/documents/meetings/$(meetingId)).data;
+      }
+
+      function isAdminUser() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid))
+          .data.defaultRole == 'leader';
+      }
+
+      function validRecord(d) {
+        return d.keys().hasOnly(['meetingId', 'organizerId', 'transcript',
+            'notes', 'createdAt', 'updatedAt'])
+          && d.keys().hasAll(['meetingId', 'organizerId', 'transcript',
+            'notes', 'createdAt', 'updatedAt'])
+          && d.meetingId == meetingId
+          && d.organizerId == request.auth.uid
+          && d.transcript is string && d.transcript.size() <= 50000
+          && d.notes is string && d.notes.size() <= 2000
+          && d.updatedAt == request.time;
+      }
+
+      // A missing record may be fetched by the meeting's host (the screen
+      // watches it before anything is saved).
+      allow get: if signedIn() && isAdminUser()
+        && (resource == null
+          ? meeting().organizerId == request.auth.uid
+          : resource.data.organizerId == request.auth.uid);
+      allow list: if signedIn() && isAdminUser()
+        && resource.data.organizerId == request.auth.uid;
+      allow create: if signedIn() && isAdminUser()
+        && meeting().organizerId == request.auth.uid
+        && validRecord(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && (meeting().endAt <= request.time
+          || meeting().status == 'cancelled');
+      allow update: if signedIn() && isAdminUser()
+        && resource.data.organizerId == request.auth.uid
+        && validRecord(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if signedIn() && isAdminUser()
+        && resource.data.organizerId == request.auth.uid;
     }
 
     // TODO(phase 4+): comments, history, messages, leaveRequests,

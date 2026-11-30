@@ -9,11 +9,13 @@ import 'package:team_project_manager/features/auth/data/user_repository.dart';
 import 'package:team_project_manager/features/leader/screens/calendar_screen.dart';
 import 'package:team_project_manager/features/projects/application/projects_providers.dart';
 import 'package:team_project_manager/features/projects/data/project.dart';
+import 'package:team_project_manager/features/meetings/data/meeting_repository.dart';
 import 'package:team_project_manager/features/projects/data/project_repository.dart';
 import 'package:team_project_manager/features/tasks/data/task.dart';
 import 'package:team_project_manager/features/tasks/data/task_repository.dart';
 import 'package:team_project_manager/features/tasks/data/task_status.dart';
 
+import '../support/fake_meetings.dart';
 import '../support/fake_projects.dart';
 import '../support/fake_tasks.dart';
 import '../support/people.dart';
@@ -120,6 +122,7 @@ Future<_Fakes> _pump(
       overrides: [
         projectRepositoryProvider.overrideWithValue(fakes.projects),
         taskRepositoryProvider.overrideWithValue(fakes.tasks),
+        meetingRepositoryProvider.overrideWithValue(fakeMeetings()),
         userRepositoryProvider.overrideWithValue(testUsers()),
         currentUidProvider.overrideWithValue('admin'),
         todayProvider.overrideWithValue(_today),
@@ -241,6 +244,7 @@ void main() {
 
   testWidgets('loading state', (tester) async {
     tester.view.physicalSize = const Size(390, 884);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final projects = FakeProjectRepository([_led])..neverLoad = true;
     await tester.pumpWidget(
@@ -248,6 +252,7 @@ void main() {
         overrides: [
           projectRepositoryProvider.overrideWithValue(projects),
           taskRepositoryProvider.overrideWithValue(FakeTaskRepository()),
+          meetingRepositoryProvider.overrideWithValue(fakeMeetings()),
           currentUidProvider.overrideWithValue('admin'),
           todayProvider.overrideWithValue(_today),
         ],

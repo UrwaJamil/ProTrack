@@ -26,7 +26,7 @@ class TeamMemberRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              UserAvatar(uid: member.user.uid, name: member.user.name),
+              UserAvatar.user(member.user),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

@@ -190,12 +190,13 @@ class _NoTasks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Meetings live in the Meet tab.
     return const EmptyState(
       icon: Icons.checklist_outlined,
       title: 'No tasks yet',
       message:
-          'Tasks an Admin assigns to you show up here, across all your '
-          'projects.',
+          'Tasks an Admin assigns to you show up here, across all '
+          'your projects.',
     );
   }
 }

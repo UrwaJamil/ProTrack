@@ -8,8 +8,8 @@ import '../application/team_providers.dart';
 import 'team_paths.dart';
 import 'widgets/team_member_row.dart';
 
-/// The Admin's Team tab (mock 04), shown by the `TeamMembersScreen`
-/// placeholder: search, then everyone in the projects they lead.
+/// The Admin's Team page (mock 04), shown by `TeamMembersScreen` (pushed
+/// from Profile): search, then everyone in the projects they lead.
 class TeamBody extends ConsumerStatefulWidget {
   const TeamBody({super.key});
 

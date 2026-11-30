@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../profile/application/profile_photo_payloads.dart';
 import 'app_user.dart';
 import 'email_availability_repository.dart';
 
@@ -88,4 +89,14 @@ class UserRepository {
 
   Future<void> update(String uid, Map<String, dynamic> patch) =>
       _users.doc(uid).update(patch);
+
+  /// Sets the profile photo (a ≤ 20,000-char JPEG base64); the write
+  /// touches only `photoB64`.
+  Future<void> setPhoto(String uid, String photoB64) =>
+      _users.doc(uid).update(setPhotoUpdate(photoB64));
+
+  /// Deletes the `photoB64` field (back to initials).
+  Future<void> removePhoto(String uid) => _users
+      .doc(uid)
+      .update(removePhotoUpdate(delete: FieldValue.delete()));
 }

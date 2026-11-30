@@ -43,8 +43,12 @@ class ProjectProgressBar extends StatelessWidget {
           child: LinearProgressIndicator(
             value: progress / 100,
             minHeight: 6,
-            color: overdue ? colors.error : theme.appColors.progressFill,
-            backgroundColor: theme.appColors.progressTrack,
+            // Dark mode: mint on a navy track (HomeColors; null in light).
+            color: overdue
+                ? colors.error
+                : theme.homeColors.progressFill ?? theme.appColors.progressFill,
+            backgroundColor:
+                theme.homeColors.progressTrack ?? theme.appColors.progressTrack,
             semanticsLabel: 'Progress',
             semanticsValue: '$progress%',
           ),

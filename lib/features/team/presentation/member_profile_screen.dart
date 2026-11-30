@@ -74,7 +74,7 @@ class _Profile extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
           children: [
             Center(
-              child: UserAvatar(uid: user.uid, name: user.name, size: 72),
+              child: UserAvatar.user(user, size: 72),
             ),
             const SizedBox(height: 12),
             Text(
