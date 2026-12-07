@@ -171,21 +171,22 @@ void main() {
       }
     });
 
-    testWidgets('Member: Appearance, Monthly leave, Change password, Sign out', (
-      tester,
-    ) async {
-      await _pump(tester, uid: 'member1', admin: false);
-      expect(_rowTitles(tester), [
-        'Appearance',
-        'Monthly leave',
-        'Change password',
-        'Sign out',
-      ]);
-      expect(find.text('Your team'), findsNothing);
-      expect(find.text('Team members'), findsNothing);
-      expect(find.text('Meeting records'), findsNothing);
-      expect(find.text('Analytics & reports'), findsNothing);
-    });
+    testWidgets(
+      'Member: Appearance, Monthly leave, Change password, Sign out',
+      (tester) async {
+        await _pump(tester, uid: 'member1', admin: false);
+        expect(_rowTitles(tester), [
+          'Appearance',
+          'Monthly leave',
+          'Change password',
+          'Sign out',
+        ]);
+        expect(find.text('Your team'), findsNothing);
+        expect(find.text('Team members'), findsNothing);
+        expect(find.text('Meeting records'), findsNothing);
+        expect(find.text('Analytics & reports'), findsNothing);
+      },
+    );
 
     testWidgets('flat rows: no Card; dividers only between sections', (
       tester,
@@ -225,7 +226,10 @@ void main() {
       await _pump(tester);
       final signOut = find.byKey(const ValueKey('settings-sign-out'));
       final last = tester.getTopLeft(signOut).dy;
-      expect(last, greaterThan(tester.getTopLeft(find.text('Change password')).dy));
+      expect(
+        last,
+        greaterThan(tester.getTopLeft(find.text('Change password')).dy),
+      );
       final text = tester.widget<Text>(
         find.descendant(of: signOut, matching: find.text('Sign out')),
       );
@@ -250,9 +254,7 @@ void main() {
     });
   });
 
-  testWidgets('Appearance: choosing Dark saves the theme mode', (
-    tester,
-  ) async {
+  testWidgets('Appearance: choosing Dark saves the theme mode', (tester) async {
     await _pump(tester);
     expect(find.text('System'), findsOneWidget); // the row's subtitle
     await tester.tap(find.text('Appearance'));
@@ -340,7 +342,9 @@ void main() {
       expect(find.text('Mia Member'), findsOneWidget);
       expect(
         tester
-            .widget<Text>(find.byKey(const ValueKey('leave-person-days-member1')))
+            .widget<Text>(
+              find.byKey(const ValueKey('leave-person-days-member1')),
+            )
             .data,
         '3 d',
       );
@@ -348,8 +352,14 @@ void main() {
       await tester.tap(find.text('Mo Member'));
       await tester.pumpAndSettle();
       expect(find.text('Mo Member · November 2026'), findsOneWidget);
-      expect(find.byKey(const ValueKey('leave-entry-mo-early')), findsOneWidget);
-      expect(find.byKey(const ValueKey('leave-entry-mo-pending')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('leave-entry-mo-early')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('leave-entry-mo-pending')),
+        findsOneWidget,
+      );
       expect(find.textContaining('3 working days this month'), findsOneWidget);
       await tester.tapAt(const Offset(195, 40));
       await tester.pumpAndSettle();
@@ -390,7 +400,10 @@ void main() {
       expect(tile('leave-days'), '3');
       expect(find.text('Your leave this month'), findsOneWidget);
       expect(find.byKey(const ValueKey('leave-entry-mia-now')), findsNothing);
-      expect(find.byKey(const ValueKey('leave-entry-mo-early')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('leave-entry-mo-early')),
+        findsOneWidget,
+      );
       expect(find.text('Mia Member'), findsNothing);
     });
   });
@@ -410,7 +423,10 @@ void main() {
       String next = 'Brand-new9',
       String? confirm,
     }) async {
-      await tester.enterText(find.byKey(const ValueKey('current-password')), current);
+      await tester.enterText(
+        find.byKey(const ValueKey('current-password')),
+        current,
+      );
       await tester.enterText(find.byKey(const ValueKey('new-password')), next);
       await tester.enterText(
         find.byKey(const ValueKey('confirm-password')),
@@ -462,7 +478,10 @@ void main() {
       expect(find.text('No connection. Try again.'), findsOneWidget);
       fakes.auth.changePasswordErrorCode = 'requires-recent-login';
       await fill(tester);
-      expect(find.text('For security, sign in again and retry.'), findsOneWidget);
+      expect(
+        find.text('For security, sign in again and retry.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('success: SnackBar, back to settings, still signed in', (

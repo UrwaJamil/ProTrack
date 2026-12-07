@@ -17,15 +17,24 @@ class ProjectPermissions {
   /// A project Admin (`leader` in `members`).
   bool get isLeader => project.members[uid] == UserRole.leader;
 
-  /// Edit name/description/dates. Archived projects are read-only until
-  /// restored.
-  bool get canEditDetails => isLeader && !project.isArchived;
+  /// Edit name/description/dates. Archived and completed projects are
+  /// read-only until restored / reopened.
+  bool get canEditDetails => isLeader && project.isActive;
 
-  bool get canArchiveOrRestore => isLeader;
+  /// Archive an active project or restore an archived one. A completed
+  /// project is reopened first (the rules allow no completed ↔ archived
+  /// step).
+  bool get canArchiveOrRestore => isLeader && !project.isCompleted;
+
+  /// "Mark as completed": a project leader, on an active project.
+  bool get canMarkCompleted => isLeader && project.isActive;
+
+  /// "Reopen project": a project leader, on a completed project.
+  bool get canReopen => isLeader && project.isCompleted;
 
   bool get canDelete => isLeader;
 
-  bool get canManageMembers => isLeader && !project.isArchived;
+  bool get canManageMembers => isLeader && project.isActive;
 
   bool canAddMember(String targetUid) =>
       canManageMembers && !project.members.containsKey(targetUid);

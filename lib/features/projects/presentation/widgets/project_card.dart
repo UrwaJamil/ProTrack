@@ -7,7 +7,7 @@ import '../../data/project.dart';
 import 'project_progress_bar.dart';
 import 'project_status_badge.dart';
 
-enum _CardAction { open, edit, toggleArchive }
+enum _CardAction { open, edit, markCompleted, reopen, toggleArchive }
 
 /// One project in the overview list: status + short id, overflow menu,
 /// name, two-line description, progress, deadline and member avatars.
@@ -20,7 +20,10 @@ class ProjectCard extends StatelessWidget {
     required this.people,
     required this.canManage,
     required this.onOpen,
+    this.canReopen = false,
     this.onEdit,
+    this.onMarkCompleted,
+    this.onReopen,
     this.onToggleArchive,
   });
 
@@ -29,17 +32,20 @@ class ProjectCard extends StatelessWidget {
   final bool overdue;
   final List<({String uid, String name})> people;
 
-  /// Whether the viewer is an Admin of this project (Edit / Archive menu).
+  /// Whether the viewer is an Admin of this project: Edit and Mark as
+  /// completed (active projects), Archive / Restore (not completed).
   final bool canManage;
+
+  /// "Reopen project" on a completed project (its Admins only; also
+  /// offered on the otherwise read-only Completed projects screen).
+  final bool canReopen;
   final VoidCallback onOpen;
   final VoidCallback? onEdit;
+  final VoidCallback? onMarkCompleted;
+  final VoidCallback? onReopen;
   final VoidCallback? onToggleArchive;
 
-  ProjectBadgeKind get _badge => project.isArchived
-      ? ProjectBadgeKind.archived
-      : overdue
-      ? ProjectBadgeKind.overdue
-      : ProjectBadgeKind.active;
+  ProjectBadgeKind get _badge => ProjectBadgeKind.of(project, overdue: overdue);
 
   @override
   Widget build(BuildContext context) {
@@ -60,12 +66,17 @@ class ProjectCard extends StatelessWidget {
       ),
       child: Material(
         color: colors.surface,
-        // Dark mode: a subtle 1 px border (none in light mode).
+        // Dark mode: a visible border (none in light mode). Material paints
+        // the shape's side on top of its content, outside the clip, so
+        // the ink / content can't cover it.
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: theme.homeColors.cardBorder == null
               ? BorderSide.none
-              : BorderSide(color: theme.homeColors.cardBorder!),
+              : BorderSide(
+                  color: theme.homeColors.cardBorder!,
+                  width: theme.homeColors.borderWidth,
+                ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -167,6 +178,8 @@ class ProjectCard extends StatelessWidget {
       onSelected: (action) => switch (action) {
         _CardAction.open => onOpen(),
         _CardAction.edit => onEdit?.call(),
+        _CardAction.markCompleted => onMarkCompleted?.call(),
+        _CardAction.reopen => onReopen?.call(),
         _CardAction.toggleArchive => onToggleArchive?.call(),
       },
       itemBuilder: (context) => [
@@ -174,9 +187,19 @@ class ProjectCard extends StatelessWidget {
           value: _CardAction.open,
           child: Text('View details'),
         ),
-        if (canManage && !project.isArchived)
+        if (canManage && project.isActive) ...[
           const PopupMenuItem(value: _CardAction.edit, child: Text('Edit')),
-        if (canManage)
+          const PopupMenuItem(
+            value: _CardAction.markCompleted,
+            child: Text('Mark as completed'),
+          ),
+        ],
+        if (canReopen && project.isCompleted)
+          const PopupMenuItem(
+            value: _CardAction.reopen,
+            child: Text('Reopen project'),
+          ),
+        if (canManage && !project.isCompleted)
           PopupMenuItem(
             value: _CardAction.toggleArchive,
             child: Text(project.isArchived ? 'Restore' : 'Archive'),
@@ -227,6 +250,9 @@ class _DueDate extends StatelessWidget {
       decoration: BoxDecoration(
         color: chip,
         borderRadius: BorderRadius.circular(999),
+        border: home.cardBorder == null
+            ? null
+            : Border.all(color: home.cardBorder!, width: home.borderWidth),
       ),
       child: content,
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/utils/date_format.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../tasks/presentation/widgets/project_tasks_section.dart';
@@ -9,6 +10,7 @@ import '../application/project_filters.dart';
 import '../application/project_permissions.dart';
 import '../application/projects_providers.dart';
 import '../data/project.dart';
+import 'project_ui_actions.dart';
 import 'widgets/assign_member_search.dart';
 import 'widgets/project_status_badge.dart';
 import 'widgets/project_summary_card.dart';
@@ -57,6 +59,9 @@ class ProjectDetailScreen extends ConsumerWidget {
                 label: const Text('Edit'),
               ),
             ),
+          if (permissions != null &&
+              (permissions.canMarkCompleted || permissions.canReopen))
+            _StatusMenu(project: permissions.project, permissions: permissions),
         ],
       ),
       body: async.when(
@@ -114,7 +119,7 @@ class _DetailsState extends ConsumerState<_Details> {
     final project = widget.project;
     final permissions = widget.permissions;
     final today = ref.watch(todayProvider);
-    final progress = ref.watch(projectProgressProvider(project.id));
+    final progress = ref.projectProgress(project);
     final overdue = isOverdue(project, today: today, progress: progress);
     final manage = permissions.canManageMembers;
 
@@ -128,11 +133,7 @@ class _DetailsState extends ConsumerState<_Details> {
             Row(
               children: [
                 ProjectStatusBadge(
-                  kind: project.isArchived
-                      ? ProjectBadgeKind.archived
-                      : overdue
-                      ? ProjectBadgeKind.overdue
-                      : ProjectBadgeKind.active,
+                  kind: ProjectBadgeKind.of(project, overdue: overdue),
                 ),
                 const SizedBox(width: 8),
                 LabelPill(label: project.shortId),
@@ -144,6 +145,20 @@ class _DetailsState extends ConsumerState<_Details> {
               style: Theme.of(context).textTheme.headlineSmall
                   ?.copyWith(fontWeight: FontWeight.w800),
             ),
+            if (project.isCompleted) ...[
+              const SizedBox(height: 6),
+              Text(
+                key: const ValueKey('project-completed-note'),
+                [
+                  if (project.completedAt != null)
+                    'Completed on ${formatDate(project.completedAt!)}.',
+                  'Read-only until an Admin reopens it.',
+                ].join(' '),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             ProjectSummaryCard(
               project: project,
@@ -169,6 +184,55 @@ class _DetailsState extends ConsumerState<_Details> {
           ],
         ),
       ),
+    );
+  }
+}
+
+enum _StatusAction { markCompleted, reopen }
+
+/// The app bar's "..." menu for the project's Admins: "Mark as completed"
+/// on an active project, "Reopen project" on a completed one. Members never
+/// see it.
+class _StatusMenu extends ConsumerWidget {
+  const _StatusMenu({required this.project, required this.permissions});
+
+  final Project project;
+  final ProjectPermissions permissions;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopupMenuButton<_StatusAction>(
+      key: const ValueKey('project-detail-menu'),
+      tooltip: 'More actions for ${project.name}',
+      icon: const Icon(Icons.more_vert),
+      onSelected: (action) => switch (action) {
+        _StatusAction.markCompleted => markProjectCompleted(
+          context,
+          ref,
+          project,
+        ),
+        _StatusAction.reopen => reopenProject(context, ref, project),
+      },
+      itemBuilder: (context) => [
+        if (permissions.canMarkCompleted)
+          const PopupMenuItem(
+            value: _StatusAction.markCompleted,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.task_alt),
+              title: Text('Mark as completed'),
+            ),
+          ),
+        if (permissions.canReopen)
+          const PopupMenuItem(
+            value: _StatusAction.reopen,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.replay),
+              title: Text('Reopen project'),
+            ),
+          ),
+      ],
     );
   }
 }

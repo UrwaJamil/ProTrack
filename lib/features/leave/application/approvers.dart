@@ -9,7 +9,7 @@ import '../data/working_days.dart';
 List<String> approverIdsFor(String uid, Iterable<Project> projects) {
   final ids = <String>{
     for (final p in projects)
-      if (!p.isArchived && p.members.containsKey(uid))
+      if (p.isActive && p.members.containsKey(uid))
         for (final e in p.members.entries)
           if (e.value == UserRole.leader && e.key != uid) e.key,
   };
@@ -28,7 +28,7 @@ Project? decidingProjectFor(
   for (final p in projects) {
     if (p.members[deciderUid] != UserRole.leader) continue;
     if (!p.members.containsKey(requesterUid)) continue;
-    if (!p.isArchived) return p;
+    if (p.isActive) return p;
     archived ??= p;
   }
   return archived;

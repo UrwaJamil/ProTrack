@@ -4,7 +4,8 @@ import '../../../../app/theme.dart';
 import '../../application/project_filters.dart';
 
 /// Horizontally scrolling "All (2)" / "Active (2)" / "Overdue (0)" /
-/// "Archived" chips with live counts; Overdue is drawn in red.
+/// "Archived (1)" chips with live counts (all from [ProjectSplit.counts]);
+/// Overdue is drawn in red.
 class ProjectFilterChips extends StatelessWidget {
   const ProjectFilterChips({
     super.key,
@@ -36,7 +37,7 @@ class ProjectFilterChips extends StatelessWidget {
               count: counts[filter] ?? 0,
               selected: filter == selected,
               danger: filter == ProjectFilter.overdue,
-              showCount: filter != ProjectFilter.archived,
+
               onTap: () => onSelected(filter),
             ),
             const SizedBox(width: 8),
@@ -53,7 +54,7 @@ class _Chip extends StatelessWidget {
     required this.count,
     required this.selected,
     required this.danger,
-    required this.showCount,
+
     required this.onTap,
   });
 
@@ -62,8 +63,6 @@ class _Chip extends StatelessWidget {
   final bool selected;
   final bool danger;
 
-  /// "All (2)"; false for Archived, shown as plain "Archived".
-  final bool showCount;
   final VoidCallback onTap;
 
   @override
@@ -99,7 +98,7 @@ class _Chip extends StatelessWidget {
         color: bg,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: border),
+          side: BorderSide(color: border, width: home.borderWidth),
         ),
         child: InkWell(
           borderRadius: radius,
@@ -108,9 +107,9 @@ class _Chip extends StatelessWidget {
             height: 40,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             alignment: Alignment.center,
-            // "All (2)": the count in the label (Archived shows none).
+            // "All (2)" / "Archived (0)": the count in the label.
             child: Text(
-              showCount ? '$label ($count)' : label,
+              '$label ($count)',
               style: theme.textTheme.labelLarge?.copyWith(
                 color: fg,
                 fontWeight: FontWeight.w600,

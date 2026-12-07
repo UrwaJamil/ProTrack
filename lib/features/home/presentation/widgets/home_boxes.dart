@@ -6,6 +6,7 @@ import '../../../../app/theme.dart';
 import '../../../../core/widgets/sticker_image.dart';
 import '../../../leave/application/leave_providers.dart';
 import '../../../leave/presentation/leave_paths.dart';
+import '../../../projects/application/projects_providers.dart';
 import '../home_paths.dart';
 import 'home_box.dart';
 
@@ -34,37 +35,54 @@ class LeaveBanner extends ConsumerWidget {
       ),
       title: 'Leave',
       subtitle: 'Time off, requests and approvals',
-      bottom: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: FilledButton(
-              key: const ValueKey('home-apply-leave'),
-              style: homeFilledStyle(home.leave),
-              onPressed: () =>
-                  context.push(applyLeavePath(adminView: adminView)),
-              child: const HomeButtonLabel(
-                label: 'Apply leave',
-                icon: Icons.edit_calendar_outlined,
+      bottom: _LeaveActions(
+        apply: FilledButton(
+          key: const ValueKey('home-apply-leave'),
+          style: homeFilledStyle(home.leave),
+          onPressed: () => context.push(applyLeavePath(adminView: adminView)),
+          child: const HomeButtonLabel(
+            label: 'Apply leave',
+            icon: Icons.edit_calendar_outlined,
+            singleLine: true,
+          ),
+        ),
+        secondary: adminView
+            ? _ApproveButton(pending: pending)
+            : OutlinedButton(
+                key: const ValueKey('home-my-leaves'),
+                style: homeSecondaryStyle(context),
+                onPressed: () => context.push(myLeavesPath),
+                child: const HomeButtonLabel(
+                  label: 'My leaves',
+                  icon: Icons.history,
+                  singleLine: true,
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: adminView
-                ? _ApproveButton(pending: pending)
-                : OutlinedButton(
-                    key: const ValueKey('home-my-leaves'),
-                    style: homeSecondaryStyle(context),
-                    onPressed: () => context.push(myLeavesPath),
-                    child: const HomeButtonLabel(
-                      label: 'My leaves',
-                      icon: Icons.history,
-                    ),
-                  ),
-          ),
-        ],
       ),
+    );
+  }
+}
+
+/// The Leave box's two buttons: always side by side in one row at equal
+/// width (10 px gap, min height 44), on every phone width and text scale.
+/// Their labels stay on one line and shrink slightly when space is tight
+/// (`HomeButtonLabel.singleLine`) instead of moving a button.
+class _LeaveActions extends StatelessWidget {
+  const _LeaveActions({required this.apply, required this.secondary});
+
+  final Widget apply;
+  final Widget secondary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      key: const ValueKey('home-leave-actions-row'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: apply),
+        const SizedBox(width: 10),
+        Expanded(child: secondary),
+      ],
     );
   }
 }
@@ -91,6 +109,7 @@ class _ApproveButton extends StatelessWidget {
             child: const HomeButtonLabel(
               label: 'Approve requests',
               icon: Icons.checklist,
+              singleLine: true,
             ),
           ),
         ),
@@ -142,6 +161,7 @@ class CreateProjectBox extends StatelessWidget {
       ),
       title: 'Start something new',
       subtitle: 'Create a project for your team',
+      trailingWidth: homeButtonWidth(context, label: 'Create', icon: true),
       trailing: FilledButton(
         key: const ValueKey('home-create-project'),
         style: homeFilledStyle(home.create),
@@ -152,15 +172,18 @@ class CreateProjectBox extends StatelessWidget {
   }
 }
 
+const _viewRecordPadding = EdgeInsets.fromLTRB(12, 8, 6, 8);
+
 /// "Completed projects" → the read-only Completed projects screen.
-class CompletedProjectsBox extends StatelessWidget {
+class CompletedProjectsBox extends ConsumerWidget {
   const CompletedProjectsBox({super.key, required this.adminView});
 
   final bool adminView;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final home = Theme.of(context).homeColors;
+    final count = ref.watch(completedRecordCountProvider);
     return HomeBox(
       key: const ValueKey('home-completed-box'),
       colors: home.completed,
@@ -170,13 +193,16 @@ class CompletedProjectsBox extends StatelessWidget {
         color: home.completedAccent,
       ),
       title: 'Completed projects',
-      subtitle: 'See your finished work',
+      subtitle: completedBoxSubtitle(count),
+      trailingWidth: homeButtonWidth(
+        context,
+        label: 'View record',
+        trailingIcon: true,
+        padding: _viewRecordPadding,
+      ),
       trailing: FilledButton(
         key: const ValueKey('home-view-record'),
-        style: homeFilledStyle(
-          home.completed,
-          padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-        ),
+        style: homeFilledStyle(home.completed, padding: _viewRecordPadding),
         onPressed: () =>
             context.push(completedProjectsPath(adminView: adminView)),
         child: const HomeButtonLabel(
@@ -187,3 +213,11 @@ class CompletedProjectsBox extends StatelessWidget {
     );
   }
 }
+
+/// The Completed box's subtitle, with the number of projects the Completed
+/// projects screen lists ([completedRecordCountProvider]).
+String completedBoxSubtitle(int count) => switch (count) {
+  0 => 'See your finished work',
+  1 => '1 project · see your finished work',
+  _ => '$count projects · see your finished work',
+};

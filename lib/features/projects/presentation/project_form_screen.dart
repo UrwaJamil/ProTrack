@@ -177,7 +177,9 @@ class _FormPageState extends ConsumerState<_FormPage> {
   @override
   Widget build(BuildContext context) {
     final project = widget.project;
-    final archived = project?.isArchived ?? false;
+    // Archived and completed projects are read-only until restored /
+    // reopened.
+    final archived = project != null && !project.isActive;
     return _Shell(
       title: _editing ? 'Edit Project' : 'New Project',
       shortId: project?.shortId,
@@ -192,7 +194,7 @@ class _FormPageState extends ConsumerState<_FormPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (archived) ...[
-                    const _ArchivedNotice(),
+                    _ArchivedNotice(completed: project.isCompleted),
                     const SizedBox(height: 16),
                   ],
                   ProjectFormFields(
@@ -235,7 +237,9 @@ class _FormPageState extends ConsumerState<_FormPage> {
 }
 
 class _ArchivedNotice extends StatelessWidget {
-  const _ArchivedNotice();
+  const _ArchivedNotice({this.completed = false});
+
+  final bool completed;
 
   @override
   Widget build(BuildContext context) {
@@ -243,10 +247,14 @@ class _ArchivedNotice extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: ListTile(
-        leading: const Icon(Icons.inventory_2_outlined),
-        title: const Text('This project is archived'),
+        leading: Icon(completed ? Icons.task_alt : Icons.inventory_2_outlined),
+        title: Text(
+          completed ? 'This project is completed' : 'This project is archived',
+        ),
         subtitle: Text(
-          'Restore it to make changes.',
+          completed
+              ? 'Reopen it to make changes.'
+              : 'Restore it to make changes.',
           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
         ),
       ),

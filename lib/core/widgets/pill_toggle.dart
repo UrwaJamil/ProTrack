@@ -24,6 +24,7 @@ class PillToggle<T> extends StatelessWidget {
     this.trackBorder,
     this.trackColor,
     this.unselectedForeground,
+    this.trackBorderWidth = 1,
   });
 
   final List<PillSegment<T>> segments;
@@ -38,6 +39,7 @@ class PillToggle<T> extends StatelessWidget {
   final Color? trackBorder;
   final Color? trackColor;
   final Color? unselectedForeground;
+  final double trackBorderWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +49,10 @@ class PillToggle<T> extends StatelessWidget {
       decoration: BoxDecoration(
         color: trackColor ?? colors.surfaceContainer,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: trackBorder ?? colors.outline),
+        border: Border.all(
+          color: trackBorder ?? colors.outline,
+          width: trackBorderWidth,
+        ),
       ),
       child: Row(
         children: [

@@ -109,14 +109,17 @@ class _ProjectDangerZoneState extends ConsumerState<ProjectDangerZone> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        OutlinedButton.icon(
-          onPressed: _busy ? null : _toggleArchive,
-          icon: Icon(
-            archived ? Icons.unarchive_outlined : Icons.inventory_2_outlined,
+        // A completed project is reopened first (no completed → archived).
+        if (!widget.project.isCompleted) ...[
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _toggleArchive,
+            icon: Icon(
+              archived ? Icons.unarchive_outlined : Icons.inventory_2_outlined,
+            ),
+            label: Text(archived ? 'Restore Project' : 'Archive Project'),
           ),
-          label: Text(archived ? 'Restore Project' : 'Archive Project'),
-        ),
-        const SizedBox(height: 8),
+          const SizedBox(height: 8),
+        ],
         Center(
           child: TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: error),

@@ -41,9 +41,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        userRepositoryProvider.overrideWithValue(
-          users ?? FakeUserRepository(),
-        ),
+        userRepositoryProvider.overrideWithValue(users ?? FakeUserRepository()),
       ],
       child: MaterialApp(
         theme: AppTheme.lightTheme,

@@ -41,7 +41,7 @@ final myTasksProvider = Provider<AsyncValue<List<AssignedTask>>>((ref) {
   if (taskList != null && projectList != null) {
     final byId = {
       for (final p in projectList)
-        if (!p.isArchived) p.id: p,
+        if (p.isActive) p.id: p,
     };
     return AsyncData([
       for (final task in sortTasks(taskList))

@@ -39,8 +39,7 @@ class _MessageComposerState extends State<MessageComposer> {
 
   bool get _tooLong => _text.length > maxMessageLength;
 
-  bool get _canSend =>
-      !widget.sending && validateMessageText(_text) == null;
+  bool get _canSend => !widget.sending && validateMessageText(_text) == null;
 
   Future<void> _send() async {
     if (!_canSend) return;

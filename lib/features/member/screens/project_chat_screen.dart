@@ -13,8 +13,7 @@ class ProjectChatScreen extends StatelessWidget {
       appBar: AppBar(title: Text('Chat: $projectId')),
       body: const PlaceholderContent(
         icon: Icons.chat_outlined,
-        message:
-            'Project Chat\n(one dedicated chat per project)\ncoming in a later phase',
+        message: 'Project Chat\n(one dedicated chat per project)\ncoming in a later phase',
       ),
     );
   }

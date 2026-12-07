@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/responsive.dart';
 import '../../../core/widgets/state_views.dart';
-import '../application/completed_projects.dart';
+
 import '../application/projects_providers.dart';
 import '../data/project.dart';
 import 'widgets/project_list.dart';
 
 /// Completed projects (Home's "View record"), read-only, on both
-/// dashboards: "Finished" (not archived, every task done) and "Archived",
-/// as the same project cards with only "View details" (→ project detail).
+/// dashboards: only projects marked completed by an Admin and not archived
+/// ([ProjectSplit.completed], the same list Home's Completed box counts).
+/// Archived projects are only under Home's Archived chip; active projects
+/// whose tasks are all done stay on Home. The same project cards with only
+/// "View details" (→ project detail), plus "Reopen project" for their
+/// Admins.
 class CompletedProjectsScreen extends ConsumerWidget {
   const CompletedProjectsScreen({super.key, required this.adminView});
 
@@ -26,7 +31,10 @@ class CompletedProjectsScreen extends ConsumerWidget {
           message: "We couldn't load your projects.",
           onRetry: () => ref.invalidate(myProjectsProvider),
         ),
-        data: (all) => _Record(projects: all, adminView: adminView),
+        data: (_) => _Record(
+          projects: ref.watch(projectSplitProvider).completed,
+          adminView: adminView,
+        ),
       ),
     );
   }
@@ -35,32 +43,26 @@ class CompletedProjectsScreen extends ConsumerWidget {
 class _Record extends ConsumerWidget {
   const _Record({required this.projects, required this.adminView});
 
+  /// Completed, not archived; most recently completed first.
   final List<Project> projects;
   final bool adminView;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final record = completedProjects(
-      projects,
-      progressOf: (p) => ref.watch(projectProgressProvider(p.id)),
-    );
-    if (record.finished.isEmpty && record.archived.isEmpty) {
+    if (projects.isEmpty) {
       return const EmptyState(
         icon: Icons.emoji_events_outlined,
         title: 'No completed projects yet',
-        message:
-            'Projects whose tasks are all done, and archived projects, '
-            'show up here.',
+        message: 'Projects marked as completed show up here.',
       );
     }
     final uid = ref.watch(currentUidProvider) ?? '';
     final today = ref.watch(todayProvider);
-    final shown = [...record.finished, ...record.archived];
     final profiles =
         ref
             .watch(
               userProfilesProvider(
-                profilesKey(shown.expand((p) => p.memberIds)),
+                profilesKey(projects.expand((p) => p.memberIds)),
               ),
             )
             .value ??
@@ -73,9 +75,8 @@ class _Record extends ConsumerWidget {
           padding: const EdgeInsets.only(bottom: 10),
           child: Text(
             '$title (${list.length})',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
         ),
         for (final p in list) ...[
@@ -91,21 +92,11 @@ class _Record extends ConsumerWidget {
         ],
       ],
     );
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          children: [
-            if (record.finished.isNotEmpty)
-              section('Finished', 'completed-finished', record.finished),
-            if (record.archived.isNotEmpty) ...[
-              if (record.finished.isNotEmpty) const SizedBox(height: 8),
-              section('Archived', 'completed-archived', record.archived),
-            ],
-          ],
-        ),
+    final gutter = layoutSizeOf(context).gutter;
+    return CenteredContent(
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, 32),
+        children: [section('Completed', 'completed-marked', projects)],
       ),
     );
   }

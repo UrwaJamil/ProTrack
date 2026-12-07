@@ -65,15 +65,11 @@ class UserAvatar extends StatelessWidget {
   }) : _photoB64 = null,
        _photoKnown = false;
 
-  UserAvatar.user(
-    AppUser user, {
-    super.key,
-    this.size = 36,
-    this.ringColor,
-  }) : uid = user.uid,
-       name = user.name,
-       _photoB64 = user.photoB64,
-       _photoKnown = true;
+  UserAvatar.user(AppUser user, {super.key, this.size = 36, this.ringColor})
+    : uid = user.uid,
+      name = user.name,
+      _photoB64 = user.photoB64,
+      _photoKnown = true;
 
   /// `.user` once [user] (e.g. a loaded profile) is known, else the
   /// lookup form for [uid] / [name].

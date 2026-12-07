@@ -13,7 +13,7 @@ List<Project> projectsToAddTo(
   Iterable<Project> projects,
 ) => [
   for (final p in projects)
-    if (!p.isArchived &&
+    if (p.isActive &&
         p.members[me] == UserRole.leader &&
         !p.members.containsKey(uid))
       p,

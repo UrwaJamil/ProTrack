@@ -61,7 +61,10 @@ class DayItem extends ChatItem {
 /// each day, still newest first — so a reversed list shows each day's
 /// separator above its messages. Pending messages (no time yet) count as
 /// [now].
-List<ChatItem> chatItems(List<ChatMessage> newestFirst, {required DateTime now}) {
+List<ChatItem> chatItems(
+  List<ChatMessage> newestFirst, {
+  required DateTime now,
+}) {
   final items = <ChatItem>[];
   for (var i = 0; i < newestFirst.length; i++) {
     final m = newestFirst[i];

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../calendar/application/calendar_providers.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../projects/presentation/project_ui_actions.dart';
 import '../../tasks/application/tasks_providers.dart';
@@ -15,17 +14,18 @@ import 'widgets/tasks_by_status_card.dart';
 
 /// The Admin's Analytics (mock 03), shown by the `AnalyticsScreen`
 /// placeholder: four stat tiles, "Tasks by status" and "Project
-/// progress", over the active projects the user leads.
+/// progress", over the active and completed projects the user leads
+/// (completed ones at 100 %).
 class AnalyticsBody extends ConsumerWidget {
   const AnalyticsBody({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(ledProjectsProvider).value?.isEmpty ?? false) {
+    if (ref.watch(analyticsProjectsProvider).value?.isEmpty ?? false) {
       return const EmptyState(
         icon: Icons.insights_outlined,
         title: 'No projects you lead',
-        message: 'Analytics covers the active projects you lead.',
+        message: 'Analytics covers the active and completed projects you lead.',
       );
     }
     return ref

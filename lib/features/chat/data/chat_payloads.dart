@@ -79,8 +79,10 @@ SendWrites sendWrites({
 }
 
 /// Opening a chat: only my own `readAt` and unread count.
-Map<String, Object?> markReadUpdate({required String me, required Object now}) =>
-    {'readAt.$me': now, 'unreadCounts.$me': 0};
+Map<String, Object?> markReadUpdate({
+  required String me,
+  required Object now,
+}) => {'readAt.$me': now, 'unreadCounts.$me': 0};
 
 /// A new, empty group (Admin only): me + [others] (distinct, without
 /// me), [name] trimmed; no message yet, sorted by its creation time;

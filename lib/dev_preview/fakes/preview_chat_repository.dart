@@ -68,7 +68,8 @@ class PreviewChatRepository implements ChatRepository {
     final c = _conversations[cid];
     if (c == null) {
       final parts = cid.split('_');
-      final mine = parts.length == 3 &&
+      final mine =
+          parts.length == 3 &&
           parts[0] == 'dm' &&
           (parts[1] == me || parts[2] == me);
       if (!mine) throw const PreviewPermissionDenied('not your chat');
@@ -147,9 +148,9 @@ class PreviewChatRepository implements ChatRepository {
     if (current != null && !current.memberIds.contains(me)) {
       throw const PreviewPermissionDenied('not a member');
     }
-    _messages.putIfAbsent(cid, () => []).add(
-      ChatMessage(id: id, senderId: me, text: text, createdAt: now),
-    );
+    _messages
+        .putIfAbsent(cid, () => [])
+        .add(ChatMessage(id: id, senderId: me, text: text, createdAt: now));
     _conversations[cid] = current == null
         ? Conversation(
             id: cid,
@@ -263,9 +264,9 @@ class PreviewChatRepository implements ChatRepository {
     final now = _now();
     final id = 'pm${_nextId++}';
     final count = g.messageCount + 1;
-    _messages.putIfAbsent(cid, () => []).add(
-      ChatMessage(id: id, senderId: me, text: text, createdAt: now),
-    );
+    _messages
+        .putIfAbsent(cid, () => [])
+        .add(ChatMessage(id: id, senderId: me, text: text, createdAt: now));
     _conversations[cid] = g.copyWith(
       lastMessage: messagePreview(text),
       lastMessageAt: now,
@@ -295,8 +296,7 @@ class PreviewChatRepository implements ChatRepository {
 /// In-memory [UserDirectoryRepository]: the same paging (by name, pages
 /// of [directoryPageSize]) and name / email prefix search as Firestore.
 class PreviewUserDirectory implements UserDirectoryRepository {
-  PreviewUserDirectory(Iterable<AppUser> users)
-    : _users = mergePeople(users);
+  PreviewUserDirectory(Iterable<AppUser> users) : _users = mergePeople(users);
 
   final List<AppUser> _users;
 
@@ -338,7 +338,9 @@ class PreviewUserDirectory implements UserDirectoryRepository {
           .where((u) => name.isNotEmpty && u.name.startsWith(name))
           .take(directoryPageSize),
       ..._users
-          .where((u) => email.isNotEmpty && emailLowerFor(u.email).startsWith(email))
+          .where(
+            (u) => email.isNotEmpty && emailLowerFor(u.email).startsWith(email),
+          )
           .take(directoryPageSize),
     ]);
   }

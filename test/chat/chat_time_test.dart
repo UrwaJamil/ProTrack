@@ -26,10 +26,7 @@ void main() {
     expect(relativeChatTime(DateTime(2026, 11, 8, 22), now: now), 'Yesterday');
     expect(relativeChatTime(DateTime(2026, 11, 5, 12), now: now), 'Thu');
     expect(relativeChatTime(DateTime(2026, 10, 17), now: now), 'Oct 17');
-    expect(
-      relativeChatTime(DateTime(2025, 12, 1), now: now),
-      'Dec 1, 2025',
-    );
+    expect(relativeChatTime(DateTime(2025, 12, 1), now: now), 'Dec 1, 2025');
   });
 
   test('items: a day separator after the oldest message of each day', () {

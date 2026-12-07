@@ -13,7 +13,7 @@ import 'widgets/meeting_form_body.dart';
 
 /// Schedule (no [meetingId]) or edit a meeting (Phase 13). Scheduling
 /// needs an active project you lead; editing needs you to be the
-/// organizer of a meeting that isn't cancelled or over. Rules enforce the
+/// organizer of a meeting that isn't over. Rules enforce the
 /// same.
 class MeetingFormScreen extends ConsumerWidget {
   const MeetingFormScreen({super.key, this.meetingId});
@@ -59,8 +59,8 @@ class MeetingFormScreen extends ConsumerWidget {
         return shell(
           const EmptyState(
             icon: Icons.search_off,
-            title: 'Meeting not found',
-            message: 'It may have been deleted.',
+            title: 'This meeting no longer exists',
+            message: 'The organizer may have cancelled it.',
           ),
         );
       }
@@ -72,7 +72,7 @@ class MeetingFormScreen extends ConsumerWidget {
             title: "Can't edit this meeting",
             message:
                 'Only the organizer can edit a meeting, and only before it '
-                'ends or is cancelled.',
+                'ends.',
           ),
         );
       }

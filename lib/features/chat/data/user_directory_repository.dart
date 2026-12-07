@@ -15,11 +15,7 @@ const directoryPageSize = 30;
 /// One page of people, by name. [cursor] is opaque: pass it back to get
 /// the next page.
 class UserPage {
-  const UserPage({
-    required this.users,
-    required this.hasMore,
-    this.cursor,
-  });
+  const UserPage({required this.users, required this.hasMore, this.cursor});
 
   final List<AppUser> users;
   final bool hasMore;

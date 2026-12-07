@@ -11,5 +11,11 @@ const newMeetingPath = '/leader/meetings/new';
 
 String editMeetingPath(String meetingId) => '/leader/meetings/$meetingId/edit';
 
+/// "Start instant meeting" (Admin dashboard only).
+const instantMeetingPath = '/leader/meetings/instant';
+
+/// The in-app call (both roles; full screen, no bottom nav).
+String meetingCallPath(String meetingId) => '/meeting/$meetingId/call';
+
 /// Whether [location] is on the Admin dashboard's routes.
 bool isAdminMeetingLocation(String location) => location.startsWith('/leader');

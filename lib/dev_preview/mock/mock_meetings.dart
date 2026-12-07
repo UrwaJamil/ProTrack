@@ -3,8 +3,9 @@ import 'mock_people.dart';
 import 'mock_projects.dart';
 
 /// Meetings around the preview's `mockToday` (Mon, 9 Nov 2026, 10:00):
-/// one starting soon, one later today, upcoming, cancelled and past ones,
-/// plus one Tariq is only invited to (Hamza organizes it).
+/// one starting soon, one later today, upcoming and past ones, one saved
+/// as cancelled by an older app (hidden everywhere; the Meet tab deletes
+/// it for Tariq), plus one Tariq is only invited to (Hamza organizes it).
 abstract final class MockMeetings {
   static const standup = 'mtg1standup';
   static const sprintReview = 'mtg2review';
@@ -12,6 +13,10 @@ abstract final class MockMeetings {
   static const phoenixKickoff = 'mtg4phoenix';
   static const designSync = 'mtg5design';
   static const retro = 'mtg6retro';
+
+  /// In-app (LiveKit) meeting going on at `mockToday` (9:55 to 10:55): the
+  /// Join / Start meeting button is open, and the call previews use it.
+  static const huddle = 'mtg7huddle';
 
   static final all = [
     _meeting(
@@ -45,6 +50,8 @@ abstract final class MockMeetings {
       participants: [MockPeople.sara, MockPeople.bilal, MockPeople.zain],
       rsvp: {MockPeople.sara: Rsvp.yes, MockPeople.bilal: Rsvp.no},
       agenda: 'Walk through the meetings and leave rules before deploying.',
+      // In-app, Thursday: Join shows "Opens 10 minutes before the start".
+      inApp: true,
     ),
     _meeting(
       phoenixKickoff,
@@ -61,6 +68,7 @@ abstract final class MockMeetings {
       'Design sync',
       MockProjects.designSystem,
       DateTime(2026, 11, 11, 9, 30),
+      // Old data (before cancel = delete): never shown.
       participants: [MockPeople.ayesha, MockPeople.hamza],
       status: MeetingStatus.cancelled,
     ),
@@ -72,6 +80,15 @@ abstract final class MockMeetings {
       participants: [MockPeople.ayesha, MockPeople.sara],
       rsvp: {MockPeople.ayesha: Rsvp.yes, MockPeople.sara: Rsvp.yes},
       agenda: 'What went well, what to change.',
+    ),
+    _meeting(
+      huddle,
+      'Design huddle',
+      MockProjects.mobileApp,
+      DateTime(2026, 11, 9, 9, 55),
+      participants: [MockPeople.ayesha, MockPeople.sara, MockPeople.bilal],
+      rsvp: {MockPeople.ayesha: Rsvp.yes},
+      inApp: true,
     ),
   ];
 
@@ -88,6 +105,7 @@ abstract final class MockMeetings {
     String agenda = '',
     String? link,
     String? location,
+    bool inApp = false,
   }) => Meeting(
     id: id,
     title: title,
@@ -103,5 +121,6 @@ abstract final class MockMeetings {
     status: status,
     scheduleVersion: 0,
     createdAt: DateTime(2026, 11, 1),
+    inApp: inApp,
   );
 }

@@ -25,8 +25,7 @@ class ConversationScreen extends ConsumerStatefulWidget {
   final bool adminView;
 
   @override
-  ConsumerState<ConversationScreen> createState() =>
-      _ConversationScreenState();
+  ConsumerState<ConversationScreen> createState() => _ConversationScreenState();
 }
 
 class _ConversationScreenState extends ConsumerState<ConversationScreen> {
@@ -134,7 +133,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             )
           : Column(
               children: [
-                Expanded(child: _Body(cid: cid, name: name, self: _self)),
+                Expanded(
+                  child: _Body(cid: cid, name: name, self: _self),
+                ),
                 MessageComposer(onSend: _send, sending: _sending),
               ],
             ),
@@ -153,18 +154,19 @@ class _Body extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Error first (see ChatsListBody): never an endless spinner.
     return switch (ref.watch(conversationProvider(cid))) {
-      AsyncValue(hasValue: true, :final value) => value != null
-          ? MessagesList(cid: cid)
-          : self
-          ? const EmptyState(
-              icon: Icons.sticky_note_2_outlined,
-              title: 'Message yourself: notes, links, reminders',
-            )
-          : EmptyState(
-              icon: Icons.waving_hand_outlined,
-              title: 'Say hello to $name',
-              message: 'Your first message starts the chat.',
-            ),
+      AsyncValue(hasValue: true, :final value) =>
+        value != null
+            ? MessagesList(cid: cid)
+            : self
+            ? const EmptyState(
+                icon: Icons.sticky_note_2_outlined,
+                title: 'Message yourself: notes, links, reminders',
+              )
+            : EmptyState(
+                icon: Icons.waving_hand_outlined,
+                title: 'Say hello to $name',
+                message: 'Your first message starts the chat.',
+              ),
       AsyncValue(hasError: true) => ErrorState(
         message: "We couldn't load this chat.",
         onRetry: () => ref.invalidate(conversationProvider(cid)),

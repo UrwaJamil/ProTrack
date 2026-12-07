@@ -46,7 +46,10 @@ Future<void> _pump(
   final router = GoRouter(
     initialLocation: location ?? '/',
     routes: [
-      GoRoute(path: '/', builder: (_, _) => Scaffold(body: home)),
+      GoRoute(
+        path: '/',
+        builder: (_, _) => Scaffold(body: home),
+      ),
       GoRoute(
         path: '/leader/team',
         builder: (_, _) => const TeamMembersScreen(),

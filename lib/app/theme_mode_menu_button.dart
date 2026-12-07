@@ -71,7 +71,9 @@ class ThemeModeMenuButton extends ConsumerWidget {
         children: [
           Icon(icon, size: 20, color: color),
           const SizedBox(width: 12),
-          Expanded(child: Text(label, style: TextStyle(color: color))),
+          Expanded(
+            child: Text(label, style: TextStyle(color: color)),
+          ),
           if (selected) Icon(Icons.check, size: 20, color: colorScheme.primary),
         ],
       ),

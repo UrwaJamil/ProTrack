@@ -4,15 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:team_project_manager/app/theme.dart';
+import 'package:team_project_manager/core/responsive.dart';
+import 'package:team_project_manager/core/widgets/pill_toggle.dart';
 import 'package:team_project_manager/core/widgets/sticker_image.dart';
 import 'package:team_project_manager/dev_preview/fakes/preview_leave_repository.dart';
+import 'package:team_project_manager/features/auth/data/app_user.dart';
 import 'package:team_project_manager/features/auth/data/user_repository.dart';
 import 'package:team_project_manager/features/home/presentation/home_paths.dart';
 import 'package:team_project_manager/features/home/presentation/home_routes.dart';
 import 'package:team_project_manager/features/leave/data/leave_repository.dart';
 import 'package:team_project_manager/features/leave/data/leave_request.dart';
 import 'package:team_project_manager/features/leave/data/leave_type.dart';
-import 'package:team_project_manager/features/projects/application/completed_projects.dart';
+import 'package:team_project_manager/features/profile/presentation/widgets/profile_header.dart';
+
+import 'package:team_project_manager/features/projects/application/project_filters.dart';
 import 'package:team_project_manager/features/projects/data/project.dart';
 import 'package:team_project_manager/features/projects/data/project_repository.dart';
 import 'package:team_project_manager/features/projects/application/projects_providers.dart';
@@ -29,13 +34,21 @@ import '../support/task_fixtures.dart';
 
 final _today = DateTime(2026, 10, 15);
 
-/// On Track (active), Running Late (overdue), All Done (every task done),
-/// Old Stuff (archived).
+/// On Track (active), Running Late (overdue), All Done (every task done,
+/// still active), Old Stuff (archived), Shipped It (completed).
 List<Project> _projects() => [
   testProject(id: 'aaaa1', name: 'On Track', deadline: DateTime(2026, 12, 1)),
-  testProject(id: 'bbbb2', name: 'Running Late', deadline: DateTime(2026, 10, 1)),
+  testProject(
+    id: 'bbbb2',
+    name: 'Running Late',
+    deadline: DateTime(2026, 10, 1),
+  ),
   testProject(id: 'eeee5', name: 'All Done', deadline: DateTime(2026, 11, 1)),
   testProject(id: 'cccc3', name: 'Old Stuff', status: ProjectStatus.archived),
+  testProject(
+    id: 'dddd4',
+    name: 'Shipped It',
+  ).withStatus(ProjectStatus.completed, completedAt: DateTime(2026, 10, 10)),
 ];
 
 LeaveRequest _pending(String id, String userId) => LeaveRequest(
@@ -80,11 +93,26 @@ Future<_Fakes> _pump(
       // The real Completed projects screens (from Home's routes).
       ...homeRoutes().where((r) => r.path.endsWith('/completed')),
       // The other Home targets, as stubs naming the screen.
-      GoRoute(path: '/leader/leave/new', builder: (_, _) => stub('Form (Admin)')),
-      GoRoute(path: '/member/leave/new', builder: (_, _) => stub('Form (Member)')),
-      GoRoute(path: '/leader/leave', builder: (_, _) => stub('Leave management')),
-      GoRoute(path: '/member/leave', builder: (_, _) => stub('My leaves screen')),
-      GoRoute(path: '/leader/projects/new', builder: (_, _) => stub('Create project')),
+      GoRoute(
+        path: '/leader/leave/new',
+        builder: (_, _) => stub('Form (Admin)'),
+      ),
+      GoRoute(
+        path: '/member/leave/new',
+        builder: (_, _) => stub('Form (Member)'),
+      ),
+      GoRoute(
+        path: '/leader/leave',
+        builder: (_, _) => stub('Leave management'),
+      ),
+      GoRoute(
+        path: '/member/leave',
+        builder: (_, _) => stub('My leaves screen'),
+      ),
+      GoRoute(
+        path: '/leader/projects/new',
+        builder: (_, _) => stub('Create project'),
+      ),
       GoRoute(
         path: '/leader/projects/:id',
         builder: (_, s) => stub('Detail ${s.pathParameters['id']}'),
@@ -104,8 +132,16 @@ Future<_Fakes> _pump(
         taskRepositoryProvider.overrideWithValue(
           FakeTaskRepository([
             testTask(id: 't1', projectId: 'aaaa1'),
-            testTask(id: 't2', projectId: 'eeee5', status: TaskStatus.completed),
-            testTask(id: 't3', projectId: 'eeee5', status: TaskStatus.completed),
+            testTask(
+              id: 't2',
+              projectId: 'eeee5',
+              status: TaskStatus.completed,
+            ),
+            testTask(
+              id: 't3',
+              projectId: 'eeee5',
+              status: TaskStatus.completed,
+            ),
           ]),
         ),
         userRepositoryProvider.overrideWithValue(testUsers()),
@@ -117,9 +153,8 @@ Future<_Fakes> _pump(
         theme: theme ?? AppTheme.lightTheme,
         routerConfig: router,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
       ),
@@ -129,7 +164,8 @@ Future<_Fakes> _pump(
   return (leave: leaveRepo);
 }
 
-Finder _chip(String label, int count) => find.bySemanticsLabel('$label, $count');
+Finder _chip(String label, int count) =>
+    find.bySemanticsLabel('$label, $count');
 
 double _top(WidgetTester tester, Finder f) => tester.getTopLeft(f).dy;
 
@@ -171,7 +207,9 @@ void main() {
       expect(_chip('All', 3), findsOneWidget);
       expect(
         _top(tester, find.text('Projects')),
-        lessThan(_top(tester, find.byKey(const ValueKey('home-completed-box')))),
+        lessThan(
+          _top(tester, find.byKey(const ValueKey('home-completed-box'))),
+        ),
       );
     });
   });
@@ -206,7 +244,10 @@ void main() {
       // One is cancelled by its requester: the count follows live.
       await fakes.leave.cancel('l1');
       await tester.pumpAndSettle();
-      expect(find.descendant(of: badge, matching: find.text('1')), findsOneWidget);
+      expect(
+        find.descendant(of: badge, matching: find.text('1')),
+        findsOneWidget,
+      );
       await fakes.leave.cancel('l2');
       await tester.pumpAndSettle();
       expect(badge, findsNothing); // hidden at 0
@@ -296,26 +337,30 @@ void main() {
     expect(find.text('Old Stuff'), findsOneWidget);
   });
 
-  testWidgets('View record opens Completed projects: Finished + Archived, '
-      'read-only cards that open the project', (tester) async {
-    await _pump(tester);
-    await tester.tap(find.byKey(const ValueKey('home-view-record')));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Completed projects'), findsOneWidget);
-    expect(find.text('Finished (1)'), findsOneWidget);
-    expect(find.text('Archived (1)'), findsOneWidget);
-    expect(find.text('All Done'), findsOneWidget);
-    expect(find.text('Old Stuff'), findsOneWidget);
-    expect(find.text('On Track'), findsNothing);
-    // Read-only: the menu offers only "View details".
-    await tester.tap(find.byTooltip('More actions for Old Stuff'));
-    await tester.pumpAndSettle();
-    expect(find.text('View details'), findsOneWidget);
-    expect(find.text('Restore'), findsNothing);
-    await tester.tap(find.text('View details'));
-    await tester.pumpAndSettle();
-    expect(find.text('Detail cccc3'), findsOneWidget);
-  });
+  testWidgets(
+    'View record opens Completed projects: only completed ones (no archived, '
+    'no all-tasks-done active ones), read-only cards that open the project',
+    (tester) async {
+      await _pump(tester);
+      await tester.tap(find.byKey(const ValueKey('home-view-record')));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Completed projects'), findsOneWidget);
+      expect(find.text('Completed (1)'), findsOneWidget);
+      expect(find.text('Shipped It'), findsOneWidget);
+      expect(find.text('Old Stuff'), findsNothing);
+      expect(find.text('Archived (1)'), findsNothing);
+      expect(find.text('All Done'), findsNothing);
+      expect(find.text('On Track'), findsNothing);
+      // Read-only: the menu offers "View details" (and no Archive).
+      await tester.tap(find.byTooltip('More actions for Shipped It'));
+      await tester.pumpAndSettle();
+      expect(find.text('View details'), findsOneWidget);
+      expect(find.text('Archive'), findsNothing);
+      await tester.tap(find.text('View details'));
+      await tester.pumpAndSettle();
+      expect(find.text('Detail dddd4'), findsOneWidget);
+    },
+  );
 
   testWidgets('Completed projects: empty state', (tester) async {
     await _pump(tester, projects: [_projects().first]);
@@ -324,14 +369,18 @@ void main() {
     expect(find.text('No completed projects yet'), findsOneWidget);
   });
 
-  test('completedProjects: 100% (not archived) and archived, newest first', () {
-    final all = _projects();
-    final r = completedProjects(
-      all,
+  test('splitProjects: an all-tasks-done active project stays live (Active), '
+      'only the completed one is in completed, archived only in archived', () {
+    final s = splitProjects(
+      _projects(),
+      today: _today,
       progressOf: (p) => p.id == 'eeee5' ? 100 : 40,
     );
-    expect(r.finished.map((p) => p.name), ['All Done']);
-    expect(r.archived.map((p) => p.name), ['Old Stuff']);
+    expect(s.live.map((p) => p.name), ['On Track', 'Running Late', 'All Done']);
+    expect(s.active.map((p) => p.name), ['On Track', 'All Done']);
+    expect(s.overdue.map((p) => p.name), ['Running Late']);
+    expect(s.completed.map((p) => p.name), ['Shipped It']);
+    expect(s.archived.map((p) => p.name), ['Old Stuff']);
   });
 
   group('no overflow at 360 px and text scale 1.3', () {
@@ -404,13 +453,22 @@ void main() {
       tester,
     ) async {
       await _pump(tester, leave: [_pending('l1', 'member1')]);
-      for (final (key, bg) in [
-        ('home-leave-banner', const Color(0xFFFFF3C4)),
-        ('home-create-box', const Color(0xFFD8F5EA)),
-        ('home-completed-box', const Color(0xFFDCEFFC)),
+      for (final (key, bg, border) in [
+        ('home-leave-banner', const Color(0xFFFFF3C4), const Color(0xFFD9A81E)),
+        ('home-create-box', const Color(0xFFD8F5EA), const Color(0xFF2FA37F)),
+        (
+          'home-completed-box',
+          const Color(0xFFDCEFFC),
+          const Color(0xFF3B8FC4),
+        ),
       ]) {
         expect(boxDecoration(tester, key).color, bg, reason: key);
-        expect(boxDecoration(tester, key).border, isNull, reason: key);
+        // A deeper shade of the box color, 1.2 px (as in dark mode).
+        expect(
+          boxDecoration(tester, key).border,
+          Border.all(color: border, width: 1.2),
+          reason: key,
+        );
       }
       for (final t in ['Leave', 'Start something new', 'Completed projects']) {
         expect(textColor(tester, t), navy, reason: t);
@@ -456,28 +514,28 @@ void main() {
         (
           'home-leave-banner',
           const Color(0xFF2B2112),
-          const Color(0xFF8A6A20),
+          const Color(0xB3FFC93C),
           'Time off, requests and approvals',
           const Color(0xFFD9C79A),
         ),
         (
           'home-create-box',
           const Color(0xFF11271F),
-          const Color(0xFF2E6B4F),
+          const Color(0xB34CD6A8),
           'Create a project for your team',
           const Color(0xFF9FD9C2),
         ),
         (
           'home-completed-box',
           const Color(0xFF12243A),
-          const Color(0xFF2D5A8C),
-          'See your finished work',
+          const Color(0xB35BB8F0),
+          '1 project · see your finished work',
           const Color(0xFF9CC3E6),
         ),
       ]) {
         final d = boxDecoration(tester, key);
         expect(d.color, bg, reason: key);
-        expect(d.border, Border.all(color: border), reason: key);
+        expect(d.border, Border.all(color: border, width: 1.2), reason: key);
         expect(d.borderRadius, BorderRadius.circular(20), reason: key);
         expect(textColor(tester, subtitle), subtitleColor, reason: key);
       }
@@ -580,7 +638,7 @@ void main() {
         expect(find.text('All (3)'), findsOneWidget);
         expect(find.text('Active (2)'), findsOneWidget);
         expect(find.text('Overdue (1)'), findsOneWidget);
-        expect(find.text('Archived'), findsOneWidget);
+        expect(find.text('Archived (1)'), findsOneWidget);
         // No separate count bubble any more.
         expect(find.text('3'), findsNothing);
       });
@@ -594,10 +652,7 @@ void main() {
         final adminKey = find.byKey(const ValueKey('projects-admin-view'));
         // In the heading row, not on a line of its own.
         expect(
-          find.descendant(
-            of: find.byType(ProjectsHeader),
-            matching: adminKey,
-          ),
+          find.descendant(of: find.byType(ProjectsHeader), matching: adminKey),
           findsOneWidget,
         );
         final header = tester.getRect(find.byType(ProjectsHeader));
@@ -626,7 +681,8 @@ void main() {
       expect(theme.colorScheme.surface, const Color(0xFF131F30));
 
       Material chipMaterial(String text) => tester.widget<Material>(
-        find.ancestor(of: find.text(text), matching: find.byType(Material))
+        find
+            .ancestor(of: find.text(text), matching: find.byType(Material))
             .first,
       );
       expect(chipMaterial('All (3)').color, const Color(0xFF93AFC6));
@@ -640,24 +696,20 @@ void main() {
       final bars = tester.widgetList<LinearProgressIndicator>(
         find.byType(LinearProgressIndicator),
       );
-      expect(
-        bars.map((b) => b.backgroundColor).toSet(),
-        {const Color(0xFF22314A)},
-      );
+      expect(bars.map((b) => b.backgroundColor).toSet(), {
+        const Color(0xFF22314A),
+      });
     });
 
     test('light HomeColors has no dark-only tokens', () {
       const l = HomeColors.light;
-      expect(
-        [
-          l.leave.border, l.create.border, l.completed.border,
-          l.stickerChip, l.cardBorder, l.countChipBackground,
-          l.toggleTrack, l.toggleSelected, l.chipSelected, l.chipBackground,
-          l.chipDanger, l.activePillBackground, l.progressTrack,
-          l.dueChipBackground, l.cardMenu, l.navTopBorder, l.navDot,
-        ],
-        everyElement(isNull),
-      );
+      expect([
+        // (The box borders exist in light too, by design.)
+        l.stickerChip, l.cardBorder, l.countChipBackground,
+        l.toggleTrack, l.toggleSelected, l.chipSelected, l.chipBackground,
+        l.chipDanger, l.activePillBackground, l.progressTrack,
+        l.dueChipBackground, l.cardMenu, l.navTopBorder, l.navDot,
+      ], everyElement(isNull));
     });
 
     test('dark text contrast is at least 4.5:1', () {
@@ -692,6 +744,407 @@ void main() {
         expect(ratio(fg, bg), greaterThanOrEqualTo(4.5), reason: name);
       }
     });
+  });
+
+  group('dark borders', () {
+    const border = Color(0x5993AFC6); // #93AFC6 at 35 %
+    const chrome = Color(0x4793AFC6); // #93AFC6 at 28 %
+
+    test('the dark border tokens', () {
+      const h = HomeColors.dark;
+      expect(h.borderWidth, 1.2);
+      expect(HomeColors.light.borderWidth, 1);
+      for (final c in [h.cardBorder, h.toggleBorder, h.chipBorder]) {
+        expect(c, border);
+      }
+      expect(h.navTopBorder, chrome);
+      expect(AppColors.dark.sidebarBorder, chrome); // app bar bottom line
+      expect(h.leave.border, AppPalette.yellow.withAlpha(0xB3));
+      expect(h.create.border, AppPalette.mint.withAlpha(0xB3));
+      expect(h.completed.border, AppPalette.sky.withAlpha(0xB3));
+    });
+
+    testWidgets('applied to the boxes, cards, toggle and unselected chips', (
+      tester,
+    ) async {
+      await _pump(tester, theme: AppTheme.darkTheme);
+      const h = HomeColors.dark;
+
+      // The three boxes: equal 1.2 px accent borders on the outer box.
+      for (final (key, color) in [
+        ('home-leave-banner', h.leave.border!),
+        ('home-create-box', h.create.border!),
+        ('home-completed-box', h.completed.border!),
+      ]) {
+        final d =
+            tester
+                    .widget<Container>(
+                      find
+                          .descendant(
+                            of: find.byKey(ValueKey(key)),
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration;
+        expect(d.border, Border.all(color: color, width: 1.2), reason: key);
+      }
+
+      // Project cards: the Material's shape side.
+      final cardShapes = tester
+          .widgetList<Material>(find.byType(Material))
+          .map((m) => m.shape)
+          .whereType<RoundedRectangleBorder>()
+          .where(
+            (s) =>
+                s.borderRadius == const BorderRadius.all(Radius.circular(20)),
+          )
+          .toList();
+      expect(cardShapes, isNotEmpty);
+      for (final s in cardShapes) {
+        expect(s.side, const BorderSide(color: border, width: 1.2));
+      }
+
+      // The All / My Projects toggle container.
+      final toggle =
+          tester
+                  .widget<Container>(
+                    find
+                        .descendant(
+                          of: find.byType(PillToggle<ProjectScope>),
+                          matching: find.byType(Container),
+                        )
+                        .first,
+                  )
+                  .decoration!
+              as BoxDecoration;
+      expect(toggle.border, Border.all(color: border, width: 1.2));
+
+      // An unselected chip.
+      final chip = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.text('Active (2)'),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(
+        (chip.shape! as RoundedRectangleBorder).side,
+        const BorderSide(color: border, width: 1.2),
+      );
+
+      // The due-date chips.
+      for (final e
+          in find.byKey(const ValueKey('project-due-chip')).evaluate()) {
+        final d = (e.widget as Container).decoration! as BoxDecoration;
+        expect(d.border, Border.all(color: border, width: 1.2));
+      }
+    });
+
+    testWidgets('light keeps its borders (none on boxes / cards)', (
+      tester,
+    ) async {
+      await _pump(tester);
+      final shapes = tester
+          .widgetList<Material>(find.byType(Material))
+          .map((m) => m.shape)
+          .whereType<RoundedRectangleBorder>()
+          .where(
+            (s) =>
+                s.borderRadius == const BorderRadius.all(Radius.circular(20)),
+          );
+      expect(shapes.every((s) => s.side == BorderSide.none), isTrue);
+    });
+  });
+
+  group('box borders and shadows', () {
+    BoxDecoration outer(WidgetTester tester, String key) =>
+        tester
+                .widget<Container>(
+                  find
+                      .descendant(
+                        of: find.byKey(ValueKey(key)),
+                        matching: find.byType(Container),
+                      )
+                      .first,
+                )
+                .decoration!
+            as BoxDecoration;
+
+    const keys = ['home-leave-banner', 'home-create-box', 'home-completed-box'];
+
+    testWidgets('light: deep-shade 1.2 px borders and two soft navy shadow '
+        'layers on each box', (tester) async {
+      await _pump(tester);
+      for (final (key, border) in [
+        ('home-leave-banner', const Color(0xFFD9A81E)),
+        ('home-create-box', const Color(0xFF2FA37F)),
+        ('home-completed-box', const Color(0xFF3B8FC4)),
+      ]) {
+        final d = outer(tester, key);
+        expect(d.border, Border.all(color: border, width: 1.2), reason: key);
+        expect(d.borderRadius, BorderRadius.circular(20), reason: key);
+        expect(d.boxShadow, const [
+          BoxShadow(
+            color: Color(0x1A27374D),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+          BoxShadow(
+            color: Color(0x0F27374D),
+            blurRadius: 4,
+            offset: Offset(0, 1),
+          ),
+        ], reason: key);
+      }
+    });
+
+    testWidgets('dark: black shadow plus a faint glow of each box accent; '
+        'borders unchanged', (tester) async {
+      await _pump(tester, theme: AppTheme.darkTheme);
+      for (final (key, glow, border) in [
+        ('home-leave-banner', const Color(0x1FFFC93C), const Color(0xB3FFC93C)),
+        ('home-create-box', const Color(0x1F4CD6A8), const Color(0xB34CD6A8)),
+        (
+          'home-completed-box',
+          const Color(0x1F5BB8F0),
+          const Color(0xB35BB8F0),
+        ),
+      ]) {
+        final d = outer(tester, key);
+        expect(d.border, Border.all(color: border, width: 1.2), reason: key);
+        expect(d.boxShadow, [
+          const BoxShadow(
+            color: Color(0x73000000),
+            blurRadius: 20,
+            offset: Offset(0, 8),
+          ),
+          BoxShadow(color: glow, blurRadius: 18, offset: const Offset(0, 4)),
+        ], reason: key);
+      }
+    });
+
+    for (final dark in [false, true]) {
+      testWidgets('every box has a shadow, and nothing above it clips '
+          '(${dark ? 'dark' : 'light'})', (tester) async {
+        await _pump(
+          tester,
+          theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+        );
+        for (final key in keys) {
+          expect(outer(tester, key).boxShadow, isNotEmpty, reason: key);
+          // No clipping ancestor (the scroll view's overscroll ClipRect is
+          // there but takes the list's Clip.none).
+          final clips = find
+              .ancestor(
+                of: find.byKey(ValueKey(key)),
+                matching: find.byWidgetPredicate(
+                  (w) => w is ClipRRect || w is ClipRect || w is ClipPath,
+                ),
+              )
+              .evaluate()
+              .map(
+                (e) => switch (e.widget) {
+                  ClipRRect(:final clipBehavior) => clipBehavior,
+                  ClipRect(:final clipBehavior) => clipBehavior,
+                  ClipPath(:final clipBehavior) => clipBehavior,
+                  _ => Clip.none,
+                },
+              );
+          expect(clips, everyElement(Clip.none), reason: key);
+        }
+        // The Home list itself doesn't clip the shadows at its edges.
+        expect(
+          tester
+              .widget<ListView>(find.byKey(const ValueKey('home-scroll')))
+              .clipBehavior,
+          Clip.none,
+        );
+      });
+    }
+  });
+
+  group('responsive Home', () {
+    for (final width in [320.0, 360.0, 411.0, 800.0, 1200.0]) {
+      for (final scale in [1.0, 1.5]) {
+        for (final dark in [false, true]) {
+          for (final admin in [true, false]) {
+            testWidgets('no overflow: ${width.toInt()} px · x$scale · '
+                '${dark ? 'dark' : 'light'} · '
+                '${admin ? 'Admin' : 'Member'}', (tester) async {
+              await _pump(
+                tester,
+                admin: admin,
+                size: Size(width, 5200),
+                textScale: scale,
+                theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+                leave: [_pending('l1', 'member1')],
+              );
+              expect(tester.takeException(), isNull);
+              expect(
+                find.byKey(const ValueKey('home-completed-box')),
+                findsOneWidget,
+              );
+            });
+          }
+        }
+      }
+    }
+
+    testWidgets('320 px at x1.5: the Leave buttons stay side by side; the '
+        'Create / Completed buttons move under the text', (tester) async {
+      await _pump(
+        tester,
+        size: const Size(320, 5200),
+        textScale: 1.5,
+        theme: AppTheme.darkTheme,
+        leave: [_pending('l1', 'member1')],
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byKey(const ValueKey('home-leave-actions-row')),
+        findsOneWidget,
+      );
+      final apply = tester.getRect(
+        find.byKey(const ValueKey('home-apply-leave')),
+      );
+      final approve = tester.getRect(
+        find.byKey(const ValueKey('home-approve-requests')),
+      );
+      expect(approve.top, apply.top);
+      expect(approve.left, greaterThan(apply.right));
+      expect(approve.width, closeTo(apply.width, 0.5));
+      expect(apply.height, greaterThanOrEqualTo(44));
+      // The count badge stays on Approve requests' top-right corner.
+      final badge = tester.getRect(
+        find.byKey(const ValueKey('home-approve-badge')),
+      );
+      expect(badge.center.dx, closeTo(approve.right, 12));
+      expect(badge.center.dy, closeTo(approve.top, 12));
+      expect(
+        find.byKey(const ValueKey('home-box-action-below')),
+        findsNWidgets(2),
+      );
+      // The dark sticker chip shrinks to 56 px on compact phones.
+      expect(
+        tester.getSize(find.byKey(const ValueKey('home-sticker-chip')).first),
+        const Size(56, 56),
+      );
+    });
+
+    for (final width in [320.0, 360.0, 411.0, 800.0]) {
+      for (final scale in [1.0, 1.3]) {
+        for (final admin in [true, false]) {
+          for (final dark in [false, true]) {
+            testWidgets('Leave buttons in one row, equal width: '
+                '${width.toInt()} px · x$scale · '
+                '${admin ? 'Admin' : 'Member'} · '
+                '${dark ? 'dark' : 'light'}', (tester) async {
+              await _pump(
+                tester,
+                admin: admin,
+                size: Size(width, 5200),
+                textScale: scale,
+                theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+                leave: [_pending('l1', 'member1')],
+              );
+              expect(tester.takeException(), isNull);
+              final apply = tester.getRect(
+                find.byKey(const ValueKey('home-apply-leave')),
+              );
+              final other = tester.getRect(
+                find.byKey(
+                  ValueKey(admin ? 'home-approve-requests' : 'home-my-leaves'),
+                ),
+              );
+              expect(other.top, apply.top);
+              expect(other.width, closeTo(apply.width, 0.5));
+              expect(other.left - apply.right, closeTo(10, 0.5));
+              expect(apply.height, greaterThanOrEqualTo(44));
+              expect(other.height, closeTo(apply.height, 0.5));
+            });
+          }
+        }
+      }
+    }
+
+    testWidgets('1200 px: a 2-column card grid, content centered and '
+        'capped, 24 px gutters', (tester) async {
+      await _pump(tester, size: const Size(1200, 3000));
+      expect(find.byKey(const ValueKey('home-project-grid')), findsOneWidget);
+      final a = tester.getRect(find.text('On Track'));
+      final b = tester.getRect(find.text('Running Late'));
+      expect(b.top, closeTo(a.top, 1)); // same row
+      final box = tester.getRect(
+        find.byKey(const ValueKey('home-leave-banner')),
+      );
+      // Full width of the centered 1120 px column, minus 24 px gutters.
+      expect(box.width, closeTo(1120 - 48, 0.5));
+      expect(box.left, closeTo((1200 - 1120) / 2 + 24, 0.5));
+    });
+
+    testWidgets('800 px: one column, centered at 720 px', (tester) async {
+      await _pump(tester, size: const Size(800, 3000));
+      expect(find.byKey(const ValueKey('home-project-grid')), findsNothing);
+      final box = tester.getRect(
+        find.byKey(const ValueKey('home-leave-banner')),
+      );
+      expect(box.width, closeTo(720 - 48, 0.5));
+      expect(box.left, closeTo((800 - 720) / 2 + 24, 0.5));
+    });
+
+    test('breakpoints', () {
+      expect(LayoutSize.of(320), LayoutSize.compact);
+      expect(LayoutSize.of(360), LayoutSize.compact);
+      expect(LayoutSize.of(411), LayoutSize.medium);
+      expect(LayoutSize.of(800), LayoutSize.wide);
+      expect(LayoutSize.of(1200), LayoutSize.expanded);
+      expect(LayoutSize.medium.gutter, 16);
+      expect(LayoutSize.wide.gutter, 24);
+    });
+  });
+
+  group('Profile header at 320 px', () {
+    for (final scale in [1.0, 1.5]) {
+      testWidgets('name, email, pill and pencil fit (x$scale)', (tester) async {
+        tester.view.physicalSize = const Size(320, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: ProfileHeader(
+                  profile: AppUser(
+                    uid: 'u1',
+                    name: 'Alexandra Montgomery-Fitzgerald',
+                    email: 'alexandra.montgomery-fitzgerald@example.com',
+                    defaultRole: UserRole.leader,
+                    skillTags: const [],
+                    createdAt: DateTime(2026),
+                  ),
+                  saving: false,
+                  onAvatarTap: () {},
+                  onEditName: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final pencil = tester.getRect(find.byTooltip('Edit name'));
+        expect(pencil.right, lessThanOrEqualTo(320));
+      });
+    }
   });
 
   group('StickerImage', () {

@@ -41,6 +41,7 @@ class PreviewProjectRepository implements ProjectRepository {
     createdBy: p.createdBy,
     members: members ?? p.members,
     createdAt: p.createdAt,
+    completedAt: p.completedAt,
   );
 
   @override
@@ -95,6 +96,21 @@ class PreviewProjectRepository implements ProjectRepository {
   @override
   Future<void> setStatus(String id, ProjectStatus status) async {
     _projects[id] = _copy(_projects[id]!, status: status);
+    _store.notify();
+  }
+
+  @override
+  Future<void> markCompleted(String id) async {
+    _projects[id] = _projects[id]!.withStatus(
+      ProjectStatus.completed,
+      completedAt: DateTime.now(),
+    );
+    _store.notify();
+  }
+
+  @override
+  Future<void> reopen(String id) async {
+    _projects[id] = _projects[id]!.withStatus(ProjectStatus.active);
     _store.notify();
   }
 

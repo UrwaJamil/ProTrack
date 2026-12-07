@@ -94,6 +94,7 @@ class FakeProjectRepository implements ProjectRepository {
     createdBy: p.createdBy,
     members: members ?? p.members,
     createdAt: p.createdAt,
+    completedAt: p.completedAt,
   );
 
   @override
@@ -119,6 +120,23 @@ class FakeProjectRepository implements ProjectRepository {
   Future<void> setStatus(String id, ProjectStatus status) async {
     calls.add('setStatus:${status.value}');
     projects[id] = _copy(projects[id]!, status: status);
+    _emit();
+  }
+
+  @override
+  Future<void> markCompleted(String id) async {
+    calls.add('markCompleted');
+    projects[id] = projects[id]!.withStatus(
+      ProjectStatus.completed,
+      completedAt: DateTime(2026, 10, 15),
+    );
+    _emit();
+  }
+
+  @override
+  Future<void> reopen(String id) async {
+    calls.add('reopen');
+    projects[id] = projects[id]!.withStatus(ProjectStatus.active);
     _emit();
   }
 

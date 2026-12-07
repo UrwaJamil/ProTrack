@@ -38,7 +38,16 @@ class MeetingClosedException implements Exception {
   const MeetingClosedException();
 
   @override
-  String toString() => 'This meeting was cancelled or deleted.';
+  String toString() => 'This meeting no longer exists.';
+}
+
+/// Thrown when cancelling a meeting that has already started (or ended):
+/// only meetings that haven't started can be cancelled (= deleted).
+class MeetingStartedException implements Exception {
+  const MeetingStartedException();
+
+  @override
+  String toString() => 'This meeting has already started.';
 }
 
 /// `meetings/{mid}`. Permissions are enforced by Firestore rules; callers
@@ -103,6 +112,7 @@ class MeetingRepository {
           projectId: draft.projectId,
           meetingId: doc.id,
           detail: detail,
+          startAt: draft.startAt,
         ),
       );
     }
@@ -151,6 +161,7 @@ class MeetingRepository {
             projectId: current.projectId,
             meetingId: meetingId,
             detail: detail,
+            startAt: draft.startAt,
           ),
         );
       }
@@ -158,7 +169,11 @@ class MeetingRepository {
     return edit.rescheduled;
   });
 
-  /// Cancels (final) and notifies each participant but the organizer.
+  /// Cancel = delete, only before the meeting starts: in one transaction,
+  /// the meeting doc is deleted and each participant but the organizer gets
+  /// a self-contained `meeting_cancelled` notice (title + original start).
+  /// Throws [MeetingClosedException] if it's gone, and
+  /// [MeetingStartedException] once it has started (rules refuse it too).
   Future<void> cancel(
     String meetingId, {
     required String organizerName,
@@ -166,32 +181,69 @@ class MeetingRepository {
   }) => _firestore.runTransaction((tx) async {
     final ref = _meetings.doc(meetingId);
     final current = _tryParse(await tx.get(ref));
-    if (current == null || current.isCancelled) {
-      throw const MeetingClosedException();
+    if (current == null) throw const MeetingClosedException();
+    if (!canCancelMeeting(current, now: DateTime.now())) {
+      throw const MeetingStartedException();
     }
-    tx.update(ref, {
-      'status': MeetingStatus.cancelled.value,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-    for (final uid in meetingRecipients(
-      current.participantIds,
-      current.organizerId,
-    )) {
-      tx.set(
-        _notice(meetingCancelledNotificationId(meetingId, uid)),
-        _payload(
-          type: meetingCancelledType,
-          recipient: uid,
-          organizerUid: current.organizerId,
-          organizerName: organizerName,
-          title: current.title,
-          projectId: current.projectId,
-          meetingId: meetingId,
-          detail: detail,
-        ),
-      );
+    final writes = meetingCancelWrites(
+      current,
+      organizerName: organizerName,
+      detail: detail,
+    );
+    tx.delete(ref);
+    for (final e in writes.notices.entries) {
+      tx.set(_notice(e.key), {
+        ...e.value,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
     }
   });
+
+  /// Old data: meetings saved as `status: 'cancelled'` (before cancel
+  /// became delete) that [uid] organizes and that haven't started are
+  /// deleted, without notices (participants were told back then). Best
+  /// effort: errors are ignored. Uses the same delete rule.
+  Future<void> deleteMyCancelledUpcoming(String uid) async {
+    try {
+      final snap = await _meetings
+          .where('organizerId', isEqualTo: uid)
+          .where('status', isEqualTo: MeetingStatus.cancelled.value)
+          .get();
+      final now = DateTime.now();
+      for (final doc in snap.docs) {
+        final m = _tryParse(doc);
+        if (m == null || !m.startAt.isAfter(now) || m.startedAt != null) {
+          continue;
+        }
+        try {
+          await doc.reference.delete();
+        } catch (_) {
+          // Ignored: the next Meet tab visit tries again.
+        }
+      }
+    } catch (_) {
+      // Ignored (offline, rules): the UI already hides cancelled meetings.
+    }
+  }
+
+  /// The host's first join of an in-app meeting: sets `startedAt` once
+  /// (organizer only, in the rules). Does nothing if it's already set, or
+  /// the meeting is gone, cancelled or not in-app.
+  Future<void> markStarted(String meetingId) =>
+      _firestore.runTransaction((tx) async {
+        final ref = _meetings.doc(meetingId);
+        final current = _tryParse(await tx.get(ref));
+        if (current == null ||
+            current.isCancelled ||
+            !current.inApp ||
+            current.startedAt != null) {
+          return;
+        }
+        tx.update(ref, {
+          'startedAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
 
   /// A participant's own reply: only `rsvp.<uid>` (and `updatedAt`)
   /// change, as the rules require.
@@ -201,7 +253,8 @@ class MeetingRepository {
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-  /// Organizer only (rules). The app offers Cancel instead.
+  /// A plain delete (organizer only, before the start, in the rules), with
+  /// no notices; [cancel] is the user-facing action.
   Future<void> delete(String meetingId) => _meetings.doc(meetingId).delete();
 
   static Map<String, dynamic> _payload({
@@ -213,6 +266,7 @@ class MeetingRepository {
     required String projectId,
     required String meetingId,
     required String detail,
+    DateTime? startAt,
   }) => meetingNotification(
     type: type,
     recipient: recipient,
@@ -222,6 +276,7 @@ class MeetingRepository {
     projectId: projectId,
     meetingId: meetingId,
     detail: detail,
+    meetingStartAt: startAt,
   )..['createdAt'] = FieldValue.serverTimestamp();
 
   /// Skips docs with an unknown status (rules prevent them) instead of

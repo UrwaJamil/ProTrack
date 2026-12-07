@@ -22,8 +22,9 @@ class PreviewPermissionDenied implements Exception {
 /// refuses what `firestore.rules` refuses (non-leader / archived-project
 /// create, participants outside the project, no one invited besides the
 /// organizer on create or on an edit that changes the list, bad fields,
-/// edits by anyone but the organizer, RSVPs other than your own, any
-/// change once cancelled) and writes the same notices, with the same ids,
+/// edits by anyone but the organizer, RSVPs other than your own, deleting
+/// (= cancelling) a meeting that has started, or by anyone but its
+/// organizer) and writes the same notices, with the same ids,
 /// into [sink].
 class PreviewMeetingRepository implements MeetingRepository {
   PreviewMeetingRepository({
@@ -31,11 +32,16 @@ class PreviewMeetingRepository implements MeetingRepository {
     required this.currentUid,
     Iterable<Meeting> meetings = const [],
     this.sink,
-  }) {
+    DateTime Function()? now,
+  }) : now = now ?? DateTime.now {
     for (final m in meetings) {
       _meetings[m.id] = m;
     }
   }
+
+  /// `request.time` for the delete rule (not started yet); the preview and
+  /// tests pass their fixed clock.
+  final DateTime Function() now;
 
   /// The project a meeting belongs to, as the rules' `get()` sees it.
   final Project? Function(String projectId) projectOf;
@@ -77,7 +83,7 @@ class PreviewMeetingRepository implements MeetingRepository {
     final project = projectOf(d.projectId);
     if (project == null) throw const PreviewPermissionDenied('no project');
     final title = d.title.trim();
-    final link = d.link.trim();
+    final link = d.effectiveLink;
     final participants = d.participantsWith(organizer);
     if (title.isEmpty || title.length > meetingTitleMaxLength) {
       throw const PreviewPermissionDenied('title');
@@ -138,7 +144,7 @@ class PreviewMeetingRepository implements MeetingRepository {
     final project = projectOf(draft.projectId);
     if (organizerUid != me ||
         project == null ||
-        project.isArchived ||
+        !project.isActive ||
         project.members[me] != UserRole.leader) {
       throw const PreviewPermissionDenied('only a project leader');
     }
@@ -155,13 +161,14 @@ class PreviewMeetingRepository implements MeetingRepository {
       organizerId: me,
       startAt: draft.startAt,
       endAt: draft.endAt,
-      link: draft.link.trim().isEmpty ? null : draft.link.trim(),
+      link: draft.effectiveLink.isEmpty ? null : draft.effectiveLink,
       location: draft.location.trim().isEmpty ? null : draft.location.trim(),
       participantIds: draft.participantsWith(me),
       rsvp: const {},
       status: MeetingStatus.scheduled,
       scheduleVersion: 0,
       createdAt: DateTime.now(),
+      inApp: draft.inApp,
     );
     for (final uid in meetingRecipients(meeting.participantIds, me)) {
       _notify(
@@ -201,13 +208,15 @@ class PreviewMeetingRepository implements MeetingRepository {
       organizerId: current.organizerId,
       startAt: draft.startAt,
       endAt: draft.endAt,
-      link: draft.link.trim().isEmpty ? null : draft.link.trim(),
+      link: draft.effectiveLink.isEmpty ? null : draft.effectiveLink,
       location: draft.location.trim().isEmpty ? null : draft.location.trim(),
       participantIds: edit.participantIds,
       rsvp: {for (final e in edit.rsvp.entries) e.key: ?Rsvp.tryParse(e.value)},
       status: current.status,
       scheduleVersion: edit.scheduleVersion,
       createdAt: current.createdAt,
+      inApp: current.inApp,
+      startedAt: current.startedAt,
     );
     if (edit.rescheduled) {
       for (final uid in meetingRecipients(next.participantIds, me)) {
@@ -228,19 +237,47 @@ class PreviewMeetingRepository implements MeetingRepository {
     required String organizerName,
     required String detail,
   }) async {
-    final current = _open(meetingId);
-    final me = _me();
-    if (!current.isOrganizer(me)) {
+    final current = _meetings[meetingId];
+    if (current == null) throw const MeetingClosedException();
+    _checkDelete(current);
+    if (!canCancelMeeting(current, now: now())) {
+      throw const MeetingStartedException();
+    }
+    // Same writes as the real batch: the delete plus the notices.
+    final writes = meetingCancelWrites(
+      current,
+      organizerName: organizerName,
+      detail: detail,
+    );
+    for (final e in writes.notices.entries) {
+      _notify(e.key, e.value);
+    }
+    _meetings.remove(meetingId);
+    _store.notify();
+  }
+
+  /// The delete rule: the organizer, before the start, never once the host
+  /// has started an in-app call.
+  void _checkDelete(Meeting m) {
+    if (!m.isOrganizer(_me())) {
       throw const PreviewPermissionDenied('organizer only');
     }
-    final next = _copy(current, status: MeetingStatus.cancelled);
-    for (final uid in meetingRecipients(next.participantIds, me)) {
-      _notify(
-        meetingCancelledNotificationId(meetingId, uid),
-        _payload(meetingCancelledType, next, uid, organizerName, detail),
-      );
+    if (!m.startAt.isAfter(now()) || m.startedAt != null) {
+      throw const PreviewPermissionDenied('already started');
     }
-    _meetings[meetingId] = next;
+  }
+
+  @override
+  Future<void> deleteMyCancelledUpcoming(String uid) async {
+    for (final m in [..._meetings.values]) {
+      if (m.organizerId != uid || !m.isCancelled) continue;
+      try {
+        _checkDelete(m);
+        _meetings.remove(m.id);
+      } on PreviewPermissionDenied {
+        // Best effort, like the real one.
+      }
+    }
     _store.notify();
   }
 
@@ -258,10 +295,26 @@ class PreviewMeetingRepository implements MeetingRepository {
   Future<void> delete(String meetingId) async {
     final current = _meetings[meetingId];
     if (current == null) return;
+    _checkDelete(current);
+    _meetings.remove(meetingId);
+    _store.notify();
+  }
+
+  /// Rules: organizer only, in-app only, once (`startedAt` never changes
+  /// after it's set; a second call is a no-op, like the real transaction).
+  @override
+  Future<void> markStarted(String meetingId) async {
+    final current = _meetings[meetingId];
+    if (current == null ||
+        current.isCancelled ||
+        !current.inApp ||
+        current.startedAt != null) {
+      return;
+    }
     if (!current.isOrganizer(_me())) {
       throw const PreviewPermissionDenied('organizer only');
     }
-    _meetings.remove(meetingId);
+    _meetings[meetingId] = current.copyWith(startedAt: DateTime.now());
     _store.notify();
   }
 
@@ -269,22 +322,7 @@ class PreviewMeetingRepository implements MeetingRepository {
     Meeting m, {
     MeetingStatus? status,
     Map<String, Rsvp>? rsvp,
-  }) => Meeting(
-    id: m.id,
-    title: m.title,
-    agenda: m.agenda,
-    projectId: m.projectId,
-    organizerId: m.organizerId,
-    startAt: m.startAt,
-    endAt: m.endAt,
-    link: m.link,
-    location: m.location,
-    participantIds: m.participantIds,
-    rsvp: rsvp ?? m.rsvp,
-    status: status ?? m.status,
-    scheduleVersion: m.scheduleVersion,
-    createdAt: m.createdAt,
-  );
+  }) => m.copyWith(status: status, rsvp: rsvp);
 
   static Map<String, dynamic> _payload(
     String type,
@@ -301,5 +339,6 @@ class PreviewMeetingRepository implements MeetingRepository {
     projectId: m.projectId,
     meetingId: m.id,
     detail: detail,
+    meetingStartAt: m.startAt,
   );
 }

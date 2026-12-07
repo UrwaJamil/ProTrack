@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme.dart';
+import '../../../../core/responsive.dart';
 import '../../../../core/widgets/pill_toggle.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/data/app_user.dart';
@@ -39,15 +40,12 @@ class ProjectList extends ConsumerWidget {
     final filter = ref.watch(projectFilterProvider);
     final scope = ref.watch(projectScopeProvider);
     final home = Theme.of(context).homeColors;
-    int progressOf(Project p) => ref.watch(projectProgressProvider(p.id));
+    int progressOf(Project p) => ref.projectProgress(p);
 
     final scoped = adminView ? applyScope(projects, scope, uid) : projects;
-    final counts = filterCounts(scoped, today: today, progressOf: progressOf);
-    final visible = scoped
-        .where(
-          (p) => matchesFilter(p, filter, today: today, progressOf: progressOf),
-        )
-        .toList();
+    final split = splitProjects(scoped, today: today, progressOf: progressOf);
+    final counts = split.counts;
+    final visible = split.forFilter(filter);
     final profiles =
         ref
             .watch(
@@ -70,6 +68,7 @@ class ProjectList extends ConsumerWidget {
             selectedColor: home.toggleSelected,
             selectedForeground: home.onToggleSelected,
             trackBorder: home.toggleBorder,
+            trackBorderWidth: home.borderWidth,
             trackColor: home.toggleTrack,
             unselectedForeground: home.toggleUnselected,
             onChanged: ref.read(projectScopeProvider.notifier).select,
@@ -92,15 +91,67 @@ class ProjectList extends ConsumerWidget {
             title: 'Nothing here',
             message: 'No projects match this filter.',
           ),
-        for (final project in visible) ...[
-          ProjectListItem(
-            project: project,
-            adminView: adminView,
-            uid: uid,
-            today: today,
-            profiles: profiles,
+        _ProjectGrid(
+          // Expanded screens (≥ 1000 px): two cards per row.
+          columns: layoutSizeOf(context).isExpanded ? 2 : 1,
+          children: [
+            for (final project in visible)
+              ProjectListItem(
+                project: project,
+                adminView: adminView,
+                uid: uid,
+                today: today,
+                profiles: profiles,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The project cards: one per row, or [columns] per row (top-aligned,
+/// equal widths) on expanded screens.
+class _ProjectGrid extends StatelessWidget {
+  const _ProjectGrid({required this.columns, required this.children});
+
+  final int columns;
+  final List<Widget> children;
+
+  static const _gap = 14.0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (columns <= 1) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final child in children) ...[
+            child,
+            const SizedBox(height: _gap),
+          ],
+        ],
+      );
+    }
+    return Column(
+      key: const ValueKey('home-project-grid'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i += columns) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var j = 0; j < columns; j++) ...[
+                if (j > 0) const SizedBox(width: _gap),
+                Expanded(
+                  child: i + j < children.length
+                      ? children[i + j]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: _gap),
         ],
       ],
     );
@@ -108,7 +159,8 @@ class ProjectList extends ConsumerWidget {
 }
 
 /// One project card wired to its progress, overdue state, avatars and
-/// actions. [readOnly] (Completed projects) keeps only "View details".
+/// actions. [readOnly] (Completed projects) keeps only "View details",
+/// plus "Reopen project" for a completed project's Admins.
 class ProjectListItem extends ConsumerWidget {
   const ProjectListItem({
     super.key,
@@ -129,7 +181,8 @@ class ProjectListItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final progress = ref.watch(projectProgressProvider(project.id));
+    final progress = ref.projectProgress(project);
+    final permissions = ProjectPermissions(project, uid);
     return ProjectCard(
       project: project,
       progress: progress,
@@ -138,10 +191,13 @@ class ProjectListItem extends ConsumerWidget {
         for (final id in creatorFirst(project))
           (uid: id, name: profiles[id]?.name ?? ''),
       ],
-      canManage: !readOnly && ProjectPermissions(project, uid).isLeader,
+      canManage: !readOnly && permissions.isLeader,
+      canReopen: permissions.canReopen,
       onOpen: () =>
           context.push(projectDetailPath(project.id, adminView: adminView)),
       onEdit: () => context.push('/leader/projects/${project.id}/edit'),
+      onMarkCompleted: () => markProjectCompleted(context, ref, project),
+      onReopen: () => reopenProject(context, ref, project),
       onToggleArchive: () => toggleProjectArchived(context, ref, project),
     );
   }

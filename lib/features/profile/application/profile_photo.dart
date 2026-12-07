@@ -79,7 +79,8 @@ final profilePhotoPickerProvider = Provider<PickPhoto>(
 /// Runs [processProfilePhoto] off the UI thread (on the web, `compute`
 /// runs it inline). Overridable in tests.
 final profilePhotoProcessorProvider = Provider<ProcessPhoto>(
-  (ref) => (bytes) => compute(processProfilePhoto, bytes),
+  (ref) =>
+      (bytes) => compute(processProfilePhoto, bytes),
 );
 
 enum PhotoOutcome { cancelled, updated, removed, failed }

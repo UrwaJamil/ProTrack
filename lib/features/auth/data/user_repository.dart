@@ -96,7 +96,6 @@ class UserRepository {
       _users.doc(uid).update(setPhotoUpdate(photoB64));
 
   /// Deletes the `photoB64` field (back to initials).
-  Future<void> removePhoto(String uid) => _users
-      .doc(uid)
-      .update(removePhotoUpdate(delete: FieldValue.delete()));
+  Future<void> removePhoto(String uid) =>
+      _users.doc(uid).update(removePhotoUpdate(delete: FieldValue.delete()));
 }

@@ -26,8 +26,17 @@ class ProjectProgressBar extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text('Progress', style: muted),
-            const Spacer(),
+            // Flexible: on narrow phones with large text the label gives
+            // way (ellipsis) instead of overflowing the percentage.
+            Expanded(
+              child: Text(
+                'Progress',
+                style: muted,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
             Text(
               '$progress%',
               style: theme.textTheme.labelLarge?.copyWith(

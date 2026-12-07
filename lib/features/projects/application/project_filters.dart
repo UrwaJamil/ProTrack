@@ -15,13 +15,100 @@ bool isOverdue(
   required DateTime today,
   required int progress,
 }) =>
-    !project.isArchived &&
+    project.isActive &&
     daysRemaining(project.deadline, today) < 0 &&
     progress < 100;
 
-/// The filter chips. All = every non-archived project; Active and Overdue
-/// split All between them; Archived is counted separately.
+/// The filter chips. All = every live project (status `active`: the main
+/// Home list); Active and Overdue split All between them; Archived lists
+/// the archived ones. Projects marked completed are in no chip: they live
+/// on the Completed projects screen. See [splitProjects].
 enum ProjectFilter { all, active, overdue, archived }
+
+/// Where a project belongs. Exactly one per project, so the Home list, the
+/// chip counts, the Completed projects screen and the Completed box can't
+/// disagree. Archived wins over everything: a project that is archived is
+/// never in Completed or the main list, even with a leftover `completedAt`.
+enum ProjectBucket { active, overdue, completed, archived }
+
+ProjectBucket projectBucket(
+  Project p, {
+  required DateTime today,
+  required ProgressOf progressOf,
+}) {
+  if (p.isArchived) return ProjectBucket.archived;
+  if (p.isCompleted) return ProjectBucket.completed;
+  return isOverdue(p, today: today, progress: progressOf(p))
+      ? ProjectBucket.overdue
+      : ProjectBucket.active;
+}
+
+/// One list of projects split into its buckets ([projectBucket]), each in
+/// the input order except [completed] (most recently completed first).
+/// The single source for the Home list and chips ([forFilter], [counts])
+/// and the Completed projects screen / box ([completed]).
+class ProjectSplit {
+  ProjectSplit._(
+    this.live,
+    this.active,
+    this.overdue,
+    this.completed,
+    this.archived,
+  );
+
+  /// Active + overdue, in the input order: the main Home list (All).
+  final List<Project> live;
+
+  /// Live and not overdue (the Active chip and "N active").
+  final List<Project> active;
+  final List<Project> overdue;
+
+  /// Status completed and not archived: the Completed projects screen.
+  final List<Project> completed;
+  final List<Project> archived;
+
+  List<Project> forFilter(ProjectFilter filter) => switch (filter) {
+    ProjectFilter.all => live,
+    ProjectFilter.active => active,
+    ProjectFilter.overdue => overdue,
+    ProjectFilter.archived => archived,
+  };
+
+  Map<ProjectFilter, int> get counts => {
+    for (final f in ProjectFilter.values) f: forFilter(f).length,
+  };
+}
+
+ProjectSplit splitProjects(
+  Iterable<Project> projects, {
+  required DateTime today,
+  required ProgressOf progressOf,
+}) {
+  final live = <Project>[];
+  final active = <Project>[];
+  final overdue = <Project>[];
+  final completed = <Project>[];
+  final archived = <Project>[];
+  for (final p in projects) {
+    switch (projectBucket(p, today: today, progressOf: progressOf)) {
+      case ProjectBucket.active:
+        live.add(p);
+        active.add(p);
+      case ProjectBucket.overdue:
+        live.add(p);
+        overdue.add(p);
+      case ProjectBucket.completed:
+        completed.add(p);
+      case ProjectBucket.archived:
+        archived.add(p);
+    }
+  }
+  completed.sort(
+    (a, b) =>
+        (b.completedAt ?? b.deadline).compareTo(a.completedAt ?? a.deadline),
+  );
+  return ProjectSplit._(live, active, overdue, completed, archived);
+}
 
 /// The Admin's "All Projects" / "My Projects" toggle. Mine = projects the
 /// user is in but didn't create.
@@ -29,40 +116,29 @@ enum ProjectScope { all, mine }
 
 typedef ProgressOf = int Function(Project project);
 
-ProjectFilter _bucket(Project p, DateTime today, ProgressOf progressOf) {
-  if (p.isArchived) return ProjectFilter.archived;
-  return isOverdue(p, today: today, progress: progressOf(p))
-      ? ProjectFilter.overdue
-      : ProjectFilter.active;
-}
-
+/// Whether [p] shows under [filter] (from [projectBucket]).
 bool matchesFilter(
   Project p,
   ProjectFilter filter, {
   required DateTime today,
   required ProgressOf progressOf,
-}) {
-  final bucket = _bucket(p, today, progressOf);
-  return filter == ProjectFilter.all
-      ? bucket != ProjectFilter.archived
-      : bucket == filter;
-}
+}) => switch ((
+  filter,
+  projectBucket(p, today: today, progressOf: progressOf),
+)) {
+  (ProjectFilter.all, ProjectBucket.active || ProjectBucket.overdue) => true,
+  (ProjectFilter.active, ProjectBucket.active) => true,
+  (ProjectFilter.overdue, ProjectBucket.overdue) => true,
+  (ProjectFilter.archived, ProjectBucket.archived) => true,
+  _ => false,
+};
 
+/// The chip counts ([ProjectSplit.counts]).
 Map<ProjectFilter, int> filterCounts(
   Iterable<Project> projects, {
   required DateTime today,
   required ProgressOf progressOf,
-}) {
-  final counts = {for (final f in ProjectFilter.values) f: 0};
-  for (final p in projects) {
-    for (final f in ProjectFilter.values) {
-      if (matchesFilter(p, f, today: today, progressOf: progressOf)) {
-        counts[f] = counts[f]! + 1;
-      }
-    }
-  }
-  return counts;
-}
+}) => splitProjects(projects, today: today, progressOf: progressOf).counts;
 
 List<Project> applyScope(
   Iterable<Project> projects,

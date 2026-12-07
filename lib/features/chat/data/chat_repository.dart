@@ -28,18 +28,16 @@ class ChatRepository {
 
   /// My newest conversations, newest first. Needs the composite index
   /// `conversations (memberIds CONTAINS, lastMessageAt DESC)`.
-  Stream<List<Conversation>> watchMyConversations(String uid) =>
-      _conversations
-          .where('memberIds', arrayContains: uid)
-          .orderBy('lastMessageAt', descending: true)
-          .limit(conversationListLimit)
-          .snapshots()
-          .map(
-            (snap) => [
-              for (final doc in snap.docs)
-                Conversation.fromMap(doc.id, doc.data()),
-            ],
-          );
+  Stream<List<Conversation>> watchMyConversations(String uid) => _conversations
+      .where('memberIds', arrayContains: uid)
+      .orderBy('lastMessageAt', descending: true)
+      .limit(conversationListLimit)
+      .snapshots()
+      .map(
+        (snap) => [
+          for (final doc in snap.docs) Conversation.fromMap(doc.id, doc.data()),
+        ],
+      );
 
   /// `null` until the first message creates it.
   Stream<Conversation?> watchConversation(String cid) =>

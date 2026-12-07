@@ -123,10 +123,25 @@ Future<void> _typeSearch(WidgetTester tester, String text) async {
 }
 
 void main() {
-  final withMo = testConversation('admin', 'member1', [
-    testMessage('a1', 'member1', 'Are you free at 3?', DateTime(2026, 11, 9, 9, 20)),
-    testMessage('a2', 'member1', 'See you then', DateTime(2026, 11, 9, 9, 30)),
-  ], unread: {'admin': 2});
+  final withMo = testConversation(
+    'admin',
+    'member1',
+    [
+      testMessage(
+        'a1',
+        'member1',
+        'Are you free at 3?',
+        DateTime(2026, 11, 9, 9, 20),
+      ),
+      testMessage(
+        'a2',
+        'member1',
+        'See you then',
+        DateTime(2026, 11, 9, 9, 30),
+      ),
+    ],
+    unread: {'admin': 2},
+  );
   final withMia = testConversation('admin', 'member2', [
     testMessage('b1', 'admin', 'Thanks', DateTime(2026, 11, 8, 16)),
   ]);
@@ -222,12 +237,26 @@ void main() {
     });
 
     testWidgets('tapping a row opens the conversation', (tester) async {
-      await _pump(tester, conversations: [withMo], messages: {
-        withMo.id: [
-          testMessage('a1', 'member1', 'Are you free at 3?', DateTime(2026, 11, 9, 9, 20)),
-          testMessage('a2', 'member1', 'See you then', DateTime(2026, 11, 9, 9, 30)),
-        ],
-      });
+      await _pump(
+        tester,
+        conversations: [withMo],
+        messages: {
+          withMo.id: [
+            testMessage(
+              'a1',
+              'member1',
+              'Are you free at 3?',
+              DateTime(2026, 11, 9, 9, 20),
+            ),
+            testMessage(
+              'a2',
+              'member1',
+              'See you then',
+              DateTime(2026, 11, 9, 9, 30),
+            ),
+          ],
+        },
+      );
       await tester.tap(find.text('Mo Member'));
       await tester.pumpAndSettle();
       expect(find.text('Are you free at 3?'), findsOneWidget);
@@ -256,7 +285,16 @@ void main() {
         uid: 'member1',
         location: '/member/chat',
         conversations: [withMo],
-        messages: {withMo.id: [testMessage('a2', 'member1', 'See you then', DateTime(2026, 11, 9, 9, 30))]},
+        messages: {
+          withMo.id: [
+            testMessage(
+              'a2',
+              'member1',
+              'See you then',
+              DateTime(2026, 11, 9, 9, 30),
+            ),
+          ],
+        },
       );
       expect(find.text('Ada Admin'), findsOneWidget);
       expect(find.text('You: See you then'), findsOneWidget);
@@ -402,9 +440,19 @@ void main() {
 
   group('Conversation', () {
     final history = [
-      testMessage('y1', 'member1', 'Yesterday from Mo', DateTime(2026, 11, 8, 17)),
+      testMessage(
+        'y1',
+        'member1',
+        'Yesterday from Mo',
+        DateTime(2026, 11, 8, 17),
+      ),
       testMessage('t1', 'admin', 'Morning from me', DateTime(2026, 11, 9, 9)),
-      testMessage('t2', 'member1', 'Morning from Mo', DateTime(2026, 11, 9, 9, 30)),
+      testMessage(
+        't2',
+        'member1',
+        'Morning from Mo',
+        DateTime(2026, 11, 9, 9, 30),
+      ),
     ];
     final conv = testConversation(
       'admin',
@@ -469,10 +517,16 @@ void main() {
       );
       final send = find.byTooltip('Send');
       IconButton sendButton() => tester.widget<IconButton>(
-        find.ancestor(of: find.byIcon(Icons.send), matching: find.byType(IconButton)),
+        find.ancestor(
+          of: find.byIcon(Icons.send),
+          matching: find.byType(IconButton),
+        ),
       );
       expect(sendButton().onPressed, isNull);
-      await tester.enterText(find.byKey(const ValueKey('chat-composer')), '   ');
+      await tester.enterText(
+        find.byKey(const ValueKey('chat-composer')),
+        '   ',
+      );
       await tester.pump();
       expect(sendButton().onPressed, isNull);
       await tester.tap(send);
@@ -511,7 +565,10 @@ void main() {
       await tester.pump();
       expect(find.textContaining('At most 2000 characters'), findsOneWidget);
       final button = tester.widget<IconButton>(
-        find.ancestor(of: find.byIcon(Icons.send), matching: find.byType(IconButton)),
+        find.ancestor(
+          of: find.byIcon(Icons.send),
+          matching: find.byType(IconButton),
+        ),
       );
       expect(button.onPressed, isNull);
     });

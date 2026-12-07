@@ -44,6 +44,8 @@ class AppNotification {
     this.commentId,
     this.detail,
     this.meetingId,
+    this.meetingTitle,
+    this.meetingStartAt,
   });
 
   final String id;
@@ -57,6 +59,11 @@ class AppNotification {
 
   /// Set on the meeting types (Phase 13).
   final String? meetingId;
+
+  /// Meeting notices: a snapshot of the meeting (title, original start),
+  /// so they read right after the meeting is deleted (cancel = delete).
+  final String? meetingTitle;
+  final DateTime? meetingStartAt;
   final String message;
 
   /// Extra line under the message (a comment's text, a leave's dates, a
@@ -86,6 +93,12 @@ class AppNotification {
       leaveId: map['leaveId'] as String?,
       commentId: map['commentId'] as String?,
       meetingId: map['meetingId'] as String?,
+      meetingTitle: map['meetingTitle'] as String?,
+      meetingStartAt: switch (map['meetingStartAt']) {
+        final Timestamp t => t.toDate(),
+        final DateTime d => d,
+        _ => null,
+      },
       message: message,
       detail: map['detail'] as String?,
       read: map['read'] as bool? ?? false,

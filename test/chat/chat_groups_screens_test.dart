@@ -46,7 +46,11 @@ Future<PreviewChatRepository> _pump(
   tester.view.physicalSize = const Size(390, 884);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final chat = fakeChat(uid: uid, conversations: conversations, messages: messages);
+  final chat = fakeChat(
+    uid: uid,
+    conversations: conversations,
+    messages: messages,
+  );
   final router = GoRouter(
     initialLocation: location,
     routes: [
@@ -78,16 +82,24 @@ Future<PreviewChatRepository> _pump(
 }
 
 void main() {
-  final dm = testConversation('admin', 'member1', [
-    testMessage('d1', 'member1', 'Ping', DateTime(2026, 11, 9, 9, 50)),
-  ], unread: {'admin': 1});
+  final dm = testConversation(
+    'admin',
+    'member1',
+    [testMessage('d1', 'member1', 'Ping', DateTime(2026, 11, 9, 9, 50))],
+    unread: {'admin': 1},
+  );
   final readDm = testConversation('admin', 'member2', [
     testMessage('d2', 'admin', 'Thanks', DateTime(2026, 11, 8, 16)),
   ]);
   final designMessages = [
     testMessage('g1', 'member1', 'Hello team', DateTime(2026, 11, 9, 9)),
     testMessage('g2', 'admin', 'Hi Mo', DateTime(2026, 11, 9, 9, 10)),
-    testMessage('g3', 'member2', 'Mockups are up', DateTime(2026, 11, 9, 9, 40)),
+    testMessage(
+      'g3',
+      'member2',
+      'Mockups are up',
+      DateTime(2026, 11, 9, 9, 40),
+    ),
   ];
   final design = testGroup(
     'grpDesign',
@@ -106,41 +118,45 @@ void main() {
   final all = [dm, design, readDm, qa];
 
   group('WhatsApp-style list', () {
-    testWidgets('flat rows: no Card or tint, a hairline divider between chats', (
-      tester,
-    ) async {
-      await _pump(tester, conversations: all);
-      final list = find.byType(ChatsListBody);
-      expect(find.descendant(of: list, matching: find.byType(Card)), findsNothing);
-      expect(find.byType(ConversationTile), findsNWidgets(4));
-      // No per-row background: nothing decorated / colored spans a whole
-      // row (only the round avatars and the small unread badges are).
-      for (final tile in find.byType(ConversationTile).evaluate()) {
-        final rowSize = tile.size!;
-        final painted = find.descendant(
-          of: find.byWidget(tile.widget),
-          matching: find.byWidgetPredicate(
-            (w) =>
-                w is DecoratedBox ||
-                w is ColoredBox ||
-                w is Material ||
-                w is Ink,
-          ),
+    testWidgets(
+      'flat rows: no Card or tint, a hairline divider between chats',
+      (tester) async {
+        await _pump(tester, conversations: all);
+        final list = find.byType(ChatsListBody);
+        expect(
+          find.descendant(of: list, matching: find.byType(Card)),
+          findsNothing,
         );
-        for (final e in painted.evaluate()) {
-          expect(
-            e.size!.width,
-            lessThan(rowSize.width / 2),
-            reason: 'a background spans the row',
+        expect(find.byType(ConversationTile), findsNWidgets(4));
+        // No per-row background: nothing decorated / colored spans a whole
+        // row (only the round avatars and the small unread badges are).
+        for (final tile in find.byType(ConversationTile).evaluate()) {
+          final rowSize = tile.size!;
+          final painted = find.descendant(
+            of: find.byWidget(tile.widget),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is DecoratedBox ||
+                  w is ColoredBox ||
+                  w is Material ||
+                  w is Ink,
+            ),
           );
+          for (final e in painted.evaluate()) {
+            expect(
+              e.size!.width,
+              lessThan(rowSize.width / 2),
+              reason: 'a background spans the row',
+            );
+          }
         }
-      }
-      final dividers = tester.widgetList<Divider>(find.byType(Divider));
-      expect(dividers, hasLength(3)); // between 4 rows
-      final d = dividers.first;
-      expect(d.thickness, 0.5);
-      expect(d.indent, chatDividerIndent);
-    });
+        final dividers = tester.widgetList<Divider>(find.byType(Divider));
+        expect(dividers, hasLength(3)); // between 4 rows
+        final d = dividers.first;
+        expect(d.thickness, 0.5);
+        expect(d.indent, chatDividerIndent);
+      },
+    );
 
     for (final b in Brightness.values) {
       testWidgets('divider color comes from the theme (${b.name})', (
@@ -205,7 +221,10 @@ void main() {
         location: '/member/chat',
         canCreateGroups: false,
         conversations: [
-          testGroup('grpDesign', 'Design Team', ['admin', 'member1'], designMessages),
+          testGroup('grpDesign', 'Design Team', [
+            'admin',
+            'member1',
+          ], designMessages),
         ],
       );
       expect(find.text('Chat'), findsOneWidget);
@@ -258,7 +277,8 @@ void main() {
       expect(find.text('Add members'), findsOneWidget);
       // Me is never in the picker (added automatically).
       expect(find.text('Ada Admin'), findsNothing);
-      FilledButton button() => tester.widget<FilledButton>(find.byType(FilledButton));
+      FilledButton button() =>
+          tester.widget<FilledButton>(find.byType(FilledButton));
       expect(button().onPressed, isNull); // nobody picked
 
       await tester.tap(find.text('Mo Member'));
@@ -316,10 +336,12 @@ void main() {
       final context = tester.element(find.byType(MessagesList));
       final mo = tester.widget<Text>(
         find.descendant(
-          of: find.ancestor(
-            of: find.text('Hello team'),
-            matching: find.byType(Column),
-          ).first,
+          of: find
+              .ancestor(
+                of: find.text('Hello team'),
+                matching: find.byType(Column),
+              )
+              .first,
           matching: find.byKey(const ValueKey('bubble-sender')),
         ),
       );

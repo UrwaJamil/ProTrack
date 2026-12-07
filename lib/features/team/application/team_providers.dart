@@ -23,7 +23,7 @@ final teamTasksProvider = Provider<AsyncValue<List<TeamTask>>>((ref) {
   final list = projects.value;
   if (list == null) return const AsyncLoading();
   final result = <TeamTask>[];
-  for (final project in list.where((p) => !p.isArchived)) {
+  for (final project in list.where((p) => p.isActive)) {
     final tasks = ref.watch(projectTasksProvider(project.id));
     if (tasks.hasError) return AsyncError(tasks.error!, tasks.stackTrace!);
     final value = tasks.value;
@@ -45,7 +45,7 @@ List<TeamMember> buildTeam({
 }) {
   final roles = <String, UserRole>{};
   for (final p in projects) {
-    if (p.isArchived || p.members[me] != UserRole.leader) continue;
+    if (!p.isActive || p.members[me] != UserRole.leader) continue;
     for (final e in p.members.entries) {
       if (e.key == me) continue;
       if (roles[e.key] != UserRole.leader) roles[e.key] = e.value;
@@ -70,7 +70,7 @@ List<TeamMember> buildTeam({
 /// Uids [buildTeam] considers, before profiles are loaded.
 Set<String> teamUids(String me, Iterable<Project> projects) => {
   for (final p in projects)
-    if (!p.isArchived && p.members[me] == UserRole.leader)
+    if (p.isActive && p.members[me] == UserRole.leader)
       for (final uid in p.memberIds)
         if (uid != me) uid,
 };

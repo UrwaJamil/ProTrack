@@ -95,7 +95,8 @@ class NewChatController extends Notifier<NewChatState> {
     return const NewChatState(loading: true);
   }
 
-  UserDirectoryRepository get _repo => ref.read(userDirectoryRepositoryProvider);
+  UserDirectoryRepository get _repo =>
+      ref.read(userDirectoryRepositoryProvider);
 
   /// My profile for the pinned "(You)" row. Best effort: without it the
   /// row is simply missing.
@@ -113,7 +114,10 @@ class NewChatController extends Notifier<NewChatState> {
 
   List<AppUser> _withoutMe(Iterable<AppUser> people) {
     final me = ref.read(currentUidProvider);
-    return [for (final p in people) if (p.uid != me) p];
+    return [
+      for (final p in people)
+        if (p.uid != me) p,
+    ];
   }
 
   /// Search results with me (when I match) first, the rest by name; the
@@ -162,8 +166,7 @@ class NewChatController extends Notifier<NewChatState> {
   }
 
   /// Runs the current search (or the failed page) again after an error.
-  Future<void> retry() =>
-      state.searching ? _apply(state.query) : loadMore();
+  Future<void> retry() => state.searching ? _apply(state.query) : loadMore();
 
   Future<void> _apply(String query) async {
     if (!ref.mounted) return;

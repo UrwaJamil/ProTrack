@@ -15,7 +15,8 @@ import 'widgets/meeting_detail_body.dart';
 /// One meeting, on both dashboards (`/leader/meetings/:id`,
 /// `/member/meetings/:id`). What's allowed comes from the meeting
 /// ([MeetingPermissions]), never the route: the organizer gets Edit and
-/// Cancel meeting, other participants Accept / Decline. Cancelled and past
+/// Cancel meeting (deletes it, before it starts), other participants
+/// Accept / Decline. Past
 /// meetings are read-only.
 class MeetingDetailScreen extends ConsumerWidget {
   const MeetingDetailScreen({super.key, required this.meetingId});
@@ -70,11 +71,24 @@ class MeetingDetailScreen extends ConsumerWidget {
               "We couldn't load this meeting. You may not be invited to it.",
           onRetry: () => ref.invalidate(meetingProvider(meetingId)),
         ),
+        // Deleted (cancelled before it started), or a deep link to a
+        // meeting that's gone.
         data: (m) => m == null
-            ? const EmptyState(
-                icon: Icons.search_off,
-                title: 'Meeting not found',
-                message: 'It may have been deleted.',
+            ? EmptyState(
+                icon: Icons.event_busy_outlined,
+                title: 'This meeting no longer exists',
+                message: 'The organizer may have cancelled it.',
+                action: FilledButton(
+                  key: const ValueKey('meeting-gone-back'),
+                  onPressed: () => context.canPop()
+                      ? context.pop()
+                      : context.go(
+                          ref.read(isAdminSessionProvider)
+                              ? '/leader/meet'
+                              : '/member/meet',
+                        ),
+                  child: const Text('Back'),
+                ),
               )
             : MeetingDetailBody(meeting: m, permissions: permissions!),
       ),

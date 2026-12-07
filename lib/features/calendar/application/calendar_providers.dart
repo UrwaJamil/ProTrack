@@ -18,9 +18,7 @@ final ledProjectsProvider = Provider<AsyncValue<List<Project>>>((ref) {
       .whenData(
         (projects) => [
           for (final p in projects)
-            if (!p.isArchived &&
-                uid != null &&
-                p.members[uid] == UserRole.leader)
+            if (p.isActive && uid != null && p.members[uid] == UserRole.leader)
               p,
         ],
       );

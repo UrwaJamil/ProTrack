@@ -32,7 +32,7 @@ ProviderContainer _container({
 }
 
 void main() {
-  group('projectProgressProvider (FR-2.5, now fed by real tasks)', () {
+  group('projectTaskProgressProvider (FR-2.5, now fed by real tasks)', () {
     test('is the share of completed tasks in that project only', () async {
       final repo = FakeTaskRepository([
         testTask(id: 't1', status: TaskStatus.completed),
@@ -43,9 +43,9 @@ void main() {
         testTask(id: 'x', projectId: 'other', status: TaskStatus.todo),
       ]);
       final container = _container(tasks: repo);
-      container.listen(projectProgressProvider('abcd1234'), (_, _) {});
+      container.listen(projectTaskProgressProvider('abcd1234'), (_, _) {});
       await container.read(projectTasksProvider('abcd1234').future);
-      expect(container.read(projectProgressProvider('abcd1234')), 50);
+      expect(container.read(projectTaskProgressProvider('abcd1234')), 50);
     });
 
     test('updates live when a status changes', () async {
@@ -54,23 +54,23 @@ void main() {
         testTask(id: 't2', status: TaskStatus.todo),
       ]);
       final container = _container(tasks: repo);
-      container.listen(projectProgressProvider('abcd1234'), (_, _) {});
+      container.listen(projectTaskProgressProvider('abcd1234'), (_, _) {});
       await container.read(projectTasksProvider('abcd1234').future);
-      expect(container.read(projectProgressProvider('abcd1234')), 50);
+      expect(container.read(projectTaskProgressProvider('abcd1234')), 50);
 
       await repo.updateStatus('abcd1234', 't2', TaskStatus.completed);
       await Future<void>.delayed(Duration.zero);
-      expect(container.read(projectProgressProvider('abcd1234')), 100);
+      expect(container.read(projectTaskProgressProvider('abcd1234')), 100);
     });
 
     test('is 0% with no tasks, and while tasks are loading', () async {
       final empty = _container(tasks: FakeTaskRepository());
-      empty.listen(projectProgressProvider('abcd1234'), (_, _) {});
+      empty.listen(projectTaskProgressProvider('abcd1234'), (_, _) {});
       await empty.read(projectTasksProvider('abcd1234').future);
-      expect(empty.read(projectProgressProvider('abcd1234')), 0);
+      expect(empty.read(projectTaskProgressProvider('abcd1234')), 0);
 
       final loading = _container(tasks: FakeTaskRepository()..neverLoad = true);
-      expect(loading.read(projectProgressProvider('abcd1234')), 0);
+      expect(loading.read(projectTaskProgressProvider('abcd1234')), 0);
     });
   });
 

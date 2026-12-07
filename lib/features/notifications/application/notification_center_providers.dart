@@ -50,9 +50,12 @@ String? notificationTarget(AppNotification n, UserRole role) {
     case NotificationType.leaveRejected:
       if (admin || leaveId == null) return null;
       return '/member/leave/$leaveId';
+    // Cancel = delete: there's no meeting to open (the center shows a
+    // short message instead).
+    case NotificationType.meetingCancelled:
+      return null;
     case NotificationType.meetingScheduled:
     case NotificationType.meetingUpdated:
-    case NotificationType.meetingCancelled:
       final meetingId = n.meetingId;
       if (meetingId == null) return null;
       return meetingDetailPath(meetingId, adminView: admin);

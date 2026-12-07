@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/date_field.dart';
 import '../../../../core/widgets/labeled_field.dart';
+import '../../../../core/widgets/pill_toggle.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/time_field.dart';
 import '../../../projects/data/project.dart';
@@ -18,7 +19,8 @@ import 'participant_picker.dart';
 import 'participants_leave_warning.dart';
 
 /// The schedule / edit form, in order: Title, Project, Date, Meeting time,
-/// Meeting link, then Participants last (at least one besides the
+/// Meeting type (In ProTrack / External link), the Meeting link (external
+/// only), then Participants last (at least one besides the
 /// organizer), just above the button.
 class MeetingFormBody extends ConsumerStatefulWidget {
   const MeetingFormBody({
@@ -47,6 +49,9 @@ class _MeetingFormBodyState extends ConsumerState<MeetingFormBody> {
   late final _title = TextEditingController(text: _m?.title);
   late final _link = TextEditingController(text: _m?.link);
   late String _projectId = _m?.projectId ?? widget.projects.first.id;
+
+  /// "In ProTrack" for new meetings; fixed once scheduled (rules).
+  late bool _inApp = _m?.inApp ?? true;
   late DateTime? _day = _m == null ? null : _dateOnly(_m.startAt.toLocal());
   late TimeOfDay? _start = _m == null
       ? null
@@ -109,9 +114,11 @@ class _MeetingFormBodyState extends ConsumerState<MeetingFormBody> {
       projectId: _projectId,
       startAt: start,
       endAt: end,
+      // In-app meetings have no link (MeetingDraft.effectiveLink).
       link: _link.text,
       location: _m?.location ?? '',
       participantIds: _participants,
+      inApp: _inApp,
     );
     final detail = formatMeetingStart(start);
     try {
@@ -177,7 +184,11 @@ class _MeetingFormBodyState extends ConsumerState<MeetingFormBody> {
                 // No heading above Title; only Participants has one.
                 _whenFields(enabled),
                 const SizedBox(height: 16),
-                MeetingDetailsFields(link: _link, enabled: enabled),
+                _typeField(enabled),
+                if (!_inApp) ...[
+                  const SizedBox(height: 16),
+                  MeetingDetailsFields(link: _link, enabled: enabled),
+                ],
                 const SizedBox(height: 24),
                 // Last, just above the button; its error shows under the
                 // chips.
@@ -209,6 +220,50 @@ class _MeetingFormBodyState extends ConsumerState<MeetingFormBody> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// "In ProTrack" (a video call inside the app) or "External link" (the
+  /// optional link field). Fixed once scheduled: the rules only accept
+  /// `inApp` on create.
+  Widget _typeField(bool enabled) {
+    final theme = Theme.of(context);
+    return LabeledField(
+      label: 'Meeting type',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PillToggle<bool>(
+            key: const ValueKey('meeting-type-toggle'),
+            value: _inApp,
+            onChanged: (v) {
+              if (enabled && !_editing) setState(() => _inApp = v);
+            },
+            segments: const [
+              PillSegment(
+                value: true,
+                label: 'In ProTrack',
+                icon: Icons.videocam_outlined,
+              ),
+              PillSegment(
+                value: false,
+                label: 'External link',
+                icon: Icons.link,
+              ),
+            ],
+          ),
+          if (_editing)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, left: 4),
+              child: Text(
+                "The meeting type can't change once scheduled.",
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

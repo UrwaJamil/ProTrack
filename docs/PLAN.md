@@ -543,11 +543,14 @@ Bugs found in files that existed before the add-only rule. They aren't fixed her
 **Decisions (made while implementing, per the brief)**
 - **Home** keeps the route paths `/leader/projects`, `/member/projects` and the class `ProjectsOverviewScreen`; tab label "Home", house icon. One scroll view: Leave banner → (Admin) Create box → Projects section → Completed box. The tab no longer has its own Scaffold / FAB (the Create box replaces "New Project").
 - **Projects section:** heading "Projects" for both roles (Members used to see "My Projects"), an "N active" chip (non-archived, not overdue = the Active chip's count), "Admin View" for Admins; the All / My Projects toggle and the All / Active / Overdue / Archived chips unchanged (same providers, same behavior). Cards: surface, 20 px radius, a soft theme shadow; the status badge + PRJ code now wrap instead of overflowing at large text.
-- **Completed projects:** there is no separate completed status (projects are `active` / `archived`; progress comes from tasks). "View record" opens a read-only screen (`/…/projects/completed`) with **Finished** (not archived, every task completed, progress 100) and **Archived**, newest deadline first, as the same cards with only "View details" (→ project detail). The main list is unchanged.
+- **Completed projects:** *(superseded 2026-12-05 by "Mark as completed / Reopen project" below: there is now a `completed` status, and the screen lists Completed + All tasks done + Archived.)* There is no separate completed status (projects are `active` / `archived`; progress comes from tasks). "View record" opens a read-only screen (`/…/projects/completed`) with **Finished** (not archived, every task completed, progress 100) and **Archived**, newest deadline first, as the same cards with only "View details" (→ project detail). The main list is unchanged.
 - **Leave:** no longer a tab for either role. Same paths as pushed routes (`/leader/leave` "Leave requests", `/member/leave` "My leaves", `/member/leave/new` and `/member/leave/:id`), so notification links (which `push`) keep working. **Admins can now apply for leave too**: "Apply leave" opens the same form at `/leader/leave/new` (Admins are kept out of `/member/*`); approvers are, as before, the leaders of their projects (an Admin who is the only leader of all their projects sees "No approver available"). An Admin's own requests aren't listed anywhere yet (Admins had no Request Leave screen before) — a known gap.
 - **Meet tab:** `/leader/meet`, `/member/meet` (`MeetTabScreen`: "Meetings" heading + the existing `MeetingsListBody`; "Schedule meeting" for Admins leading an active project, as on the Meetings list). Detail, form and notification links stay at `/…/meetings/…`. `NextMeetingCard` was removed (Calendar and My Tasks no longer show it; Calendar keeps meeting markers and the day's meetings).
 - **Colors:** new `HomeColors` theme extension (box tints light / dark, accents, coral badge with dark text — white on coral is under 3:1 — card shadow); raw values in `AppPalette`. The light page / surface colors were **not** changed.
 - **Dark Home design (2026-11-30, the approved Stitch design; replaces the earlier dark-accent and "identical in both themes" box passes):** light stays pastel (navy text / buttons; secondary button white with a navy border). Dark: page `#0E1826`, surfaces `#131F30`, text `#F2F5F8` / `#9FB0C2`, app bar and bottom bar on the page color with white 8 % hairlines (app-wide; `backgroundDark` `#121826` stays for the logo tile); boxes = dark tint + 1 px accent border + near-white title + accent-tinted subtitle + solid accent button with dark text (Leave `#2B2112` / `#8A6A20` / `#D9C79A`, yellow + `#1A1405`; Create `#11271F` / `#2E6B4F` / `#9FD9C2`, mint + `#06261B`; Completed `#12243A` / `#2D5A8C` / `#9CC3E6`, sky + `#06223A`); secondary transparent with a 1.5 px yellow border and `#FFE9A8` text; badge `#FF6B5B` + white bold (2.80:1, as specified); stickers on a white 64 px / radius-16 chip; "N active" chip `#1B2A3D` / `#9FB0C2`; All / My toggle track `#131F30` + .18 border, selected `#1E3350` + white; filter chips selected `#93AFC6` + `#0E1826`, unselected `#131F30` / .25 border / `#C5D2DE`, Overdue `#FF6B5B`; cards `#131F30` + .18 border, Active pill `#12362B` / `#4CD6A8`, progress `#22314A` / mint, due-date chip `#1B2A3D` / `#C5D2DE`, vertical three-dot `#9FB0C2`; nav pill `#1F3047` with white icon / label, unselected `#7F92A6`, Chat dot `#FF6B5B`. In both themes: filter labels "All (2)" / "Active (2)" / "Overdue (0)" / "Archived" (no count bubble; screen readers still hear "Archived, N"), and "Admin View" at the far right of the heading row. All via `HomeColors` (`HomeBoxColors` per box; Projects-area tokens null in light). Tests: `test/home/home_screen_test.dart` ("Home theme tokens").
+- **Dark borders, stronger (2026-12-02):** the borders above were too faint on devices. Now cards, the All / My toggle, all chips and the due-date chip (which gained a border) use `#93AFC6` at 35 %; the app bar bottom line and the bottom nav top line use `#93AFC6` at 28 %; the box borders are their accent at 70 % (yellow / mint / sky, so all three read equally). Every Home border is `HomeColors.borderWidth` wide (1.2 px dark, 1 px light; light unchanged) and is drawn on the outermost box (BoxDecoration) or the Material's shape side (painted over the content, outside the clip), so nothing covers it. Tests: "dark borders".
+- **Responsive Home (2026-12-02):** breakpoints defined once in `lib/core/responsive.dart` (`LayoutSize`: compact ≤ 360, medium < 700, wide ≥ 700, expanded ≥ 1000; `ContentWidth.single` 720 / `.grid` 1120; `CenteredContent`; gutters 16 phone / 24 wide). Home: centered at 720 (2-column card grid up to 1120 at ≥ 1000 px, boxes full width); Leave buttons **always** side by side at equal width in one row (10 px gap, min height 44; a follow-up removed the short-lived stacked fallback: labels stay on one line and scale down slightly with `FittedBox` instead); Create / Completed button under the text (full width) when the title wouldn't fit in two lines beside it; dark sticker chip 56 px on compact; the card's "Progress" label ellipsizes before the percentage could overflow (it did at 320 px × 1.5). Also centered with the shared helper: Completed projects (720, wide gutters) and the Chat list (720, was 640); Profile header: 72 px avatar on compact, email up to 2 lines, pencil always on screen. The side rail / bottom nav switch is unchanged (700 px). Tests: "responsive Home" (320 / 360 / 411 / 800 / 1200 px × 1.0 / 1.5 × light / dark × Admin / Member = 40 no-overflow runs, one-row equal-width Leave buttons at 320 / 360 / 411 / 800 px × 1.0 / 1.3, grid at 1200 px) and "Profile header at 320 px".
+- **Home box borders + shadows (2026-12-02):** light boxes get a visible 1.2 px border in a deeper shade of their own color (Leave `#D9A81E`, Create `#2FA37F`, Completed `#3B8FC4`; backgrounds, text and buttons unchanged); all three boxes get shadows in both themes via `HomeBoxColors.shadows` on the outermost `BoxDecoration` (20 px radius): light two navy layers (`#27374D` 10 % blur 16 y 6, 6 % blur 4 y 1), dark black 45 % (blur 20, y 8) plus a 12 % glow of the box accent (blur 18, y 4). Dark borders are unchanged. The Home `ListView` uses `Clip.none` so the shadows (wider than the 16 px phone gutter) aren't cut at its edges; the app bar and bottom nav still paint above scrolled content. Tokens: `HomeBoxColors.border` / `borderWidth` / `shadows`, raw values in `AppPalette` (`*BorderLight`, `boxShadow*`, `*Glow`). Tests: "box borders and shadows".
 - **Stickers:** `assets/leave.png`, `assets/newProject.png`, `assets/completeProject.png` (your files, unchanged), registered one by one in `pubspec.yaml` (no folder entry, so `Logo.png` isn't listed twice); shown only through `StickerImage` (falls back to a pastel circle + icon).
 - **Narrow screens:** box buttons are capped (118 px) so labels wrap to two lines; verified at 360 px with text scale 1.3 in light and dark for both roles.
 
@@ -645,6 +648,386 @@ Bugs found in files that existed before the add-only rule. They aren't fixed her
 | Deploy rules | **You** (`firebase deploy --only firestore:rules`) |
 
 ---
+
+## In-app video meetings — LiveKit (spec given 2026-12-02; implemented directly, no plan step)
+
+Meetings could only be scheduled, with an optional external link. Now a meeting can be a video / audio call inside ProTrack. Setup, the run command and the security note are in `docs/MEETING_SETUP.md`.
+
+- **Config (never committed):**
+  - `LiveKitConfig` reads `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` and optional `LIVEKIT_TOKEN_URL` with `String.fromEnvironment`, from `flutter run --dart-define-from-file=livekit.local.json`.
+  - `livekit.local.json` is git-ignored; `livekit.local.example.json` has placeholders.
+  - Missing config: Join / Start / "Start instant meeting" say "Video meetings are not configured", and the call route shows the same.
+- **Tokens:** `MeetingTokenProvider`.
+  - `DevLocalTokenProvider` (when there's no token URL) signs an HS256 JWT in the app:
+    - claims: `iss` = key, `sub` / `jti` = uid, `name`, and `video {roomJoin, room: meetingId, canPublish, canSubscribe, canPublishData}`;
+    - valid 2 h;
+    - prints a one-time debugPrint "API secret is inside the app: development only".
+  - `HttpTokenProvider` POSTs `{meetingId}` with `Authorization: Bearer <Firebase ID token>` and expects `{token}`.
+  - Both are Riverpod providers (`meetingTokenProvider`), overridable.
+- **Room abstraction:** `MeetingRoomController` (no SDK types in widgets).
+  - `LiveKitRoomController`: `Room` + `EventsListener`; the lobby's camera track is published on connect through `FastConnectOptions`.
+  - `FakeMeetingRoomController`: tests and the dev preview.
+  - The SDK (flutter_webrtc) asks for camera / mic permission. A refusal becomes "Camera or microphone access was denied…".
+- **Data + rules:**
+  - `meetings/{mid}.inApp`: bool; written only on create; immutable, never added or removed.
+  - `startedAt`: set once by the organizer, = `request.time`, in-app only.
+  - Both are in the key whitelist with type checks; `startedAt` is never set on create.
+  - Participants still change only their own `rsvp`.
+  - `MeetingDraft.toMap` writes `inApp` only on create and drops the link for in-app meetings.
+  - `MeetingRepository.markStarted` (transaction, no-op if already set) is mirrored in `PreviewMeetingRepository`.
+  - Emulator tests: 8 new cases in `meetings.test.js` ("in-app meetings: inApp and startedAt").
+- **Join window** (`meeting_join.dart`): 10 min before `startAt` → `endAt` + 30 min, not cancelled, organizer or participant only.
+  - That's a UI check; the token server enforces it for real.
+  - Room name = meeting id.
+- **Screens:**
+  - Schedule form "Meeting type" (In ProTrack default / External link + link field; fixed when editing).
+  - Meet tab "Start instant meeting" (`/leader/meetings/instant`):
+    - project + participants (same picker) + optional title, default "Instant meeting";
+    - now → now + 60 min;
+    - `meeting_scheduled` notices;
+    - opens the call as host.
+  - "In ProTrack" pill and Join / Start meeting (disabled with a reason) on cards and detail; "Video call in ProTrack" instead of the link row.
+  - The call screen `/meeting/:mid/call` (top-level, no bottom nav, always dark):
+    - lobby;
+    - adaptive grid, self-view, control bar, participants sheet (Host, Admin / Member pills from the project role, mic / camera state);
+    - connecting / reconnecting / failed (Retry) / disconnected (Retry) / ended states.
+- **Host:**
+  - "End meeting for everyone" (leave sheet) sends the data message `meeting-ended` (topic `protrack`), then leaves.
+  - "Ask to mute" sends `mute-request` to one person.
+  - Clients obey only messages from the organizer; it's a request, and a modified client could ignore it.
+  - The host's first join stamps `startedAt`.
+  - The meeting-record shortcut on ended meetings is unchanged.
+- **Screen awake:** no plugin. `ScreenAwake` uses a `protrack/screen_awake` method channel (`MainActivity`, `FLAG_KEEP_SCREEN_ON`) on Android and `navigator.wakeLock` on web via `dart:js_interop`. Failures are ignored.
+- **Android:**
+  - Manifest permissions: INTERNET, CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, ACCESS / CHANGE_NETWORK_STATE, BLUETOOTH (≤ 30), BLUETOOTH_ADMIN (≤ 30), BLUETOOTH_CONNECT.
+  - Camera features are `required="false"`.
+  - minSdk stays `flutter.minSdkVersion` (livekit_client needs 21+).
+- **Token server (optional, not deployed):** `server/livekit-token/` (Express + firebase-admin + livekit-server-sdk).
+  - Verifies the ID token and checks organizer / participant, not cancelled, in-app and the join window.
+  - Identity = uid, name from `users/{uid}`.
+  - The README covers local run and Render / Railway / Cloud Run / Functions (Blaze).
+  - `.gitignore`: `server/**/node_modules`, `.env`, service-account JSON.
+- **Dependencies:** `livekit_client` ^2.14.0, `dart_jsonwebtoken` ^3.4.1, `http` ^1.6.0 (already transitive).
+- **Dev preview:**
+  - "Design huddle" (in-app, live at `mockToday`); "Security rules walkthrough" is now in-app (Join opens Thursday).
+  - Entries: Start instant meeting, Meeting detail in-app (host / join), Call: lobby, Call: in call (Admin / Member), Call: participants sheet, all on the fake room with 3 mock people.
+- **Tests:**
+  - `meeting_call_logic_test.dart`: join window, room name, token claims with dummy keys, config missing, provider choice, model / draft, `markStarted`, signals.
+  - `meeting_call_screens_test.dart`:
+    - Join / Start / disabled states on detail and list;
+    - instant meeting flow;
+    - meeting type;
+    - lobby toggles and permission message;
+    - connect / Retry;
+    - grid sizes and controls;
+    - host vs Member leave;
+    - signals, participants sheet, reconnecting;
+    - no overflow at 320 / 800 / landscape.
+  - Two existing form tests adjusted: the field order now has "Meeting type" where the link was, and "link format" picks External link first.
+- **Known limits:**
+  - Host moderation is client-side.
+  - Screen share is web only.
+  - Record button: records the call's audio through the free recorder on the host's laptop (see "Audio recording of in-app meetings" below).
+  - The dev token provider is for development only.
+
+## Meetings: cancel = delete + "New" speed-dial (spec given 2026-12-02; implemented directly)
+
+- **Cancel = delete (before the start):**
+  - **When it's offered:** only to the organizer, while `startAt` is in the future and (in-app) nobody has started the call (`canCancelMeeting`; `MeetingPermissions.canCancel`). Started or past meetings have no Cancel; an ongoing in-app call uses "End meeting for everyone".
+  - **What it does:** `MeetingRepository.cancel` deletes `meetings/{mid}` and, in the same transaction, writes one `meeting_cancelled_<mid>_<uid>` per participant, never the organizer. The payloads come from `meetingCancelWrites`.
+  - **Self-contained notices:** they carry `meetingTitle` and `meetingStartAt` (all meeting notices now do), so they render without the meeting.
+  - After success the detail screen closes, with the SnackBar "“Title” was deleted. Participants were notified."
+- **Nothing "Cancelled" in the UI:** `MeetingCancelledPill`, the strike-through, the "Meeting cancelled" join hint, the "This meeting was cancelled." note and the records "Cancelled" badge are gone. Records can be added only to ended meetings (app + rules).
+- **Old data:**
+  - Docs saved as `status: cancelled` are filtered in one place: `visibleMeetings` / `visibleMeeting` in `meetings_providers.dart`, used by `myMeetingsProvider` and `meetingProvider`. Lists, calendar markers, detail, records, call and next-meeting all read through those.
+  - `Meeting` still parses the status.
+  - Opening the Meet tab calls `deleteMyCancelledUpcoming(uid)`. Best effort and silent, it deletes my own cancelled docs that haven't started, under the same delete rule.
+- **Deleted meetings:**
+  - The detail screen (and the call / edit routes) shows "This meeting no longer exists" with a Back button.
+  - The rules allow `get` of a missing meeting, so this isn't a permission error.
+  - A `meeting_cancelled` notice opens nothing and shows "“Title” was cancelled"; it's marked read.
+  - Other meeting notices for a gone meeting open the "no longer exists" page.
+- **Rules:**
+  - Delete: organizer, `startAt > request.time`, no `startedAt`.
+  - Organizer updates keep `status == 'scheduled'` (no cancel by update).
+  - `meeting_cancelled` create (`meetingCancelledNotice`):
+    - checks the pre-delete doc via `get()`: organizer, project, recipient in `participantIds`, `meetingTitle == title`, `meetingStartAt == startAt`;
+    - plus `!existsAfter(meeting)` and the fixed id.
+  - The whitelist gains `meetingTitle` / `meetingStartAt`, allowed on meeting types only.
+  - Meeting-record create drops the cancelled branch.
+  - Tests in `meetings.test.js`:
+    - the date fixtures are now next year;
+    - the cancel cases were rewritten as delete batches;
+    - a new "cancel = delete" group: upcoming delete + notices accepted; participant / other Admin refused; started / ongoing / past / host-joined refused; non-participant and organizer notices refused; notice without the delete refused; bad snapshot or id refused.
+  - `meeting_records.test.js`: a cancelled meeting no longer gets a record.
+- **"New" speed-dial (Meet tab, Admins leading an active project; Members get nothing):**
+  - `SpeedDialFab` in `core/widgets/speed_dial_fab.dart` replaces the two stacked FABs.
+  - Behaviour:
+    - The menu is a `showGeneralDialog` popup with a 32 % scrim, anchored over the FAB.
+    - Animation: 180 ms; "+" rotates 45° to "x"; the options fade and slide in.
+    - Options, top to bottom: "Start instant meeting" (video-call icon), then "Schedule meeting" (calendar icon). They are pills in the FAB colors whose labels ellipsize.
+    - The scrim, the "x" or back closes it. An option closes it, then runs.
+  - Accessibility: Semantics labels and tooltips.
+  - Checked at 320 px × text 1.0 / 1.3, light and dark.
+- **Also fixed:** the meeting card's project / participants row is now a `Wrap`. It overflowed by 36 px at 320 px × 1.3.
+- **Tests:**
+  - New `meeting_cancel_and_new_test.dart`:
+    - filtering (through the real providers), calendar, the cancel payload, `canCancelMeeting` / permissions;
+    - cancel deletes (gone from the list, no "Cancelled"); no Cancel once started / host joined;
+    - old docs hidden + clean-up; deep link to a deleted meeting;
+    - cancelled notice tap; scheduled notice for a deleted meeting;
+    - speed-dial open / close (x, scrim, back), both options, Members, no overflow.
+  - Adjusted existing tests, all because cancelled meetings are now hidden, deleted, or have no record or link target:
+    - list counts / pills;
+    - the organizer cancel test;
+    - the Meet tab tests (they open the speed-dial now);
+    - the fake repository cancel tests (now with a fixed clock);
+    - the notification-target test;
+    - the meeting-records list / cancelled-record tests;
+    - `canAddRecord`.
+
+## Live transcription removed → Record placeholder (spec given 2026-12-06; implemented directly, no plan step)
+
+Live transcription was removed (accuracy too low); audio recording is planned next.
+
+- **Removed:**
+  - The engine, flow and UI: `meeting_transcription.dart`, `transcription_engine.dart`, `speech_to_text_engine.dart`, `transcript.dart`, `call_transcription.dart`, `transcribed_live_badge.dart`, `FakeTranscriptionEngine`, and their 2 test files.
+  - The `speech_to_text` dependency and the Android `<queries>` RecognitionService entry. `RECORD_AUDIO` stays (the call's microphone).
+  - The transcription call signals, the `CallSignal.data` payload and the transcript topic. Only `meetingEnded` / `muteRequest` remain.
+  - In Meeting records: the live badge, languages, "Updates live", the drift banner and line parsing. Type / paste / edit / copy / delete stay.
+  - There was no `server/transcriber/` or `TRANSCRIBER_URL` to remove. `server/livekit-token` is kept.
+- **Record button (host only):**
+  - `fiber_manual_record` icon, key `call-record`.
+  - A tap opens "Recording is coming soon": "Audio recording of meetings will be added in a future update. Nothing is being recorded now." with one OK button.
+  - There is no recording state, indicator or permission.
+  - Structure: `MeetingRecordingController` (`start` / `stop` / `state` / `isAvailable`), `NoopMeetingRecordingController` (not available, always idle) and `meetingRecordingControllerFactoryProvider`. The call screen goes through the provider, so a real recorder can replace the no-op later without UI changes.
+- **Rules (`meetingRecords`):**
+  - The key whitelist is exactly `meetingId`, `organizerId`, `transcript`, `notes`, `createdAt`, `updatedAt`, so `source` / `languages` are refused.
+  - Create is allowed only after the meeting has ended. The in-app pre-start window is gone.
+  - Legacy records may still hold `source` / `languages`. `MeetingRecordRepository.save` deletes both with `FieldValue.delete()` in every update, so those records stay editable.
+- **Tests:**
+  - Rules: the "live transcription" block was replaced by 4 cases (no record before an in-app meeting ends; source / languages refused; legacy record editable only when both fields are deleted; participants / other Admins refused). `npm test`: 285 passing.
+  - Flutter: a new `meeting_record_button_test.dart` with 9 cases (host only; dialog with no controller calls and no room calls; no-op default; an available controller gets start / stop; no overflow at 320 px × 1.3 light / dark; no transcription entries in the preview catalog). Settings / records tests were adjusted. `flutter analyze`: clean. `flutter test`: 851 passing.
+- **Deploy:** `firebase deploy --only firestore:rules`.
+
+## Audio recording of in-app meetings (spec given 2026-12-06; implemented directly, no plan step)
+
+Replaces the Record placeholder. Free tools only: no paid API, hosting or storage, no card.
+
+- **Recorder service (`server/recorder/`, Node, runs on the host's laptop):**
+  - **Stack:** Express 5 + `firebase-admin` + `livekit-server-sdk` + `@livekit/rtc-node` + `ffmpeg-static` (bundled binary) + `cors`.
+  - **Auth:** every endpoint but `/health` verifies the Firebase ID token.
+    - Start / stop: only the meeting's organizer who is an Admin (`users/{uid}.defaultRole == 'leader'`). Start also needs an in-app meeting inside its window (10 min before `startAt` → `endAt` + 30 min).
+    - File / delete: only an Admin who is the recording doc's own `organizerId`.
+  - **Endpoints:**
+    - `POST /recording/start`: idempotent, one per meeting; `MAX_JOBS` (2) → 429.
+    - `POST /recording/stop`.
+    - `GET /recordings/:mid/:rid/file`: `audio/ogg`, Range via `sendFile`, `?download=1`.
+    - `DELETE /recordings/:mid/:rid`: 409 while recording.
+    - `GET /health`.
+    - CORS only for `ALLOWED_ORIGINS`.
+  - **Job:**
+    - Joins the room (name = meeting id) as the hidden, subscribe-only `recorder-bot` (10-min token from the server's own `.env`).
+    - Subscribes to every remote audio track (`AudioStream` at 48 kHz mono).
+    - Mixes them in `mixer.js`: sum + int16 clamp, silence fill, a wall-clock pump every 20 ms with a 200 ms playout delay, at most 1 s buffered per track.
+    - Pipes the mix into ffmpeg: Opus/Ogg, 32 kbps, voip → `recordings/<mid>/<rid>.ogg` (~14 MB/h).
+  - **Auto-stop:**
+    - `MAX_MINUTES` (180);
+    - meeting end + 30 min;
+    - 2 min without humans;
+    - room closed;
+    - SIGINT / SIGTERM (finalized).
+    - A journal (`recordings/.active.json`) marks interrupted jobs Failed / `interrupted` on the next start.
+  - **Metadata (firebase-admin):** `meetingRecords/{mid}/recordings/{rid}` = `{organizerId, meetingId, status recording|ready|failed, startedAt, endedAt, durationSec, sizeBytes, fileName, format 'ogg-opus', errorCode?}`.
+  - **Logs:** ids and error codes only.
+  - **Env:** `LIVEKIT_URL` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`, `GOOGLE_APPLICATION_CREDENTIALS`, `PORT` 8082, `MAX_JOBS`, `MAX_MINUTES`, `RECORDINGS_DIR`, `ALLOWED_ORIGINS`.
+  - **Docs:** README (laptop setup, service-account JSON, LAN IP, disk, why not free hosting) and `.env.example`.
+  - **.gitignore:** adds `server/**/recordings/` and `*.ogg` (`.env`, `node_modules`, service-account JSON were already ignored).
+- **Rules:** `meetingRecords/{mid}/recordings/{rid}`:
+  - `get` / `list` only for an Admin with `resource.data.organizerId == me` (not via the meeting doc, so it survives its deletion);
+  - `create` / `update` / `delete`: `false`;
+  - nothing else changed;
+  - no new index (the app filters `organizerId ==` and sorts locally).
+- **App:**
+  - **Config:** `RECORDER_URL` in `LiveKitConfig` (`recorderUri`, `isRecorderConfigured`) and `livekit.local.example.json`.
+  - **Android:** debug / profile manifests allow cleartext (LAN http); release unchanged.
+  - **Controller:** `MeetingRecordingController` now has states idle / starting / recording / stopping / error, plus `startedAt`, `recordingId`, `error`, and `stop()` returns the id. `RecorderMeetingRecordingController` replaces `NoopMeetingRecordingController` (removed), through `RecorderClient` (an `http.Client`, overridable via `recorderHttpClientProvider`; error kinds: not set up / not reachable / not allowed / too many / still recording / not found / failed).
+  - **Signals:** `CallSignal` carries `data` again, and each type has a topic. `recordingStarted` / `recordingStopped` travel on topic `recording`; the LiveKit controller decodes both topics.
+  - **Call (host):**
+    - Record asks first ("Start recording this meeting? Everyone in the call will be notified."); the button turns red ("Stop recording") while recording.
+    - The host sends `recording-started` to all, and re-sends it to anyone who joins later.
+    - A banner, plus the chip with a timer for everyone.
+    - Stop → "Recording saved to Meeting records" + Open.
+    - "End meeting for everyone" stops automatically; "Leave meeting" asks "Stop recording and leave?".
+    - Errors show a SnackBar with Retry.
+    - Without `RECORDER_URL`: "Recording service is not set up" + Setup steps.
+  - **Call (participants):** the chip + timer, a banner, and the notice "<Host> started recording this meeting's audio." (OK / Leave meeting). Only signals from the organizer count.
+  - **Meeting records:**
+    - The record screen gets a **Recordings** section: a live stream, newest first; date / time, duration, size, Recording… / Ready / Failed.
+    - Play: authenticated download with progress, then the player sheet (play / pause, seek, 1x / 1.5x / 2x).
+    - Download: Downloads / documents folder on Android, browser download on web.
+    - Delete: confirm, then the recorder's `DELETE`.
+    - The "not set up" / "Connect to the laptop that runs the recorder on the same network." notices keep the metadata listed.
+    - The records list shows "N recordings" badges (one small live query per visible row).
+- **New dependencies:**
+  - `audioplayers` ^6.8.1 (MIT): playback with speed.
+  - `path_provider` ^2.1.6: the save folder.
+  - `http` was already there. Web download uses `dart:js_interop` (no package).
+- **New files:**
+  - `meetings/data/`: `recorder_client.dart`, `meeting_recording.dart`, `meeting_recording_repository.dart`, `recording_player.dart`, `recording_file_saver.dart` (+ `_io` / `_web`).
+  - `meetings/presentation/widgets/`: `call_recording.dart`, `recordings_section.dart`, `recording_player_sheet.dart`.
+  - Preview: `fakes/preview_meeting_recording_repository.dart`, `fakes/preview_recorder_server.dart` (the recorder as an in-memory `http.Client` + `OfflineHttpClient`, `PreviewRecordingPlayer`, `PreviewRecordingFileSaver`).
+- **Dev preview:**
+  - Mock recordings on "Sprint retro": ready 12:30 / 5.8 MB, failed, recording.
+  - Catalog: "Call: recording (host)", "Call: Record not set up", "Call: recorder offline", "Call: host is recording (Member)", "Meeting record: recorder offline", and the existing "Meeting record" now shows the Recordings section.
+- **Tests:**
+  - **Node** (`server/recorder`, `npm test`, node:test): 38 passing. Covers the mixer, auth with mocked firebase-admin, job limits / auto-stop / idempotency, metadata + journal, the HTTP API incl. Range / CORS / delete, and a real ffmpeg Ogg/Opus encode.
+  - **Rules:** `meeting_recordings.test.js` (9). `npm test`: 294 passing.
+  - **Flutter:** `meeting_record_button_test.dart` rewritten (21) and new `meeting_recordings_test.dart` (27). `flutter analyze`: clean. `flutter test`: 918 passing.
+- **Known limits:**
+  - The recorder must run on a laptop that stays on, on the same network as the phones; no free host can keep the files.
+  - Release Android builds need cleartext enabled (or https) to reach it.
+  - Playback downloads the whole file first.
+  - Safari can't play Ogg/Opus (use Download).
+  - Participants can't opt out individually; they can leave.
+
+## Mark as completed / Reopen project (spec given 2026-12-05; implemented directly, no plan step)
+
+**Before:** there was no way to mark a project completed. `projects/{pid}.status` was only `active` / `archived`. Home's Completed box opened a screen listing "Finished" (not archived, every task done, computed from tasks) and "Archived", and those "finished" projects also stayed on the Home list. The project detail screen had no menu, only an Edit button. The card "..." menu had View details / Edit / Archive / Restore.
+
+**Now:**
+- **Data:** `status` is `active | completed | archived` (`ProjectStatus.completed`, `Project.isCompleted` / `isActive`), plus `completedAt` (timestamp, present only while completed). `ProjectRepository.markCompleted` writes `status: completed` + `completedAt` + `updatedAt` (server timestamps); `reopen` writes `status: active`, deletes `completedAt` and sets `updatedAt`. Nothing else is written, so tasks and members are untouched.
+- **Who:** only a `leader` of that project (`ProjectPermissions.canMarkCompleted` on an active project, `canReopen` on a completed one). Members, and Admins who are only Members of the project, never see either action.
+- **Where:**
+  - The Home card "..." menu: "Mark as completed" on active projects, next to Edit / Archive.
+  - The project detail screen: a new app bar "..." menu (`project-detail-menu`) with "Mark as completed" or "Reopen project".
+  - The Completed projects screen: its cards stay read-only, except "Reopen project" for the project's Admins.
+- **Confirmation:** "Mark <project> as completed? You can reopen it later." (Cancel / Mark as completed), then a SnackBar ("… marked as completed. Find it under Completed projects."). Reopen has no dialog (it's harmless) and shows "… reopened".
+- **Lists:**
+  - A completed project leaves the Home list: it's in no filter chip. All = Active + Overdue over `status == active` only; Archived is unchanged.
+  - *(Superseded 2026-12-06 by "Archived projects never in Completed projects" below: the screen now lists only completed, non-archived projects.)* The Completed projects screen shows **Completed** (marked; most recent `completedAt` first), **All tasks done** (renamed from "Finished": still active, 100 % progress; these stay on Home until marked) and **Archived**.
+  - Home's Completed box subtitle shows the same total ("2 projects · see your finished work"; "See your finished work" at 0) through `completedRecordCountProvider`, which uses the screen's own `completedProjects()` + `completedRecordCount()`, so the two can't disagree.
+- **Read-only while completed** (like archived), in the app and in the rules:
+  - No detail edits, member changes, task / comment / help writes or new meetings.
+  - The project's tasks drop out of My Tasks, Calendar and Team (all now check `isActive`, which used to be `!isArchived`), and leave approvers come only from active projects.
+  - The task detail, task form and edit form show "This project is completed. … until an Admin reopens it". The detail screen shows a "Completed" badge and "Completed on <date>".
+  - The edit form's danger zone hides Archive for a completed project (reopen first). Delete is unchanged.
+- **Rules (`firestore.rules`, projects):**
+  - `validProject` allows `completedAt` and the `completed` status, and requires `completedAt` (a timestamp) to exist exactly while the status is `completed`. So a project can't be created completed or with `completedAt`.
+  - New `statusChangeOk()` on update (still leader-only via `isProjectLeader()`): no status / `completedAt` change; or active ↔ archived (as before); or active → completed with `completedAt == request.time` and nothing else changed; or completed → active with `completedAt` removed and nothing else changed.
+  - There's no completed ↔ archived step, and a completed project changes in no other way.
+  - Task, comment, history and meeting rules already require `status == 'active'`, so they needed no change. Every other rule is unchanged.
+  - **Deploy:** `firebase deploy --only firestore:rules`.
+- **Tests:**
+  - New `firestore-tests/test/project_completion.test.js` (18 cases):
+    - Leader / second leader may mark and reopen; Members and outsiders may not.
+    - `completedAt` must be the server time, required, a timestamp, and never alone; nothing else may change in the same write.
+    - Refused: archived → completed, completed → archived, creating a completed project.
+    - A completed project refuses edits, member and `completedAt` changes, and task writes, which work again after reopening.
+    - Archive / restore and active edits still work; unknown statuses are refused.
+    - Full rules suite: 288 passing.
+  - New `test/projects/project_completion_test.dart` (16 tests):
+    - Admin sees Mark as completed; a Member doesn't, nor does an Admin who's only a Member; archived projects show Restore instead.
+    - The confirmation text, and Cancel changing nothing.
+    - Marking moves the project off Home, the chips / "N active" / box count follow, and it appears under Completed; tasks and members are untouched.
+    - Reopen from the Completed screen (Admin only) returns it to Home with consistent counts.
+    - Detail menu: Admin marks then reopens; Members, and archived projects, get no menu.
+    - Status / permissions / filter / record logic.
+  - Adjusted `test/home/home_screen_test.dart`: "Finished (1)" → "All tasks done (1)", and the dark Completed box subtitle now shows the count.
+- **Files changed:**
+  - `projects/data/project.dart`, `project_repository.dart`.
+  - `projects/application/completed_projects.dart`, `project_filters.dart`, `project_permissions.dart`, `projects_providers.dart`.
+  - `projects/presentation/project_ui_actions.dart`, `project_detail_screen.dart`, `completed_projects_screen.dart`, `project_form_screen.dart`.
+  - `projects/presentation/widgets/project_card.dart`, `project_list.dart`, `project_status_badge.dart`, `project_summary_card.dart`, `project_danger_zone.dart`.
+  - `home/presentation/widgets/home_boxes.dart`.
+  - `isActive` swaps: calendar / leave approvers / meeting permissions / notification recipients / tasks providers / task + comment permissions / task activity / team providers / add-to-project sheet.
+  - `task_form_screen.dart`, `task_detail_body.dart`.
+  - Fakes: `test/support/fake_projects.dart`, `dev_preview/fakes/preview_project_repository.dart`, `preview_meeting_repository.dart`, `preview_catalog.dart` (label).
+  - No new dependency or index. Preview mock data is unchanged (no completed mock project, so counts in other preview screens don't shift); Mark as completed works in the preview.
+
+## Completed projects always show 100 % progress (spec given 2026-12-06; implemented directly, no plan step)
+
+**Rule:** a project with `status == completed` shows 100 % progress everywhere, whatever its tasks say. Any other project shows its real progress.
+
+**How progress worked before:** computed on read, never stored. `computeProgress(taskStatuses)` (completed tasks ÷ all tasks, rounded down; 0 % with no tasks) via `projectProgressProvider(projectId)`, which ignored the project's status.
+
+**Implementation, a derived value in one place:**
+- `effectiveProgress(project, taskProgress:)` in `projects/application/progress.dart`: completed → 100, otherwise `taskProgress`.
+- The raw provider is renamed `projectTaskProgressProvider` and documented as never-show-directly. Widgets and providers call `ref.projectProgress(project)` (extensions on `WidgetRef` / `Ref` in `projects_providers.dart`), which applies the helper.
+- **Firestore: nothing stored or written.** The model has no progress field (progress comes from tasks), so I chose "recompute from tasks" over storing `progress` / `progressBeforeCompleted`. Marking completed writes only status + `completedAt` (as before), no task is changed, and reopening shows the real value automatically. **No rules change** and no new rules tests; the rules weren't re-run, because the rules file is untouched.
+
+**Every place that reads project progress, now through the helper:**
+1. `projects/presentation/widgets/project_list.dart`: Home cards (`ProjectListItem` → `ProjectCard` progress bar + "N%" text, and its Overdue flag). Also the `progressOf` behind the filter chips (All / Active / Overdue / Archived) and the "N active" chip.
+2. `projects/presentation/project_detail_screen.dart`: detail header (status badge's Overdue check) and `ProjectSummaryCard` (bar + %, days-left pill).
+3. `projects/presentation/completed_projects_screen.dart`: the Completed projects sections (and, through `ProjectListItem`, their cards).
+4. `projects/application/projects_providers.dart`: `completedRecordCountProvider` (Home's Completed box count).
+5. `reports/application/analytics_providers.dart`: per-project percentages in "Project progress".
+
+Calendar, Team, Member Profile, notifications and the dev preview show no project progress, and nothing sorts by it (checked with a search of `lib/`).
+
+**Analytics:**
+- Before, it covered only active projects you lead, so completed projects weren't in it at all. New `analyticsProjectsProvider` = projects you lead that aren't archived (active + completed).
+- The Projects tile and the progress bars include completed ones, at 100 %.
+- Task figures (status donut, Completed %, Overdue, Blocked) still count active projects' tasks only. `computeAnalytics` skips tasks of completed projects, so their leftover open tasks don't show as live or overdue work.
+- Empty-state text: "Analytics covers the active and completed projects you lead."
+
+**Consistency:** the status pill shows "Completed". `isOverdue` requires `isActive`, so a completed project is never Overdue (badge, red bar / text, Overdue chip). Completed projects stay out of all Home chips and the "N active" chip, and are counted in the Completed box (unchanged from the previous step).
+
+**Tests:**
+- New `test/projects/completed_progress_test.dart` (11):
+  - The helper: completed → 100 for real 0 / 40 / 100; active and archived → real; reopen → real.
+  - `ref.projectProgress` over live tasks (50 % real → 100 % completed, no task touched).
+  - Never Overdue, even past the deadline at 0 %; chip counts exclude completed.
+  - `computeAnalytics` (completed = 100 %, its tasks not counted) and `analyticsProjectsProvider` scope (active + completed led; no archived or member-only).
+  - Widgets: a Completed projects card shows "100%" + full bar with no Overdue (real 50 %, past deadline); detail completed → 100 % / full bar, reopen → 50 %; an active project shows 50 %, not 100 %.
+- Adjusted: `test/tasks/tasks_providers_test.dart` (provider rename only).
+- Results: `flutter analyze` clean; `flutter test` 886 passing (2 known skips).
+
+**Files changed:** `projects/application/progress.dart`, `projects_providers.dart`, `projects/presentation/project_detail_screen.dart`, `completed_projects_screen.dart`, `widgets/project_list.dart`, `reports/application/analytics_providers.dart`, `reports/presentation/analytics_body.dart`, the two tests above, `CLAUDE.md`.
+
+## Archived projects never in Completed projects (spec given 2026-12-06; implemented directly, no plan step)
+
+**Rule:** Archived and Completed are separate. Every project the user can see falls in exactly one bucket:
+- **Archived:** status `archived`. Archived wins, so a project that was completed and then archived (even with a leftover `completedAt`) counts as archived. It shows only under Home's **Archived** chip, never in Completed projects or the main list.
+- **Completed:** status `completed` (and so not archived). It shows only on the Completed projects screen and is counted by Home's Completed box. It is in no chip and is not counted as Active.
+- **Overdue:** live (`active`), past its deadline, under 100 %. It is never completed or archived.
+- **Active:** live otherwise, including active projects whose tasks are all done (they stay on Home until an Admin marks them completed).
+
+The chips: **All** = the main Home list (Active + Overdue), **Active** = "N active", **Overdue**, and **Archived**. The same rules apply to the Admin's All / My Projects toggle and to the Member view.
+
+**Cause:** the Completed screen's `completedProjects()` returned three groups (Completed, All tasks done, Archived), and the Completed box counted all three. So archived projects (and active all-tasks-done ones) showed up as "completed".
+
+**Change (one place, so nothing can drift):**
+- `project_filters.dart`: new `ProjectBucket` + `projectBucket()` and `splitProjects()` → `ProjectSplit` (`live`, `active`, `overdue`, `completed` (most recently completed first), `archived`; `forFilter()`, `counts`). `matchesFilter` / `filterCounts` are now derived from `projectBucket` / the split.
+- `projects_providers.dart`: new `projectSplitProvider` (over `myProjectsProvider`). `completedRecordCountProvider` = `split.completed.length`.
+- `ProjectList` (Home list + chips + "N active") uses `splitProjects` over the scoped list.
+- `CompletedProjectsScreen` lists only `split.completed` in one "Completed (n)" section. Its empty state reads "Projects marked as completed show up here."
+- `completed_projects.dart` keeps only `activeCount`. `completedProjects()` / `completedRecordCount()` are removed.
+- The card look is unchanged (no card / chip widget changes). The dev preview note was updated.
+
+**Rules / indexes:** none needed. This is client-side filtering over the same `myProjectsProvider` query.
+
+**Tests:**
+- New `test/projects/project_split_test.dart` (15):
+  - unit cases: completed only, archived only, completed + archived, active (incl. all tasks done), overdue (never completed / archived), and the full mix with order, counts, and `filterCounts` / `matchesFilter` agreement;
+  - Admin and Member widget cases: chip counts + "N active" + the Completed box; the Archived chip lists both archived ones; the Completed screen shows the completed ones and no archived or completed + archived one; only-archived → empty Completed screen and no count;
+  - Admin "My Projects" chip counts.
+- Adjusted:
+  - `home_screen_test` (a completed fixture; the View record test now expects only completed; a `splitProjects` unit test; the dark box subtitle is now "1 project");
+  - `project_completion_test` (Completed box counts no longer include the archived project; the Completed screen shows no "Archived" section);
+  - `completed_progress_test` (uses `splitProjects`).
+- `flutter analyze`: no issues. `flutter test`: 866 passing, 2 skipped (pre-existing).
+
+## Archived chip shows its count (spec given 2026-12-06; implemented directly, no plan step)
+
+- The Home filter chips now all show a count: "All (n)", "Active (n)", "Overdue (n)", "Archived (n)". Archived used to be a plain "Archived". It shows "Archived (0)" when there are none.
+- The count comes from the same `ProjectSplit.counts` as the other chips (`ProjectList` → `splitProjects` over the scoped list). So it follows the Admin's All Projects / My Projects toggle, works the same in the Member view, and updates live on archive / restore.
+- All, Active and Overdue are unchanged.
+- Code: `project_filter_chips.dart` dropped the `showCount` special case. Nothing else changed (no rules / indexes).
+- Tests:
+  - `home_screen_test` chip-label test now expects "Archived (1)".
+  - `project_split_test` gained 8 cases: "Archived (0)" and "Archived (2)" for Admin and Member (All / Active unchanged); the count follows the All / My Projects toggle; live update on archive / restore; no overflow at 320 px × 1.3, light and dark (the row scrolls to the chip, which fits on screen).
+- `flutter analyze`: no issues. `flutter test`: 874 passing, 2 skipped (pre-existing).
 
 ## Profile: mock vs. current (your decision; nothing changes until you say so)
 

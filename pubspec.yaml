@@ -47,6 +47,20 @@ dependencies:
   # Profile photo: center-crop, resize to 160 px and encode JPEG (dart:ui
   # can only encode PNG, which is too big for the users-doc field).
   image: ^4.12.0
+  # In-app video meetings (docs/MEETING_SETUP.md): the LiveKit room SDK.
+  livekit_client: ^2.14.0
+  # Mints a LiveKit token in the app when no token server is configured
+  # (development only: the API secret is then inside the app).
+  dart_jsonwebtoken: ^3.4.1
+  # Calls the optional LiveKit token server (LIVEKIT_TOKEN_URL) on web and
+  # Android (already a transitive dependency of livekit_client).
+  http: ^1.6.0
+  # Meeting recordings (Profile > Meeting records): plays the downloaded
+  # .ogg audio with seek and 1x / 1.5x / 2x speed (free, MIT).
+  audioplayers: ^6.8.1
+  # Meeting recordings: "Download" saves the file into the app's Downloads /
+  # documents folder on Android (web triggers a browser download instead).
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:

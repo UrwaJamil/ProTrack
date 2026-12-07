@@ -1,32 +1,92 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/speed_dial_fab.dart';
 import '../../calendar/application/calendar_providers.dart';
+import '../../projects/application/projects_providers.dart';
+import '../application/meeting_call_providers.dart';
+import '../data/livekit_config.dart';
+import '../data/meeting_repository.dart';
 import 'meeting_paths.dart';
 import 'meetings_screen.dart';
 
 /// The Meet tab on both dashboards (`/leader/meet`, `/member/meet`): the
 /// Meetings list (Upcoming / Past) under the shell's app bar, with a
 /// "Meetings" heading instead of a second app bar. Admins who lead an
-/// active project get "Schedule meeting", as on the Meetings list. Details,
-/// the form and notification links keep using `/…/meetings/…` routes.
-class MeetTabScreen extends ConsumerWidget {
+/// active project get one "New" button that opens a speed-dial with
+/// "Start instant meeting" (an in-app call right now) and "Schedule
+/// meeting". Details, the form and notification links keep using
+/// `/…/meetings/…` routes.
+///
+/// On load it also deletes, silently and best effort, my own meetings
+/// saved as cancelled (before cancel became delete) that haven't started.
+class MeetTabScreen extends ConsumerStatefulWidget {
   const MeetTabScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final adminView =
-        !GoRouterState.of(context).matchedLocation.startsWith('/member');
+  ConsumerState<MeetTabScreen> createState() => _MeetTabScreenState();
+}
+
+class _MeetTabScreenState extends ConsumerState<MeetTabScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final uid = ref.read(currentUidProvider);
+      if (uid == null) return;
+      unawaited(
+        ref
+            .read(meetingRepositoryProvider)
+            .deleteMyCancelledUpcoming(uid)
+            .catchError((Object _) {}),
+      );
+    });
+  }
+
+  void _startInstant() {
+    if (!ref.read(meetingsConfiguredProvider)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(meetingsNotConfiguredMessage)),
+      );
+      return;
+    }
+    context.push(instantMeetingPath);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final adminView = !GoRouterState.of(context).matchedLocation
+        .startsWith('/member');
     final canSchedule =
         adminView &&
         (ref.watch(ledProjectsProvider).value?.isNotEmpty ?? false);
+
     return Scaffold(
       floatingActionButton: canSchedule
-          ? FloatingActionButton.extended(
-              onPressed: () => context.push(newMeetingPath),
-              icon: const Icon(Icons.add),
-              label: const Text('Schedule meeting'),
+          ? SpeedDialFab(
+              key: const ValueKey('meet-new'),
+              heroTag: 'meet-new',
+              label: 'New',
+              tooltip: 'New meeting',
+              closeTooltip: 'Close',
+              actions: [
+                SpeedDialAction(
+                  key: const ValueKey('meet-start-instant'),
+                  label: 'Start instant meeting',
+                  icon: Icons.video_call_outlined,
+                  onSelected: _startInstant,
+                ),
+                SpeedDialAction(
+                  key: const ValueKey('meet-schedule'),
+                  label: 'Schedule meeting',
+                  icon: Icons.calendar_month_outlined,
+                  onSelected: () => context.push(newMeetingPath),
+                ),
+              ],
             )
           : null,
       body: Align(
@@ -40,9 +100,8 @@ class MeetTabScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                 child: Text(
                   'Meetings',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
               Expanded(child: MeetingsListBody(adminView: adminView)),

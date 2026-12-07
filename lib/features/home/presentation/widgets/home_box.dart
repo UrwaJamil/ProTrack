@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme.dart';
+import '../../../../core/responsive.dart';
 import '../../../../core/widgets/sticker_image.dart';
 
 /// A Home box (20 px radius, 16 px padding): a sticker on the left, a bold
-/// title with a small line under it, an optional [trailing] action on the
-/// right, and an optional [bottom] row (the Leave banner's buttons).
+/// title with a small line under it, an optional [trailing] action, and an
+/// optional [bottom] row (the Leave banner's buttons).
+///
+/// The [trailing] action sits on the right while the title still fits in
+/// at most two lines next to it ([trailingWidth] is its natural width,
+/// from [homeButtonWidth]); otherwise it moves under the text, full width,
+/// so the title is never squeezed to nothing (narrow phones, large text).
 ///
 /// All colors come from [colors] (one of `HomeColors.leave` / `.create` /
 /// `.completed`): pastel with navy text and buttons in light mode; a dark
-/// tint with a 1 px accent border, near-white title, accent-tinted
-/// subtitle and accent buttons in dark mode. The content sits in a
-/// [Theme] / [DefaultTextStyle] / [IconTheme] scope with the box colors,
-/// so nothing inside inherits a page color that would vanish on the box.
+/// tint with an accent border, near-white title, accent-tinted subtitle
+/// and accent buttons in dark mode. The content sits in a [Theme] /
+/// [DefaultTextStyle] / [IconTheme] scope with the box colors, so nothing
+/// inside inherits a page color that would vanish on the box.
 class HomeBox extends StatelessWidget {
   const HomeBox({
     super.key,
@@ -21,6 +27,7 @@ class HomeBox extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.trailing,
+    this.trailingWidth = 0,
     this.bottom,
   });
 
@@ -29,82 +36,146 @@ class HomeBox extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget? trailing;
+  final double trailingWidth;
   final Widget? bottom;
+
+  /// The title needs at least this much room beside the button.
+  static const _minTextWidth = 96.0;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final chip = theme.homeColors.stickerChip;
+    final border = colors.border;
+    final titleStyle = theme.textTheme.titleMedium?.copyWith(
+      color: colors.title,
+      fontWeight: FontWeight.w800,
+    );
+    final stickerBox = _StickerBox(sticker: sticker);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.background,
         borderRadius: BorderRadius.circular(20),
-        border: colors.border == null ? null : Border.all(color: colors.border!),
+        // Inside stroke and shadow on the outermost box (nothing above it
+        // clips), following the same 20 px radius: never clipped or
+        // covered.
+        border: border == null
+            ? null
+            : Border.all(color: border, width: colors.borderWidth),
+        boxShadow: colors.shadows,
       ),
       child: _BoxColors(
         colors: colors,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final action = trailing;
+            final inline =
+                action == null ||
+                _fitsBeside(
+                  context,
+                  titleStyle,
+                  constraints.maxWidth -
+                      stickerBox.size(context) -
+                      12 -
+                      8 -
+                      trailingWidth,
+                );
+            final text = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (chip == null)
-                  sticker
-                else
-                  // Dark mode: the sticker on a white rounded square.
-                  Container(
-                    key: const ValueKey('home-sticker-chip'),
-                    width: 64,
-                    height: 64,
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: chip,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: FittedBox(child: sticker),
-                  ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: colors.title,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.subtitle,
-                        ),
-                      ),
-                    ],
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: titleStyle,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.subtitle,
                   ),
                 ),
-                if (trailing != null) ...[
-                  const SizedBox(width: 8),
-                  // Capped, so a long label (or large text) wraps to two
-                  // lines instead of squeezing the title out.
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 118),
-                    child: trailing!,
+              ],
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    stickerBox,
+                    const SizedBox(width: 12),
+                    Expanded(child: text),
+                    if (action != null && inline) ...[
+                      const SizedBox(width: 8),
+                      action,
+                    ],
+                  ],
+                ),
+                if (action != null && !inline) ...[
+                  const SizedBox(height: 12),
+                  KeyedSubtree(
+                    key: const ValueKey('home-box-action-below'),
+                    child: action,
                   ),
                 ],
+                if (bottom != null) ...[const SizedBox(height: 14), bottom!],
               ],
-            ),
-            if (bottom != null) ...[const SizedBox(height: 14), bottom!],
-          ],
+            );
+          },
         ),
       ),
+    );
+  }
+
+  /// Whether [title] fits in at most two lines in [width] (and its longest
+  /// word on one line).
+  bool _fitsBeside(BuildContext context, TextStyle? style, double width) {
+    if (width < _minTextWidth) return false;
+    final scaler = MediaQuery.textScalerOf(context);
+    double measure(String s) => (TextPainter(
+      text: TextSpan(text: s, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout()).width;
+    final longestWord = title
+        .split(' ')
+        .map(measure)
+        .fold<double>(0, (a, b) => a > b ? a : b);
+    return longestWord <= width && measure(title) <= width * 1.8;
+  }
+}
+
+/// The sticker: straight on the box in light mode; in dark mode on a white
+/// rounded square (64 px, 56 px on compact phones).
+class _StickerBox extends StatelessWidget {
+  const _StickerBox({required this.sticker});
+
+  final StickerImage sticker;
+
+  double size(BuildContext context) {
+    if (Theme.of(context).homeColors.stickerChip == null) return sticker.size;
+    return layoutSizeOf(context).isCompact ? 56 : 64;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = Theme.of(context).homeColors.stickerChip;
+    if (chip == null) return sticker;
+    final s = size(context);
+    return Container(
+      key: const ValueKey('home-sticker-chip'),
+      width: s,
+      height: s,
+      padding: EdgeInsets.all(s * 0.1),
+      decoration: BoxDecoration(
+        color: chip,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: FittedBox(child: sticker),
     );
   }
 }
@@ -146,21 +217,48 @@ class _BoxColors extends StatelessWidget {
   }
 }
 
+/// Default horizontal padding of a box button.
+const homeButtonPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
+
 /// A compact box action (min height 44, 12 px radius) whose label may wrap
 /// to two lines on narrow screens or large text.
-ButtonStyle homeButtonStyle({EdgeInsetsGeometry? padding}) => ButtonStyle(
+ButtonStyle homeButtonStyle({EdgeInsets? padding}) => ButtonStyle(
   minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
-  padding: WidgetStatePropertyAll(
-    padding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-  ),
+  padding: WidgetStatePropertyAll(padding ?? homeButtonPadding),
   shape: const WidgetStatePropertyAll(
     RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
   ),
 );
 
+/// The natural one-line width of a box button with [label] (and its
+/// icons) at the current text scale, for the "does it fit?" decisions.
+double homeButtonWidth(
+  BuildContext context, {
+  required String label,
+  bool icon = false,
+  bool trailingIcon = false,
+  EdgeInsets padding = homeButtonPadding,
+}) {
+  final theme = Theme.of(context);
+  final style =
+      theme.filledButtonTheme.style?.textStyle?.resolve(const {}) ??
+      theme.textTheme.labelLarge;
+  final painter = TextPainter(
+    text: TextSpan(text: label, style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  return (painter.width +
+          padding.horizontal +
+          (icon ? 18 + 6 : 0) +
+          (trailingIcon ? 2 + 18 : 0))
+      .ceilToDouble();
+}
+
 /// A box's filled action (Apply leave, + Create, View record) in that
 /// box's `button` / `onButton` colors, ripple and focus included.
-ButtonStyle homeFilledStyle(HomeBoxColors box, {EdgeInsetsGeometry? padding}) =>
+ButtonStyle homeFilledStyle(HomeBoxColors box, {EdgeInsets? padding}) =>
     homeButtonStyle(padding: padding).merge(
       FilledButton.styleFrom(
         backgroundColor: box.button,
@@ -189,18 +287,22 @@ ButtonStyle homeSecondaryStyle(BuildContext context) {
   );
 }
 
-/// Icon + label that wraps to two lines (centered) instead of overflowing.
+/// Icon + label that wraps to two lines (centered) instead of overflowing,
+/// or, with [singleLine], stays on one line and scales down slightly to
+/// fit (the Leave box's side-by-side buttons).
 class HomeButtonLabel extends StatelessWidget {
   const HomeButtonLabel({
     super.key,
     required this.label,
     this.icon,
     this.trailingIcon,
+    this.singleLine = false,
   });
 
   final String label;
   final IconData? icon;
   final IconData? trailingIcon;
+  final bool singleLine;
 
   @override
   Widget build(BuildContext context) {
@@ -210,12 +312,17 @@ class HomeButtonLabel extends StatelessWidget {
       children: [
         if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 6)],
         Flexible(
-          child: Text(
-            label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-          ),
+          child: singleLine
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1, softWrap: false),
+                )
+              : Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
         ),
         if (trailingIcon != null) ...[
           const SizedBox(width: 2),

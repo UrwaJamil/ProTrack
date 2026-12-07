@@ -4,9 +4,10 @@ import 'package:flutter/services.dart';
 import '../../application/meeting_timing.dart';
 import '../../data/meeting.dart';
 
-/// Start date and time, project, organizer and the link (with Copy link).
-/// The end time, location and agenda aren't shown (older meetings keep
-/// them in Firestore). There's no Join button: `url_launcher` isn't a
+/// Start date and time, project, organizer, and either "Video call in
+/// ProTrack" (in-app meetings) or the external link (with Copy link). The
+/// end time, location and agenda aren't shown (older meetings keep them in
+/// Firestore). External links have no open button: `url_launcher` isn't a
 /// dependency.
 class MeetingInfoCard extends StatelessWidget {
   const MeetingInfoCard({
@@ -35,7 +36,12 @@ class MeetingInfoCard extends StatelessWidget {
             if (projectName.isNotEmpty)
               _Row(Icons.folder_outlined, projectName),
             _Row(Icons.person_outline, 'Organized by $organizerName'),
-            if (link != null) _LinkRow(link: link),
+            // In-app meetings have no link to copy: the Join button opens
+            // the call.
+            if (m.inApp)
+              const _Row(Icons.videocam_outlined, 'Video call in ProTrack')
+            else if (link != null)
+              _LinkRow(link: link),
           ],
         ),
       ),

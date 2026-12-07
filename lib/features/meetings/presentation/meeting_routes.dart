@@ -1,5 +1,7 @@
 import 'package:go_router/go_router.dart';
 
+import 'instant_meeting_screen.dart';
+import 'meeting_call_screen.dart';
 import 'meeting_detail_screen.dart';
 import 'meeting_form_screen.dart';
 import 'meetings_screen.dart';
@@ -18,10 +20,13 @@ List<RouteBase> meetingRoutes() => [
         builder: (context, state) => const MeetingFormScreen(),
       ),
       GoRoute(
+        path: 'instant',
+        builder: (context, state) => const InstantMeetingScreen(),
+      ),
+      GoRoute(
         path: ':meetingId',
-        builder: (context, state) => MeetingDetailScreen(
-          meetingId: state.pathParameters['meetingId']!,
-        ),
+        builder: (context, state) =>
+            MeetingDetailScreen(meetingId: state.pathParameters['meetingId']!),
         routes: [
           GoRoute(
             path: 'edit',
@@ -39,10 +44,16 @@ List<RouteBase> meetingRoutes() => [
     routes: [
       GoRoute(
         path: ':meetingId',
-        builder: (context, state) => MeetingDetailScreen(
-          meetingId: state.pathParameters['meetingId']!,
-        ),
+        builder: (context, state) =>
+            MeetingDetailScreen(meetingId: state.pathParameters['meetingId']!),
       ),
     ],
+  ),
+  // The in-app call, both roles: a top-level route, so it covers the
+  // dashboard (no bottom nav). Who may join comes from the meeting.
+  GoRoute(
+    path: '/meeting/:meetingId/call',
+    builder: (context, state) =>
+        MeetingCallScreen(meetingId: state.pathParameters['meetingId']!),
   ),
 ];

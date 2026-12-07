@@ -30,12 +30,24 @@ import '../support/project_fixtures.dart';
 final _now = meetingTestNow; // Tue 17 Nov 2026, 14:30
 
 /// admin hosts four meetings (one past with a transcript, one past
-/// without, one upcoming, one cancelled); admin2 hosts one admin is
-/// invited to.
+/// without, one upcoming, one saved as cancelled by an older app, which
+/// is hidden); admin2 hosts one admin is invited to.
 final _meetings = [
-  testMeeting(id: 'retro', title: 'Sprint retro', start: _now.subtract(const Duration(days: 1))),
-  testMeeting(id: 'review', title: 'Sprint review', start: _now.subtract(const Duration(hours: 3))),
-  testMeeting(id: 'planning', title: 'Planning', start: _now.add(const Duration(days: 1))),
+  testMeeting(
+    id: 'retro',
+    title: 'Sprint retro',
+    start: _now.subtract(const Duration(days: 1)),
+  ),
+  testMeeting(
+    id: 'review',
+    title: 'Sprint review',
+    start: _now.subtract(const Duration(hours: 3)),
+  ),
+  testMeeting(
+    id: 'planning',
+    title: 'Planning',
+    start: _now.add(const Duration(days: 1)),
+  ),
   testMeeting(
     id: 'sync',
     title: 'Design sync',
@@ -80,7 +92,10 @@ Future<PreviewMeetingRecordRepository> _pump(
   final router = GoRouter(
     initialLocation: '/',
     routes: [
-      GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('Home'))),
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const Scaffold(body: Text('Home')),
+      ),
       ...settingsRoutes(),
       ...meetingRoutes(),
     ],
@@ -89,7 +104,11 @@ Future<PreviewMeetingRecordRepository> _pump(
     ProviderScope(
       overrides: [
         meetingRepositoryProvider.overrideWithValue(
-          fakeMeetings(meetings: _meetings, projects: [testProject()], uid: uid),
+          fakeMeetings(
+            meetings: _meetings,
+            projects: [testProject()],
+            uid: uid,
+          ),
         ),
         meetingRecordRepositoryProvider.overrideWithValue(records),
         projectRepositoryProvider.overrideWithValue(
@@ -120,16 +139,18 @@ void main() {
   ) async {
     await _pump(tester);
     expect(find.text('Their meeting'), findsNothing);
-    final titles = ['Planning', 'Design sync', 'Sprint review', 'Sprint retro'];
+    // The old cancelled "Design sync" is hidden.
+    expect(find.text('Design sync'), findsNothing);
+    final titles = ['Planning', 'Sprint review', 'Sprint retro'];
     for (final t in titles) {
       expect(find.text(t), findsOneWidget);
     }
     final ys = [for (final t in titles) tester.getTopLeft(find.text(t)).dy];
     expect(ys, orderedEquals([...ys]..sort()));
     expect(find.text('Transcript added'), findsOneWidget);
-    expect(find.text('No transcript'), findsNWidgets(3));
-    expect(find.text('Cancelled'), findsOneWidget);
-    expect(find.textContaining('2 participants'), findsNWidgets(4));
+    expect(find.text('No transcript'), findsNWidgets(2));
+    expect(find.textContaining('ancelled'), findsNothing);
+    expect(find.textContaining('2 participants'), findsNWidgets(3));
   });
 
   testWidgets('search by title', (tester) async {
@@ -154,7 +175,10 @@ void main() {
       find.byKey(const ValueKey('record-transcript')),
       'Host: hello',
     );
-    await tester.enterText(find.byKey(const ValueKey('record-notes')), 'Ship it');
+    await tester.enterText(
+      find.byKey(const ValueKey('record-notes')),
+      'Ship it',
+    );
     await tester.pump();
     await tester.tap(add);
     await tester.pumpAndSettle();
@@ -187,6 +211,15 @@ void main() {
     );
     final records = await _pump(tester, location: meetingRecordPath('retro'));
     expect(find.text('Old transcript'), findsOneWidget);
+    expect(find.text('Old notes'), findsOneWidget);
+    // Shown as plain text; editing starts with Edit.
+    expect(
+      find.byKey(const ValueKey('record-transcript-text')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('record-transcript')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('record-edit')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('record-transcript')),
       'New transcript',
@@ -219,10 +252,10 @@ void main() {
     expect(find.byKey(const ValueKey('record-transcript')), findsNothing);
   });
 
-  testWidgets('a cancelled meeting can get a record', (tester) async {
+  testWidgets('an old cancelled meeting gets no new record', (tester) async {
     await _pump(tester, location: meetingRecordPath('sync'));
-    expect(find.byKey(const ValueKey('record-transcript')), findsOneWidget);
-    expect(find.text('Cancelled'), findsOneWidget);
+    expect(find.byKey(const ValueKey('record-transcript')), findsNothing);
+    expect(find.textContaining('ancelled'), findsNothing);
   });
 
   testWidgets("someone else's meeting: refused", (tester) async {
@@ -232,7 +265,10 @@ void main() {
 
   group('meeting detail shortcut', () {
     testWidgets('the host Admin of an ended meeting sees it', (tester) async {
-      await _pump(tester, location: meetingDetailPath('review', adminView: true));
+      await _pump(
+        tester,
+        location: meetingDetailPath('review', adminView: true),
+      );
       expect(find.byTooltip('Meeting record'), findsOneWidget);
       await tester.tap(find.byTooltip('Meeting record'));
       await tester.pumpAndSettle();
@@ -245,7 +281,10 @@ void main() {
         location: meetingDetailPath('planning', adminView: true),
       );
       expect(find.byTooltip('Meeting record'), findsNothing);
-      await _pump(tester, location: meetingDetailPath('theirs', adminView: true));
+      await _pump(
+        tester,
+        location: meetingDetailPath('theirs', adminView: true),
+      );
       expect(find.byTooltip('Meeting record'), findsNothing);
     });
   });

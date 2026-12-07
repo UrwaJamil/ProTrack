@@ -85,26 +85,32 @@ MonthlyLeaveSummary summarizeMonth(
   DateTime month, {
   Set<DateTime> holidays = const {},
 }) {
-  final inMonth = [for (final r in requests) if (overlapsMonth(r, month)) r]
-    ..sort((a, b) => a.fromDate.compareTo(b.fromDate));
+  final inMonth = [
+    for (final r in requests)
+      if (overlapsMonth(r, month)) r,
+  ]..sort((a, b) => a.fromDate.compareTo(b.fromDate));
   num approvedDaysOf(Iterable<LeaveRequest> rs) => rs
       .where((r) => r.status == LeaveStatus.approved)
-      .fold<num>(0, (sum, r) => sum + daysInMonth(r, month, holidays: holidays));
+      .fold<num>(
+        0,
+        (sum, r) => sum + daysInMonth(r, month, holidays: holidays),
+      );
   final byUser = <String, List<LeaveRequest>>{};
   for (final r in inMonth) {
     byUser.putIfAbsent(r.userId, () => []).add(r);
   }
-  final people = [
-    for (final e in byUser.entries)
-      PersonMonthLeave(
-        uid: e.key,
-        entries: e.value,
-        approvedDays: approvedDaysOf(e.value),
-      ),
-  ]..sort((a, b) {
-    final byDays = b.approvedDays.compareTo(a.approvedDays);
-    return byDays != 0 ? byDays : a.uid.compareTo(b.uid);
-  });
+  final people =
+      [
+        for (final e in byUser.entries)
+          PersonMonthLeave(
+            uid: e.key,
+            entries: e.value,
+            approvedDays: approvedDaysOf(e.value),
+          ),
+      ]..sort((a, b) {
+        final byDays = b.approvedDays.compareTo(a.approvedDays);
+        return byDays != 0 ? byDays : a.uid.compareTo(b.uid);
+      });
   int count(LeaveStatus s) => inMonth.where((r) => r.status == s).length;
   return MonthlyLeaveSummary(
     month: monthStart(month),
@@ -127,25 +133,24 @@ class MonthlyLeaveMonth extends Notifier<DateTime> {
   @override
   DateTime build() => monthStart(ref.watch(todayProvider));
 
-  void shift(int months) =>
-      state = DateTime(state.year, state.month + months);
+  void shift(int months) => state = DateTime(state.year, state.month + months);
 }
 
 /// The selected month's summary. Admins: the requests they're an approver
 /// on (the leave rules allow nothing more); Members: their own.
-final monthlyLeaveProvider = Provider.autoDispose<AsyncValue<MonthlyLeaveSummary>>(
-  (ref) {
-    final month = ref.watch(monthlyLeaveMonthProvider);
-    final requests = ref.watch(
-      ref.watch(isAdminSessionProvider)
-          ? approverLeaveRequestsProvider
-          : myLeaveRequestsProvider,
-    );
-    // Holidays never block the summary (none while loading / on error).
-    final holidays =
-        ref.watch(leaveSettingsProvider).value?.holidays ?? const <DateTime>{};
-    return requests.whenData(
-      (list) => summarizeMonth(list, month, holidays: holidays),
-    );
-  },
-);
+final monthlyLeaveProvider =
+    Provider.autoDispose<AsyncValue<MonthlyLeaveSummary>>((ref) {
+      final month = ref.watch(monthlyLeaveMonthProvider);
+      final requests = ref.watch(
+        ref.watch(isAdminSessionProvider)
+            ? approverLeaveRequestsProvider
+            : myLeaveRequestsProvider,
+      );
+      // Holidays never block the summary (none while loading / on error).
+      final holidays =
+          ref.watch(leaveSettingsProvider).value?.holidays ??
+          const <DateTime>{};
+      return requests.whenData(
+        (list) => summarizeMonth(list, month, holidays: holidays),
+      );
+    });

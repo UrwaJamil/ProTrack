@@ -95,6 +95,22 @@ class ProjectRepository {
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
+  /// "Mark as completed": status `completed` + `completedAt`, nothing else
+  /// (tasks and members are untouched). The rules allow it only from
+  /// `active`, and only for a leader of the project.
+  Future<void> markCompleted(String id) => _projects.doc(id).update({
+    'status': ProjectStatus.completed.value,
+    'completedAt': FieldValue.serverTimestamp(),
+    'updatedAt': FieldValue.serverTimestamp(),
+  });
+
+  /// "Reopen project": back to `active`, with `completedAt` removed.
+  Future<void> reopen(String id) => _projects.doc(id).update({
+    'status': ProjectStatus.active.value,
+    'completedAt': FieldValue.delete(),
+    'updatedAt': FieldValue.serverTimestamp(),
+  });
+
   Future<bool> hasTasks(String id) async {
     final snap = await _projects.doc(id).collection('tasks').limit(1).get();
     return snap.docs.isNotEmpty;

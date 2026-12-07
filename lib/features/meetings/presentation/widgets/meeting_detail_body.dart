@@ -9,6 +9,7 @@ import '../../application/meeting_timing.dart';
 import '../../data/meeting.dart';
 import 'meeting_actions.dart';
 import 'meeting_info_card.dart';
+import 'meeting_join_button.dart';
 import 'meeting_participants_list.dart';
 import 'meeting_pills.dart';
 
@@ -36,7 +37,7 @@ class MeetingDetailBody extends ConsumerWidget {
         .where((p) => p.id == m.projectId)
         .firstOrNull;
     final soon = isStartingSoon(m, now: now);
-    final today = !m.isCancelled && isMeetingToday(m, now: now);
+    final today = isMeetingToday(m, now: now);
 
     return Align(
       alignment: Alignment.topCenter,
@@ -49,10 +50,9 @@ class MeetingDetailBody extends ConsumerWidget {
               spacing: 8,
               runSpacing: 6,
               children: [
-                if (m.isCancelled) const MeetingCancelledPill(),
                 if (soon || today) MeetingTimingPill(startingSoon: soon),
-                if (permissions.isPast && !m.isCancelled)
-                  const LabelPill(label: 'Ended'),
+                if (permissions.isPast) const LabelPill(label: 'Ended'),
+                if (m.inApp) const InAppMeetingPill(),
               ],
             ),
             const SizedBox(height: 10),
@@ -68,6 +68,10 @@ class MeetingDetailBody extends ConsumerWidget {
               projectName: project?.name ?? '',
               organizerName: profiles[m.organizerId]?.name ?? 'Unknown user',
             ),
+            if (m.inApp) ...[
+              const SizedBox(height: 16),
+              MeetingJoinButton(meeting: m, uid: permissions.uid, now: now),
+            ],
             const SizedBox(height: 24),
             MeetingParticipantsList(meeting: m, profiles: profiles),
             const SizedBox(height: 24),

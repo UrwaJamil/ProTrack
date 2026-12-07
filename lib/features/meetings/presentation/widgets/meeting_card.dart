@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../application/meeting_timing.dart';
 import '../../data/meeting.dart';
+import 'meeting_join_button.dart';
 import 'meeting_pills.dart';
 
-/// One meeting in the list: status pills (Cancelled / Today / Starting
-/// soon) with my RSVP on the right, title, date and time, project and
+/// One meeting in the list: status pills (Today / Starting soon,
+/// In ProTrack) with my RSVP on the right, title, date and time, project and
 /// participant count.
 class MeetingCard extends StatelessWidget {
   const MeetingCard({
@@ -31,7 +32,7 @@ class MeetingCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final m = meeting;
     final soon = isStartingSoon(m, now: now);
-    final today = !m.isCancelled && isMeetingToday(m, now: now);
+    final today = isMeetingToday(m, now: now);
     final count = m.participantIds.length;
     final muted = theme.textTheme.labelLarge?.copyWith(
       color: colors.onSurfaceVariant,
@@ -54,8 +55,8 @@ class MeetingCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  if (m.isCancelled) const MeetingCancelledPill(),
                   if (soon || today) MeetingTimingPill(startingSoon: soon),
+                  if (m.inApp) const InAppMeetingPill(),
                   RsvpPill(reply: m.rsvpOf(uid), organizer: m.isOrganizer(uid)),
                 ],
               ),
@@ -66,8 +67,6 @@ class MeetingCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
-                  decoration: m.isCancelled ? TextDecoration.lineThrough : null,
-                  decorationColor: colors.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 8),
@@ -77,17 +76,18 @@ class MeetingCard extends StatelessWidget {
                 style: muted,
               ),
               const SizedBox(height: 4),
-              Row(
+              // Wraps the participant count under the project on narrow
+              // phones / large text instead of overflowing.
+              Wrap(
+                spacing: 14,
+                runSpacing: 4,
                 children: [
                   if (projectName.isNotEmpty)
-                    Flexible(
-                      child: _Line(
-                        icon: Icons.folder_outlined,
-                        text: projectName,
-                        style: muted,
-                      ),
+                    _Line(
+                      icon: Icons.folder_outlined,
+                      text: projectName,
+                      style: muted,
                     ),
-                  const SizedBox(width: 14),
                   _Line(
                     icon: Icons.group_outlined,
                     text:
@@ -96,6 +96,16 @@ class MeetingCard extends StatelessWidget {
                   ),
                 ],
               ),
+              // In-app meetings: Join / Start meeting (or why not yet).
+              if (m.inApp) ...[
+                const SizedBox(height: 12),
+                MeetingJoinButton(
+                  meeting: m,
+                  uid: uid,
+                  now: now,
+                  compact: true,
+                ),
+              ],
             ],
           ),
         ),

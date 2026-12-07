@@ -8,10 +8,9 @@ import '../../profile/presentation/settings_paths.dart';
 import '../application/meeting_records_providers.dart';
 import '../application/meeting_timing.dart';
 import '../data/meeting.dart';
-import 'widgets/meeting_pills.dart';
 
 /// Admin › Settings › Meeting records: the meetings I host, newest first,
-/// with "Transcript added" / "No transcript" (and "Cancelled") badges and
+/// with "Transcript added" / "No transcript" and "N recordings" badges and
 /// a title search. Records are private to me (the rules refuse anyone
 /// else, even participants).
 class MeetingRecordsScreen extends ConsumerStatefulWidget {
@@ -58,6 +57,7 @@ class _MeetingRecordsScreenState extends ConsumerState<MeetingRecordsScreen> {
                         for (final r in (recs ?? const {}).values)
                           if (r.hasTranscript) r.meetingId,
                       },
+
                       empty: value.isEmpty,
                     ),
                   (AsyncValue(hasError: true), _) ||
@@ -141,9 +141,10 @@ class _List extends StatelessWidget {
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 6,
+                        runSpacing: 4,
                         children: [
                           _TranscriptBadge(added: has),
-                          if (m.isCancelled) const MeetingCancelledPill(),
+                          _RecordingCountBadge(meetingId: m.id),
                         ],
                       ),
                     ],
@@ -158,6 +159,44 @@ class _List extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// "2 recordings" / "1 recording" (hidden at 0 or while loading). One small
+/// live query per visible row (`meetingRecords/{id}/recordings`).
+class _RecordingCountBadge extends ConsumerWidget {
+  const _RecordingCountBadge({required this.meetingId});
+
+  final String meetingId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n =
+        ref.watch(meetingRecordingsProvider(meetingId)).value?.length ?? 0;
+    if (n == 0) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Container(
+      key: ValueKey('record-recordings-$meetingId'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondary.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.graphic_eq, size: 14, color: theme.colorScheme.secondary),
+          const SizedBox(width: 4),
+          Text(
+            n == 1 ? '1 recording' : '$n recordings',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.secondary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

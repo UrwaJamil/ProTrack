@@ -48,7 +48,9 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
       if (mounted) {
         setState(() => _creating = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Couldn't create the group. Try again.")),
+          const SnackBar(
+            content: Text("Couldn't create the group. Try again."),
+          ),
         );
       }
     }
@@ -236,7 +238,10 @@ class _PersonCheckRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           RolePill(role: user.defaultRole),
-          Checkbox(value: selected, onChanged: enabled ? (_) => onToggle() : null),
+          Checkbox(
+            value: selected,
+            onChanged: enabled ? (_) => onToggle() : null,
+          ),
         ],
       ),
     );

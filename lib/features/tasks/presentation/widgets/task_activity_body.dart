@@ -102,7 +102,7 @@ class _TaskActivityBodyState extends ConsumerState<TaskActivityBody> {
         note.requestId != null &&
         note.taggedUserId == uid &&
         task.status == TaskStatus.blocked &&
-        !project.isArchived &&
+        project.isActive &&
         project.members.containsKey(uid) &&
         !task.isAssignedTo(uid);
     final canAskForHelp = taskPermissions.canUpdateStatus && !task.isCompleted;

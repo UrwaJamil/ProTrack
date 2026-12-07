@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:team_project_manager/dev_preview/fakes/preview_meeting_repository.dart';
 import 'package:team_project_manager/dev_preview/fakes/preview_notification_repository.dart';
 import 'package:team_project_manager/features/meetings/data/meeting.dart';
+import 'package:team_project_manager/features/meetings/data/meeting_repository.dart';
 import 'package:team_project_manager/features/projects/data/project.dart';
 
 import '../support/project_fixtures.dart';
@@ -48,6 +49,8 @@ void main() {
       projectOf: (id) => projects[id],
       currentUid: () => me,
       sink: sink,
+      // Before the meetings below start (cancel = delete needs that).
+      now: () => DateTime(2026, 11, 17, 14, 30),
     );
   });
 
@@ -145,7 +148,7 @@ void main() {
     },
   );
 
-  test('the project is fixed and cancelling is final', () async {
+  test('the project is fixed; cancel deletes the meeting', () async {
     final id = await schedule();
     await expectLater(
       repo.update(
@@ -156,18 +159,47 @@ void main() {
       ),
       throwsA(isA<PreviewPermissionDenied>()),
     );
-    await repo.cancel(id, organizerName: '', detail: '');
-    expect(repo.meetings[id]!.isCancelled, isTrue);
-    expect(sink.docs.keys, contains('meeting_cancelled_${id}_member1'));
+    await repo.cancel(id, organizerName: 'Ada Admin', detail: 'when');
+    // Gone, not kept as "cancelled".
+    expect(repo.meetings.containsKey(id), isFalse);
+    expect(await repo.watchMine('admin').first, isEmpty);
+    final notice = sink.docs['meeting_cancelled_${id}_member1']!;
+    // Self-contained: renders without the meeting doc.
+    expect(notice['meetingTitle'], 'Sprint review');
+    expect(notice['meetingStartAt'], isNotNull);
     await expectLater(
       repo.update(id, draft(), organizerName: '', detail: ''),
-      throwsA(isA<PreviewPermissionDenied>()),
+      throwsA(isA<MeetingClosedException>()),
     );
     me = 'member1';
     await expectLater(
       repo.setRsvp(id, 'member1', Rsvp.yes),
+      throwsA(isA<MeetingClosedException>()),
+    );
+  });
+
+  test('only the organizer cancels, and only before the start', () async {
+    final id = await schedule();
+    me = 'member1';
+    await expectLater(
+      repo.cancel(id, organizerName: '', detail: ''),
       throwsA(isA<PreviewPermissionDenied>()),
     );
+    me = 'admin';
+    final started = PreviewMeetingRepository(
+      projectOf: (id) => projects[id],
+      currentUid: () => me,
+      // 15:10 on the day: the 15:00 meeting has started.
+      now: () => DateTime(2026, 11, 20, 15, 10),
+      meetings: [repo.meetings[id]!],
+    );
+    await expectLater(
+      started.cancel(id, organizerName: '', detail: ''),
+      throwsA(
+        anyOf(isA<MeetingStartedException>(), isA<PreviewPermissionDenied>()),
+      ),
+    );
+    expect(started.meetings.containsKey(id), isTrue);
   });
 
   test('an edit may keep, but not create, an organizer-only list', () async {

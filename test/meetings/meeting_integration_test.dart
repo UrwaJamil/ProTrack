@@ -229,11 +229,7 @@ void main() {
         });
 
     test('meeting notices open the meeting on your dashboard', () {
-      for (final type in [
-        'meeting_scheduled',
-        'meeting_updated',
-        'meeting_cancelled',
-      ]) {
+      for (final type in ['meeting_scheduled', 'meeting_updated']) {
         final n = parse(type, meetingId: 'mt1')!;
         expect(n.meetingId, 'mt1');
         expect(notificationTarget(n, UserRole.member), '/member/meetings/mt1');
@@ -243,6 +239,12 @@ void main() {
         notificationTarget(parse('meeting_updated')!, UserRole.member),
         isNull,
       );
+    });
+
+    test('a cancelled notice opens nothing (the meeting was deleted)', () {
+      final n = parse('meeting_cancelled', meetingId: 'mt1')!;
+      expect(notificationTarget(n, UserRole.member), isNull);
+      expect(notificationTarget(n, UserRole.leader), isNull);
     });
 
     test('each meeting type has its own icon', () {

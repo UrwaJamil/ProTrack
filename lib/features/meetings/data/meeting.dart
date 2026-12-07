@@ -64,6 +64,8 @@ class Meeting {
     required this.createdAt,
     this.link,
     this.location,
+    this.inApp = false,
+    this.startedAt,
   });
 
   final String id;
@@ -86,6 +88,14 @@ class Meeting {
   final int scheduleVersion;
   final DateTime createdAt;
 
+  /// An in-app video meeting (LiveKit room = this meeting's id) rather
+  /// than one with an optional external [link]. Set only at create; older
+  /// meetings without the field are external.
+  final bool inApp;
+
+  /// When the host first joined the in-app call (set once); null before.
+  final DateTime? startedAt;
+
   bool get isCancelled => status == MeetingStatus.cancelled;
 
   bool isOrganizer(String uid) => organizerId == uid;
@@ -105,6 +115,31 @@ class Meeting {
     link: link ?? '',
     location: location ?? '',
     participantIds: participantIds,
+    inApp: inApp,
+  );
+
+  /// A copy with [startedAt] set (the host's first join).
+  Meeting copyWith({
+    MeetingStatus? status,
+    Map<String, Rsvp>? rsvp,
+    DateTime? startedAt,
+  }) => Meeting(
+    id: id,
+    title: title,
+    agenda: agenda,
+    projectId: projectId,
+    organizerId: organizerId,
+    startAt: startAt,
+    endAt: endAt,
+    link: link,
+    location: location,
+    participantIds: participantIds,
+    rsvp: rsvp ?? this.rsvp,
+    status: status ?? this.status,
+    scheduleVersion: scheduleVersion,
+    createdAt: createdAt,
+    inApp: inApp,
+    startedAt: startedAt ?? this.startedAt,
   );
 
   /// Throws [FormatException] for an unknown status (rules prevent it; the
@@ -130,6 +165,9 @@ class Meeting {
       scheduleVersion: (map['scheduleVersion'] as num?)?.toInt() ?? 0,
       // Null while a just-written server timestamp is pending.
       createdAt: _date(map['createdAt'], fallback: DateTime.now()),
+      // Missing on meetings created before in-app meetings existed.
+      inApp: map['inApp'] == true,
+      startedAt: map['startedAt'] == null ? null : _date(map['startedAt']),
     );
   }
 
@@ -156,6 +194,7 @@ class MeetingDraft {
     this.agenda = '',
     this.link = '',
     this.location = '',
+    this.inApp = false,
   });
 
   final String title;
@@ -169,6 +208,13 @@ class MeetingDraft {
   final String location;
   final List<String> participantIds;
 
+  /// "In ProTrack" (a LiveKit call) vs "External link". Written only on
+  /// create (the rules make it immutable); an in-app meeting has no link.
+  final bool inApp;
+
+  /// The link to store: none for in-app meetings.
+  String get effectiveLink => inApp ? '' : link.trim();
+
   /// [participantIds] with [organizerUid] added first if missing, without
   /// duplicates.
   List<String> participantsWith(String organizerUid) => [
@@ -181,12 +227,13 @@ class MeetingDraft {
       !start.isAtSameMomentAs(startAt) || !end.isAtSameMomentAs(endAt);
 
   /// The editable fields for a write. [forUpdate] deletes an emptied link
-  /// or location instead of leaving it out.
+  /// or location instead of leaving it out, and never writes `inApp`
+  /// (fixed at create).
   Map<String, dynamic> toMap({
     required String organizerUid,
     bool forUpdate = false,
   }) {
-    final trimmedLink = link.trim();
+    final trimmedLink = effectiveLink;
     final trimmedLocation = location.trim();
     return {
       'title': title.trim(),
@@ -195,6 +242,7 @@ class MeetingDraft {
       'startAt': Timestamp.fromDate(startAt.toUtc()),
       'endAt': Timestamp.fromDate(endAt.toUtc()),
       'participantIds': participantsWith(organizerUid),
+      if (!forUpdate) 'inApp': inApp,
       if (trimmedLink.isNotEmpty)
         'link': trimmedLink
       else if (forUpdate)

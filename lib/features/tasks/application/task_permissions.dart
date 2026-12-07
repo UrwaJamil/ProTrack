@@ -20,7 +20,7 @@ class TaskPermissions {
 
   bool get isLeader => project.members[uid] == UserRole.leader;
 
-  bool get _writable => !project.isArchived;
+  bool get _writable => project.isActive;
 
   /// Assigned to [task] and still in the project. Someone removed from the
   /// project is unassigned at the same time, but the membership check keeps

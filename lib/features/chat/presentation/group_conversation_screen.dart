@@ -125,17 +125,18 @@ class _GroupConversationScreenState
       ),
       // Error first (see ChatsListBody): never an endless spinner.
       body: switch (async) {
-        AsyncValue(hasValue: true, :final value) => value == null
-            ? const EmptyState(
-                icon: Icons.groups_outlined,
-                title: "This group isn't available",
-              )
-            : Column(
-                children: [
-                  Expanded(child: _Messages(group: value)),
-                  MessageComposer(onSend: _send, sending: _sending),
-                ],
-              ),
+        AsyncValue(hasValue: true, :final value) =>
+          value == null
+              ? const EmptyState(
+                  icon: Icons.groups_outlined,
+                  title: "This group isn't available",
+                )
+              : Column(
+                  children: [
+                    Expanded(child: _Messages(group: value)),
+                    MessageComposer(onSend: _send, sending: _sending),
+                  ],
+                ),
         AsyncValue(hasError: true) => ErrorState(
           message: "We couldn't load this group.",
           onRetry: () => ref.invalidate(conversationProvider(widget.cid)),

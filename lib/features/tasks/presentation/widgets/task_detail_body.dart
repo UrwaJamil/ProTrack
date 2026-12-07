@@ -112,9 +112,9 @@ class _TaskDetailBodyState extends ConsumerState<TaskDetailBody> {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            if (project.isArchived) ...[
+            if (!project.isActive) ...[
               const SizedBox(height: 16),
-              const _ArchivedNotice(),
+              _ArchivedNotice(completed: project.isCompleted),
             ],
             const SizedBox(height: 16),
             TaskInfoCard(task: task, overdue: overdue),
@@ -214,8 +214,11 @@ class _ReadOnlyStatus extends StatelessWidget {
   }
 }
 
+/// Shown on a task of a closed project: archived, or [completed].
 class _ArchivedNotice extends StatelessWidget {
-  const _ArchivedNotice();
+  const _ArchivedNotice({this.completed = false});
+
+  final bool completed;
 
   @override
   Widget build(BuildContext context) {
@@ -223,10 +226,14 @@ class _ArchivedNotice extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: ListTile(
-        leading: const Icon(Icons.inventory_2_outlined),
-        title: const Text('This project is archived'),
+        leading: Icon(completed ? Icons.task_alt : Icons.inventory_2_outlined),
+        title: Text(
+          completed ? 'This project is completed' : 'This project is archived',
+        ),
         subtitle: Text(
-          'Tasks are read-only until an Admin restores it.',
+          completed
+              ? 'Tasks are read-only until an Admin reopens it.'
+              : 'Tasks are read-only until an Admin restores it.',
           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
         ),
       ),

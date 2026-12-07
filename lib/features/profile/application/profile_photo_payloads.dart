@@ -3,5 +3,6 @@
 /// else). [delete] stands for `FieldValue.delete()`.
 Map<String, Object?> setPhotoUpdate(String photoB64) => {'photoB64': photoB64};
 
-Map<String, Object?> removePhotoUpdate({required Object delete}) =>
-    {'photoB64': delete};
+Map<String, Object?> removePhotoUpdate({required Object delete}) => {
+  'photoB64': delete,
+};

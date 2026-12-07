@@ -99,40 +99,40 @@ class _People extends StatelessWidget {
     // The list builds its footer only once it scrolls near the end (or
     // the first page doesn't fill the screen); that loads the next page.
     return ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        itemCount: people.length + (footer ? 1 : 0),
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (context, i) {
-          if (i == people.length) {
-            return _Footer(
-              state: state,
-              onRetry: onRetry,
-              onLoadMore: onLoadMore,
-            );
-          }
-          final u = people[i];
-          return Card(
-            key: ValueKey('person-${u.uid}'),
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: ListTile(
-              onTap: () => onOpen(u),
-              leading: UserAvatar.user(u, size: 40),
-              title: Text(
-                u.uid == me ? '${u.name} (You)' : u.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                u.email,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: RolePill(role: u.defaultRole),
-            ),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      itemCount: people.length + (footer ? 1 : 0),
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, i) {
+        if (i == people.length) {
+          return _Footer(
+            state: state,
+            onRetry: onRetry,
+            onLoadMore: onLoadMore,
           );
-        },
+        }
+        final u = people[i];
+        return Card(
+          key: ValueKey('person-${u.uid}'),
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            onTap: () => onOpen(u),
+            leading: UserAvatar.user(u, size: 40),
+            title: Text(
+              u.uid == me ? '${u.name} (You)' : u.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              u.email,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: RolePill(role: u.defaultRole),
+          ),
+        );
+      },
     );
   }
 }

@@ -2,8 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../auth/data/app_user.dart';
 
+/// `projects/{pid}.status`. Only an `active` project is live (on Home;
+/// tasks, members and meetings writable: the rules check `== 'active'`).
+/// `completed` (marked by a project Admin, reopenable) and `archived` are
+/// both read-only and off the Home list.
 enum ProjectStatus {
   active('active'),
+  completed('completed'),
   archived('archived');
 
   const ProjectStatus(this.value);
@@ -11,8 +16,11 @@ enum ProjectStatus {
   /// The exact string stored in `projects/{pid}.status`.
   final String value;
 
-  static ProjectStatus fromValue(String? value) =>
-      value == 'archived' ? ProjectStatus.archived : ProjectStatus.active;
+  static ProjectStatus fromValue(String? value) => switch (value) {
+    'archived' => ProjectStatus.archived,
+    'completed' => ProjectStatus.completed,
+    _ => ProjectStatus.active,
+  };
 }
 
 /// `projects/{pid}`. A member's role inside the project lives in [members]
@@ -30,6 +38,7 @@ class Project {
     required this.createdBy,
     required this.members,
     required this.createdAt,
+    this.completedAt,
   });
 
   final String id;
@@ -45,6 +54,10 @@ class Project {
   final Map<String, UserRole> members;
   final DateTime createdAt;
 
+  /// When a project Admin marked it completed. Set only while [status] is
+  /// [ProjectStatus.completed]; removed again on reopen.
+  final DateTime? completedAt;
+
   /// Display id derived from the doc id ("PRJ-7F3K"), so no counter doc is
   /// needed. Not unique in theory, but plenty to tell projects apart.
   String get shortId {
@@ -55,6 +68,13 @@ class Project {
   List<String> get memberIds => members.keys.toList();
 
   bool get isArchived => status == ProjectStatus.archived;
+
+  /// Marked completed by a project Admin ("Mark as completed").
+  bool get isCompleted => status == ProjectStatus.completed;
+
+  /// Live: shown on Home, and its tasks, members and meetings can change.
+  /// Completed and archived projects are both read-only.
+  bool get isActive => status == ProjectStatus.active;
 
   UserRole? roleOf(String uid) => members[uid];
 
@@ -76,6 +96,10 @@ class Project {
       },
       // Null while a just-created doc's server timestamp is pending.
       createdAt: _date(map['createdAt'], fallback: DateTime.now()),
+      completedAt: switch (map['completedAt']) {
+        final Timestamp t => t.toDate(),
+        _ => null,
+      },
     );
   }
 
@@ -90,6 +114,21 @@ class Project {
     'members': membersToMap(members),
     'memberIds': memberIds,
   };
+
+  /// A copy with a new [status] (and [completedAt], which only a completed
+  /// project keeps). Everything else, members included, is unchanged.
+  Project withStatus(ProjectStatus status, {DateTime? completedAt}) => Project(
+    id: id,
+    name: name,
+    description: description,
+    startDate: startDate,
+    deadline: deadline,
+    status: status,
+    createdBy: createdBy,
+    members: members,
+    createdAt: createdAt,
+    completedAt: status == ProjectStatus.completed ? completedAt : null,
+  );
 
   static Map<String, String> membersToMap(Map<String, UserRole> members) => {
     for (final entry in members.entries) entry.key: entry.value.value,

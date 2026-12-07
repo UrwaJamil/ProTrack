@@ -32,6 +32,7 @@ class PreviewLeaveRepository implements LeaveRepository {
     notifications[id] = data..['createdAt'] = DateTime.now();
     sink?.write(id, data);
   }
+
   final _requests = <String, LeaveRequest>{};
   final _days = <String, LeaveDays>{};
   final _store = LiveStore();

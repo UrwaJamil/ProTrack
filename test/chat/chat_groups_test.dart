@@ -42,27 +42,36 @@ void main() {
       );
     });
 
-    test('group message: count + 1 and my own readCount = it, nothing else', () {
-      final w = groupSendWrites(
-        me: 'm1',
-        messageId: 'x1',
-        text: 'y' * 250,
-        currentCount: 4,
-        now: 'NOW',
-      );
-      expect(w.message, {'senderId': 'm1', 'text': 'y' * 250, 'createdAt': 'NOW'});
-      expect(w.group, {
-        'lastMessage': 'y' * 200,
-        'lastMessageAt': 'NOW',
-        'lastSenderId': 'm1',
-        'lastMessageId': 'x1',
-        'messageCount': 5,
-        'readCount.m1': 5,
-      });
-    });
+    test(
+      'group message: count + 1 and my own readCount = it, nothing else',
+      () {
+        final w = groupSendWrites(
+          me: 'm1',
+          messageId: 'x1',
+          text: 'y' * 250,
+          currentCount: 4,
+          now: 'NOW',
+        );
+        expect(w.message, {
+          'senderId': 'm1',
+          'text': 'y' * 250,
+          'createdAt': 'NOW',
+        });
+        expect(w.group, {
+          'lastMessage': 'y' * 200,
+          'lastMessageAt': 'NOW',
+          'lastSenderId': 'm1',
+          'lastMessageId': 'x1',
+          'messageCount': 5,
+          'readCount.m1': 5,
+        });
+      },
+    );
 
     test('mark read: only my own readCount', () {
-      expect(groupMarkReadUpdate(me: 'm2', messageCount: 7), {'readCount.m2': 7});
+      expect(groupMarkReadUpdate(me: 'm2', messageCount: 7), {
+        'readCount.m2': 7,
+      });
     });
   });
 
@@ -94,10 +103,7 @@ void main() {
       expect(g.unreadFor('m2'), 3);
       expect(g.unreadFor('lead'), 0);
       expect(g.unreadFor('stranger'), 5);
-      expect(
-        g.copyWith(readCount: {'m2': 9}).unreadFor('m2'),
-        0,
-      );
+      expect(g.copyWith(readCount: {'m2': 9}).unreadFor('m2'), 0);
     });
 
     test('an empty group has no messages ("Group created")', () {
@@ -124,28 +130,35 @@ void main() {
         createdAt: DateTime(2026),
       ),
     };
-    final unreadDm = testConversation('admin', 'member1', [
-      testMessage('a', 'member1', 'Ping', t),
-    ], unread: {'admin': 1});
+    final unreadDm = testConversation(
+      'admin',
+      'member1',
+      [testMessage('a', 'member1', 'Ping', t)],
+      unread: {'admin': 1},
+    );
     final readDm = testConversation('admin', 'member2', [
       testMessage('b', 'admin', 'Thanks', t),
     ]);
-    final unreadGroup = testGroup('g1', 'Design', ['admin', 'member1'], [
-      testMessage('c', 'member1', 'Hello team', t),
-    ], readCount: {'admin': 0, 'member1': 1});
+    final unreadGroup = testGroup(
+      'g1',
+      'Design',
+      ['admin', 'member1'],
+      [testMessage('c', 'member1', 'Hello team', t)],
+      readCount: {'admin': 0, 'member1': 1},
+    );
     final emptyGroup = testGroup('g2', 'QA', ['admin', 'member2'], const []);
     final all = [unreadDm, readDm, unreadGroup, emptyGroup];
 
     test('All / Unread / Groups', () {
       expect(filterConversations(all, ChatFilter.all, me: 'admin'), all);
-      expect(
-        filterConversations(all, ChatFilter.unread, me: 'admin'),
-        [unreadDm, unreadGroup],
-      );
-      expect(
-        filterConversations(all, ChatFilter.groups, me: 'admin'),
-        [unreadGroup, emptyGroup],
-      );
+      expect(filterConversations(all, ChatFilter.unread, me: 'admin'), [
+        unreadDm,
+        unreadGroup,
+      ]);
+      expect(filterConversations(all, ChatFilter.groups, me: 'admin'), [
+        unreadGroup,
+        emptyGroup,
+      ]);
     });
 
     test('previews: "You:", group "Sender:", plain DM text', () {
@@ -180,7 +193,9 @@ void main() {
       expect(d.canCreate, isFalse);
       expect(d.copyWith(name: '   ').canCreate, isFalse);
       expect(d.copyWith(name: ' Team ').canCreate, isTrue);
-      final full = d.copyWith(selected: [for (var i = 0; i < 29; i++) person(i)]);
+      final full = d.copyWith(
+        selected: [for (var i = 0; i < 29; i++) person(i)],
+      );
       expect(full.isFull, isTrue);
       expect(GroupDraft.maxOthers, 29);
     });
@@ -209,7 +224,10 @@ void main() {
 
     test('sizes, duplicates, names and impersonation are refused', () async {
       final chat = fakeChat(uid: 'admin');
-      await expectLater(chat.createGroup(me: 'admin', name: 'X', others: []), _deny);
+      await expectLater(
+        chat.createGroup(me: 'admin', name: 'X', others: []),
+        _deny,
+      );
       await expectLater(
         chat.createGroup(
           me: 'admin',
@@ -236,35 +254,42 @@ void main() {
       );
     });
 
-    test('members send (count + 1) and mark read; non-members cannot', () async {
-      final g = testGroup('g1', 'Design', ['admin', 'member1'], [
-        testMessage('c', 'admin', 'Hi', t),
-      ], readCount: {'admin': 1, 'member1': 0});
-      final asMember = fakeChat(uid: 'member1', conversations: [g]);
-      expect(asMember.conversation('g1')!.unreadFor('member1'), 1);
-      await asMember.sendToGroup(cid: 'g1', me: 'member1', text: 'Hello');
-      final after = asMember.conversation('g1')!;
-      expect(after.messageCount, 2);
-      expect(after.readCount, {'admin': 1, 'member1': 2});
-      expect(after.unreadFor('admin'), 1);
-      expect(after.unreadFor('member1'), 0);
-      await expectLater(
-        asMember.sendToGroup(cid: 'g1', me: 'admin', text: 'x'),
-        _deny,
-      );
+    test(
+      'members send (count + 1) and mark read; non-members cannot',
+      () async {
+        final g = testGroup(
+          'g1',
+          'Design',
+          ['admin', 'member1'],
+          [testMessage('c', 'admin', 'Hi', t)],
+          readCount: {'admin': 1, 'member1': 0},
+        );
+        final asMember = fakeChat(uid: 'member1', conversations: [g]);
+        expect(asMember.conversation('g1')!.unreadFor('member1'), 1);
+        await asMember.sendToGroup(cid: 'g1', me: 'member1', text: 'Hello');
+        final after = asMember.conversation('g1')!;
+        expect(after.messageCount, 2);
+        expect(after.readCount, {'admin': 1, 'member1': 2});
+        expect(after.unreadFor('admin'), 1);
+        expect(after.unreadFor('member1'), 0);
+        await expectLater(
+          asMember.sendToGroup(cid: 'g1', me: 'admin', text: 'x'),
+          _deny,
+        );
 
-      final outsider = fakeChat(uid: 'member2', conversations: [g]);
-      await expectLater(outsider.watchConversation('g1').first, _deny);
-      await expectLater(outsider.watchMessages('g1', limit: 30).first, _deny);
-      await expectLater(
-        outsider.sendToGroup(cid: 'g1', me: 'member2', text: 'x'),
-        _deny,
-      );
-      await expectLater(outsider.markGroupRead('g1', 'member2'), _deny);
+        final outsider = fakeChat(uid: 'member2', conversations: [g]);
+        await expectLater(outsider.watchConversation('g1').first, _deny);
+        await expectLater(outsider.watchMessages('g1', limit: 30).first, _deny);
+        await expectLater(
+          outsider.sendToGroup(cid: 'g1', me: 'member2', text: 'x'),
+          _deny,
+        );
+        await expectLater(outsider.markGroupRead('g1', 'member2'), _deny);
 
-      final asAdmin = fakeChat(uid: 'admin', conversations: [after]);
-      await asAdmin.markGroupRead('g1', 'admin');
-      expect(asAdmin.conversation('g1')!.unreadFor('admin'), 0);
-    });
+        final asAdmin = fakeChat(uid: 'admin', conversations: [after]);
+        await asAdmin.markGroupRead('g1', 'admin');
+        expect(asAdmin.conversation('g1')!.unreadFor('admin'), 0);
+      },
+    );
   });
 }

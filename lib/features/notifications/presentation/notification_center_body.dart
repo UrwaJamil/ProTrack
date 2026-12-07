@@ -77,6 +77,20 @@ class _ListState extends ConsumerState<_List> {
           .markRead(n.id)
           .catchError((Object _) {});
     }
+    if (n.type == NotificationType.meetingCancelled) {
+      // The meeting was deleted with this notice: nothing to open.
+      final title = n.meetingTitle;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            title == null || title.isEmpty
+                ? 'This meeting was cancelled'
+                : '"$title" was cancelled',
+          ),
+        ),
+      );
+      return;
+    }
     if (target != null) router.push(target);
   }
 

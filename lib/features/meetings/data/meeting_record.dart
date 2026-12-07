@@ -1,12 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Longest transcript / notes (rules: 50,000 / 2,000).
-const maxTranscriptLength = 50000;
+/// Longest transcript (rules: 200,000 characters).
+const maxTranscriptLength = 200000;
+
+/// Longest notes (rules: 2,000).
 const maxRecordNotesLength = 2000;
 
 /// `meetingRecords/{meetingId}`: the host Admin's private transcript and
-/// notes for one meeting (v1: pasted or typed; no audio, no automatic
-/// transcription).
+/// notes for one meeting, typed or pasted by hand once it has ended. No
+/// audio is ever stored.
 class MeetingRecord {
   const MeetingRecord({
     required this.meetingId,
@@ -27,6 +29,11 @@ class MeetingRecord {
   final DateTime? updatedAt;
 
   bool get hasTranscript => transcript.trim().isNotEmpty;
+
+  /// Fields older records may still hold from the removed live
+  /// transcription. The rules no longer accept them, so every update
+  /// deletes them (`MeetingRecordRepository.save`).
+  static const legacyFields = ['source', 'languages'];
 
   factory MeetingRecord.fromMap(String id, Map<String, dynamic> map) =>
       MeetingRecord(
@@ -50,11 +57,7 @@ Map<String, Object?> meetingRecordWrite({
   required bool exists,
   required Object now,
 }) => {
-  if (!exists) ...{
-    'meetingId': meetingId,
-    'organizerId': me,
-    'createdAt': now,
-  },
+  if (!exists) ...{'meetingId': meetingId, 'organizerId': me, 'createdAt': now},
   'transcript': transcript,
   'notes': notes,
   'updatedAt': now,
@@ -63,7 +66,7 @@ Map<String, Object?> meetingRecordWrite({
 /// `null` when [transcript] / [notes] fit the limits, else the reason.
 String? validateRecord({required String transcript, required String notes}) {
   if (transcript.length > maxTranscriptLength) {
-    return 'The transcript can be at most $maxTranscriptLength characters';
+    return 'The transcript can be at most 200,000 characters';
   }
   if (notes.length > maxRecordNotesLength) {
     return 'Notes can be at most $maxRecordNotesLength characters';

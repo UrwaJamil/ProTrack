@@ -1,4 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../../notifications/data/app_notification.dart' show clipText;
+import 'meeting.dart';
 
 // `notifications/{id}` payloads for meetings (Phase 13), without
 // `createdAt` (the writer adds the server timestamp). Each id is fixed per
@@ -6,7 +9,10 @@ import '../../notifications/data/app_notification.dart' show clipText;
 // - scheduled: `meeting_scheduled_<mid>_<uid>` (the create batch);
 // - rescheduled: `meeting_updated_<mid>_<version>_<uid>`, where `version`
 //   is the meeting's new `scheduleVersion` (once per reschedule);
-// - cancelled: `meeting_cancelled_<mid>_<uid>` (cancelling is final).
+// - cancelled: `meeting_cancelled_<mid>_<uid>`, in the batch that deletes
+//   the meeting (cancel = delete, before it starts).
+// Every meeting notice also carries a snapshot (`meetingTitle`,
+// `meetingStartAt`), so it still reads right once the meeting is gone.
 
 const meetingScheduledType = 'meeting_scheduled';
 const meetingUpdatedType = 'meeting_updated';
@@ -43,6 +49,7 @@ Map<String, dynamic> meetingNotification({
   required String projectId,
   required String meetingId,
   required String detail,
+  DateTime? meetingStartAt,
 }) {
   final title = clipText(meetingTitle, 100);
   return {
@@ -57,6 +64,50 @@ Map<String, dynamic> meetingNotification({
       _ => '$title was cancelled',
     },
     'detail': clipText(detail, 140),
+    'meetingTitle': title,
+    if (meetingStartAt != null)
+      'meetingStartAt': Timestamp.fromDate(meetingStartAt.toUtc()),
     'read': false,
   };
 }
+
+/// Cancelling = deleting the meeting (before it starts). The batch: the
+/// meeting doc's delete plus, for each participant but the organizer, a
+/// `meeting_cancelled` notice (fixed id) with the title and original start,
+/// so it renders without the meeting. Without `createdAt` (the writer adds
+/// the server timestamp).
+typedef MeetingCancelWrites = ({
+  String meetingPath,
+  Map<String, Map<String, dynamic>> notices,
+});
+
+MeetingCancelWrites meetingCancelWrites(
+  Meeting meeting, {
+  required String organizerName,
+  required String detail,
+}) => (
+  meetingPath: 'meetings/${meeting.id}',
+  notices: {
+    for (final uid in meetingRecipients(
+      meeting.participantIds,
+      meeting.organizerId,
+    ))
+      meetingCancelledNotificationId(meeting.id, uid): meetingNotification(
+        type: meetingCancelledType,
+        recipient: uid,
+        organizerUid: meeting.organizerId,
+        organizerName: organizerName,
+        meetingTitle: meeting.title,
+        projectId: meeting.projectId,
+        meetingId: meeting.id,
+        detail: detail,
+        meetingStartAt: meeting.startAt,
+      ),
+  },
+);
+
+/// Whether the organizer may still cancel (= delete) [m] at [now]: it
+/// hasn't started (by the clock or, in-app, by the host joining). The
+/// rules check the same.
+bool canCancelMeeting(Meeting m, {required DateTime now}) =>
+    !m.isCancelled && m.startAt.isAfter(now) && m.startedAt == null;

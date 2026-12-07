@@ -55,36 +55,39 @@ void main() {
     );
   });
 
-  test('Meet tab, Leave screens, Completed projects: each role only its own', () {
-    const member = [
-      '/member/meet',
-      '/member/leave',
-      '/member/leave/new',
-      '/member/leave/l1',
-      '/member/projects/completed',
-    ];
-    const leader = [
-      '/leader/meet',
-      '/leader/leave',
-      '/leader/leave/new',
-      '/leader/projects/completed',
-    ];
-    for (final path in member) {
-      expect(authRedirect(_signedIn(UserRole.member), path), isNull);
-      expect(
-        authRedirect(_signedIn(UserRole.leader), path),
-        '/leader/projects',
-      );
-    }
-    for (final path in leader) {
-      expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
-      // Members are still redirected from every /leader route.
-      expect(
-        authRedirect(_signedIn(UserRole.member), path),
-        '/member/projects',
-      );
-    }
-  });
+  test(
+    'Meet tab, Leave screens, Completed projects: each role only its own',
+    () {
+      const member = [
+        '/member/meet',
+        '/member/leave',
+        '/member/leave/new',
+        '/member/leave/l1',
+        '/member/projects/completed',
+      ];
+      const leader = [
+        '/leader/meet',
+        '/leader/leave',
+        '/leader/leave/new',
+        '/leader/projects/completed',
+      ];
+      for (final path in member) {
+        expect(authRedirect(_signedIn(UserRole.member), path), isNull);
+        expect(
+          authRedirect(_signedIn(UserRole.leader), path),
+          '/leader/projects',
+        );
+      }
+      for (final path in leader) {
+        expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
+        // Members are still redirected from every /leader route.
+        expect(
+          authRedirect(_signedIn(UserRole.member), path),
+          '/member/projects',
+        );
+      }
+    },
+  );
 
   test('the bell and Analytics pages are reachable outside the tabs', () {
     expect(authRedirect(_signedIn(UserRole.member), '/notifications'), isNull);
@@ -129,28 +132,12 @@ void main() {
     ];
     for (final path in member) {
       expect(authRedirect(_signedIn(UserRole.member), path), isNull);
-      expect(authRedirect(_signedIn(UserRole.leader), path), '/leader/projects');
+      expect(
+        authRedirect(_signedIn(UserRole.leader), path),
+        '/leader/projects',
+      );
     }
     for (final path in leader) {
-      expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
-      expect(authRedirect(_signedIn(UserRole.member), path), '/member/projects');
-    }
-  });
-
-  test('Settings: /settings/* for both roles; Admin-only pages redirect Members', () {
-    for (final path in [
-      '/settings/appearance',
-      '/settings/change-password',
-      '/settings/monthly-leave',
-    ]) {
-      expect(authRedirect(_signedIn(UserRole.member), path), isNull);
-      expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
-    }
-    for (final path in [
-      '/leader/settings/team',
-      '/leader/meeting-records',
-      '/leader/meeting-records/mt1',
-    ]) {
       expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
       expect(
         authRedirect(_signedIn(UserRole.member), path),
@@ -158,6 +145,31 @@ void main() {
       );
     }
   });
+
+  test(
+    'Settings: /settings/* for both roles; Admin-only pages redirect Members',
+    () {
+      for (final path in [
+        '/settings/appearance',
+        '/settings/change-password',
+        '/settings/monthly-leave',
+      ]) {
+        expect(authRedirect(_signedIn(UserRole.member), path), isNull);
+        expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
+      }
+      for (final path in [
+        '/leader/settings/team',
+        '/leader/meeting-records',
+        '/leader/meeting-records/mt1',
+      ]) {
+        expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
+        expect(
+          authRedirect(_signedIn(UserRole.member), path),
+          '/member/projects',
+        );
+      }
+    },
+  );
 
   test('creating a project is Admin-dashboard only', () {
     expect(

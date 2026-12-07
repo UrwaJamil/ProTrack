@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/responsive.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/data/app_user.dart';
@@ -46,34 +47,30 @@ class ChatsListBody extends ConsumerWidget {
     final conversations = ref.watch(myConversationsProvider);
     final filter = ref.watch(chatFilterProvider);
     final me = ref.watch(currentUidProvider) ?? '';
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _Header(),
-            const _Filters(),
-            // Error first: an error with no data shows the error state even
-            // while a reload is pending, so the list never spins forever
-            // (e.g. rules or the index not deployed yet).
-            Expanded(
-              child: switch (conversations) {
-                AsyncValue(:final value?) => _FilteredList(
-                  conversations: filterConversations(value, filter, me: me),
-                  filter: filter,
-                  adminView: adminView,
-                ),
-                AsyncValue(hasError: true) => ErrorState(
-                  message: "We couldn't load your chats.",
-                  onRetry: () => ref.invalidate(myConversationsProvider),
-                ),
-                _ => const Center(child: CircularProgressIndicator()),
-              },
-            ),
-          ],
-        ),
+    return CenteredContent(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Header(),
+          const _Filters(),
+          // Error first: an error with no data shows the error state even
+          // while a reload is pending, so the list never spins forever
+          // (e.g. rules or the index not deployed yet).
+          Expanded(
+            child: switch (conversations) {
+              AsyncValue(:final value?) => _FilteredList(
+                conversations: filterConversations(value, filter, me: me),
+                filter: filter,
+                adminView: adminView,
+              ),
+              AsyncValue(hasError: true) => ErrorState(
+                message: "We couldn't load your chats.",
+                onRetry: () => ref.invalidate(myConversationsProvider),
+              ),
+              _ => const Center(child: CircularProgressIndicator()),
+            },
+          ),
+        ],
       ),
     );
   }
@@ -94,9 +91,8 @@ class _Header extends ConsumerWidget {
           Expanded(
             child: Text(
               'Chat',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           if (canCreateGroups)

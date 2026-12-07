@@ -79,27 +79,24 @@ Future<void> _pickDay(WidgetTester tester, int day) async {
 
 void main() {
   group('Meetings list', () {
-    testWidgets('Upcoming: soonest first, with Today / Starting soon / '
-        'Cancelled pills and my RSVP', (tester) async {
+    testWidgets('Upcoming: soonest first, with Today / Starting soon pills '
+        'and my RSVP; old cancelled docs are hidden', (tester) async {
       await pumpMeetings(
         tester,
         uid: 'member1',
         location: '/member/meetings',
         meetings: _meetings,
       );
-      expect(_cardTitles(tester), [
-        'Stand-up',
-        'Design review',
-        'Planning',
-        'Design sync',
-      ]);
-      expect(find.text('Upcoming (4)'), findsOneWidget);
+      // "Design sync" was saved as cancelled: never shown.
+      expect(_cardTitles(tester), ['Stand-up', 'Design review', 'Planning']);
+      expect(find.text('Upcoming (3)'), findsOneWidget);
       expect(find.text('Starting soon'), findsOneWidget);
       expect(find.text('Today'), findsOneWidget);
-      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.textContaining('ancelled'), findsNothing);
+      expect(find.text('Design sync'), findsNothing);
       expect(find.text('Accepted'), findsOneWidget);
       expect(find.text('Declined'), findsOneWidget);
-      expect(find.text('No reply'), findsNWidgets(2));
+      expect(find.text('No reply'), findsOneWidget);
       // Start time only.
       expect(find.text('Tue, 17 Nov · 3:00 PM'), findsOneWidget);
       expect(find.text('2 participants'), findsWidgets);
@@ -186,7 +183,8 @@ void main() {
         find.text('Project'),
         find.text('Date'),
         find.text('Meeting time'),
-        find.text('Meeting link (optional)'),
+        // New meetings default to "In ProTrack": no link field.
+        find.text('Meeting type'),
         find.text('Participants'),
         find.text('You (organizer)'),
         find.text('Select at least one participant'),
@@ -258,6 +256,8 @@ void main() {
       await _pickDay(tester, 20);
       await _pickTime(tester, 'Meeting time', hour: 3, minute: 0, pm: true);
       await tapVisible(tester, find.text('Mo Member'));
+      // The link field only shows for "External link".
+      await tapVisible(tester, find.text('External link'));
       await tester.enterText(
         fieldWithHint('https://meet.example.com/abc'),
         'meet.example.com',
@@ -433,7 +433,7 @@ void main() {
   });
 
   group('Meeting detail', () {
-    testWidgets('organizer: Edit and Cancel meeting (confirmed)', (
+    testWidgets('organizer: Edit and Cancel meeting (confirmed = deleted)', (
       tester,
     ) async {
       final app = await pumpMeetings(
@@ -456,10 +456,15 @@ void main() {
       await tapVisible(tester, find.text('Cancel meeting'));
       await tester.tap(find.widgetWithText(FilledButton, 'Cancel meeting'));
       await tester.pumpAndSettle();
-      expect(app.repo.meetings['later']!.isCancelled, isTrue);
+      // Deleted (not kept as cancelled), participants notified with a
+      // self-contained notice; the detail screen closed.
+      expect(app.repo.meetings.containsKey('later'), isFalse);
       expect(app.notices.docs.keys, ['meeting_cancelled_later_member1']);
-      expect(find.text('Cancelled'), findsOneWidget);
-      expect(find.text('This meeting was cancelled.'), findsOneWidget);
+      final notice = app.notices.docs['meeting_cancelled_later_member1']!;
+      expect(notice['meetingTitle'], 'Design review');
+      expect(notice['meetingStartAt'], isNotNull);
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Cancelled'), findsNothing);
       expect(find.text('Edit'), findsNothing);
     });
 
@@ -530,7 +535,8 @@ void main() {
         location: '/member/meet',
       );
       expect(find.text('Meetings'), findsOneWidget);
-      expect(find.text('Upcoming (4)'), findsOneWidget);
+      expect(find.text('Upcoming (3)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('meet-new')), findsNothing);
       expect(find.text('Schedule meeting'), findsNothing);
       await tester.tap(find.text('Stand-up'));
       await tester.pumpAndSettle();
@@ -545,8 +551,12 @@ void main() {
         location: '/leader/meet',
       );
       // The Admin also organizes "Admins only" (member1 isn't invited).
-      expect(find.text('Upcoming (5)'), findsOneWidget);
-      await tester.tap(find.text('Schedule meeting'));
+      expect(find.text('Upcoming (4)'), findsOneWidget);
+      // One "New" button; Schedule meeting is in its speed-dial.
+      expect(find.text('Schedule meeting'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('meet-new')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('meet-schedule')));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(AppBar, 'Schedule meeting'), findsOneWidget);
       expect(find.text('Meeting time'), findsOneWidget);
@@ -555,13 +565,11 @@ void main() {
       expect(find.text('Participants'), findsOneWidget);
     });
 
-    testWidgets('Admin leading no active project: no Schedule', (
-      tester,
-    ) async {
+    testWidgets('Admin leading no active project: no Schedule', (tester) async {
       // admin2 leads nothing in these fixtures.
       await pumpMeetings(tester, uid: 'admin2', location: '/leader/meet');
       expect(find.text('Upcoming (0)'), findsOneWidget);
-      expect(find.text('Schedule meeting'), findsNothing);
+      expect(find.byKey(const ValueKey('meet-new')), findsNothing);
     });
   });
 }

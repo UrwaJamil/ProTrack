@@ -8,7 +8,6 @@ import '../../application/meeting_timing.dart';
 import '../../application/meetings_providers.dart';
 import '../../data/meeting.dart';
 import '../meeting_paths.dart';
-import 'meeting_pills.dart';
 
 /// "Meetings on selected day" (time, title, project), above the day's
 /// tasks. Shows nothing when the day has no meetings.
@@ -88,10 +87,7 @@ class CalendarMeetingTile extends StatelessWidget {
           m.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            decoration: m.isCancelled ? TextDecoration.lineThrough : null,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         subtitle: Text(
           [
@@ -102,7 +98,6 @@ class CalendarMeetingTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(color: colors.onSurfaceVariant),
         ),
-        trailing: m.isCancelled ? const MeetingCancelledPill() : null,
       ),
     );
   }

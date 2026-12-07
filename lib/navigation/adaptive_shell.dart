@@ -78,8 +78,10 @@ class AdaptiveShell extends StatelessWidget {
                     for (final (i, d) in destinations.indexed)
                       NavigationRailDestination(
                         icon: _dot(d.icon, dotIndexes.contains(i)),
-                        selectedIcon:
-                            _dot(d.selectedIcon, dotIndexes.contains(i)),
+                        selectedIcon: _dot(
+                          d.selectedIcon,
+                          dotIndexes.contains(i),
+                        ),
                         label: Text(d.label),
                       ),
                   ],

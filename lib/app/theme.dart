@@ -13,6 +13,7 @@ class AppPalette {
   static const accentLight = Color(0xFF4A6B8A);
   static const accentDark = Color(0xFF8FB4D9);
   static const backgroundLight = Color(0xFFF7F9FC);
+
   /// Behind the logo mark in both modes (`AppColors.logoTile`).
   static const backgroundDark = Color(0xFF121826);
 
@@ -46,6 +47,21 @@ class AppPalette {
   static const yellowTint = Color(0xFFFFF3C4);
   static const mintTint = Color(0xFFD8F5EA);
   static const skyTint = Color(0xFFDCEFFC);
+
+  /// Light box borders: a deeper shade of each box color.
+  static const leaveBorderLight = Color(0xFFD9A81E);
+  static const createBorderLight = Color(0xFF2FA37F);
+  static const completedBorderLight = Color(0xFF3B8FC4);
+
+  /// Box shadows. Light: navy (#27374D) at 10 % and 6 %. Dark: black at
+  /// 45 % plus a faint glow of the box accent at 12 %.
+  static const boxShadowSoftLight = Color(0x1A27374D);
+  static const boxShadowTightLight = Color(0x0F27374D);
+  static const boxShadowDark = Color(0x73000000);
+  static const yellowGlow = Color(0x1FFFC93C);
+  static const mintGlow = Color(0x1F4CD6A8);
+  static const skyGlow = Color(0x1F5BB8F0);
+
   /// Light Home box subtitles (titles / buttons use primaryLight).
   static const homeBoxSubtitle = Color(0xFF5B6B7D);
 
@@ -55,11 +71,14 @@ class AppPalette {
   static const navInactiveDark = Color(0xFF7F92A6);
   static const navIndicatorDark = Color(0xFF1F3047);
   static const coralDark = Color(0xFFFF6B5B);
-  /// Card / toggle border: rgba(147,175,198,0.18); chips: 0.25.
-  static const hairlineDark = Color(0x2E93AFC6);
-  static const chipBorderDark = Color(0x4093AFC6);
-  /// App bar / bottom bar hairline: rgba(255,255,255,0.08).
-  static const chromeHairlineDark = Color(0x14FFFFFF);
+
+  /// Dark borders (cards, the All / My toggle, chips, the due-date chip):
+  /// #93AFC6 at 35 %, clearly visible on the #131F30 surface.
+  static const hairlineDark = Color(0x5993AFC6);
+
+  /// App bar bottom line / bottom nav top line: #93AFC6 at 28 %.
+  static const chromeHairlineDark = Color(0x4793AFC6);
+
   /// Small raised chips ("N active", due date).
   static const raisedDark = Color(0xFF1B2A3D);
   static const chipTextDark = Color(0xFFC5D2DE);
@@ -67,16 +86,18 @@ class AppPalette {
   static const activePillDark = Color(0xFF12362B);
   static const progressTrackDark = Color(0xFF22314A);
   static const leaveBoxDark = Color(0xFF2B2112);
-  static const leaveBorderDark = Color(0xFF8A6A20);
+
+  /// Box borders: the accent at 70 %.
+  static const leaveBorderDark = Color(0xB3FFC93C);
   static const leaveSubtitleDark = Color(0xFFD9C79A);
   static const leaveSecondaryTextDark = Color(0xFFFFE9A8);
   static const onYellowDark = Color(0xFF1A1405);
   static const createBoxDark = Color(0xFF11271F);
-  static const createBorderDark = Color(0xFF2E6B4F);
+  static const createBorderDark = Color(0xB34CD6A8);
   static const createSubtitleDark = Color(0xFF9FD9C2);
   static const onMintDark = Color(0xFF06261B);
   static const completedBoxDark = Color(0xFF12243A);
-  static const completedBorderDark = Color(0xFF2D5A8C);
+  static const completedBorderDark = Color(0xB35BB8F0);
   static const completedSubtitleDark = Color(0xFF9CC3E6);
   static const onSkyDark = Color(0xFF06223A);
 }
@@ -91,13 +112,20 @@ class HomeBoxColors {
     required this.subtitle,
     required this.button,
     required this.onButton,
+    required this.borderWidth,
     this.border,
+    this.shadows = const [],
   });
 
   final Color background;
 
-  /// 1 px accent border (dark mode); null = none (light mode).
+  /// The box border (light: a deeper shade of the box color; dark: the
+  /// accent at 70 %), [borderWidth] wide; null = none.
   final Color? border;
+  final double borderWidth;
+
+  /// The box shadow layers (both themes; same 20 px radius as the box).
+  final List<BoxShadow> shadows;
   final Color title;
   final Color subtitle;
 
@@ -110,6 +138,8 @@ class HomeBoxColors {
       HomeBoxColors(
         background: Color.lerp(a.background, b.background, t)!,
         border: _lerpNullable(a.border, b.border, t),
+        borderWidth: a.borderWidth + (b.borderWidth - a.borderWidth) * t,
+        shadows: BoxShadow.lerpList(a.shadows, b.shadows, t) ?? const [],
         title: Color.lerp(a.title, b.title, t)!,
         subtitle: Color.lerp(a.subtitle, b.subtitle, t)!,
         button: Color.lerp(a.button, b.button, t)!,
@@ -148,6 +178,7 @@ class HomeColors extends ThemeExtension<HomeColors> {
     required this.badge,
     required this.onBadge,
     required this.cardShadow,
+    required this.borderWidth,
     this.stickerChip,
     this.cardBorder,
     this.countChipBackground,
@@ -198,6 +229,11 @@ class HomeColors extends ThemeExtension<HomeColors> {
   /// The project cards' soft shadow.
   final Color cardShadow;
 
+  /// Width of the Home borders (dark: boxes, cards, the All / My toggle,
+  /// chips, the due-date chip): 1 px in light, 1.2 px in dark so they
+  /// stay visible on any device pixel ratio.
+  final double borderWidth;
+
   // ---- Dark-only (null in light mode) ----
 
   /// A white rounded chip behind each box sticker.
@@ -246,9 +282,36 @@ class HomeColors extends ThemeExtension<HomeColors> {
   final Color? navTopBorder;
   final Color? navDot;
 
+  /// The Home boxes' border width, the same in both themes.
+  static const _boxBorderWidth = 1.2;
+
+  /// Light box shadow: two soft navy layers.
+  static const _lightBoxShadows = [
+    BoxShadow(
+      color: AppPalette.boxShadowSoftLight,
+      blurRadius: 16,
+      offset: Offset(0, 6),
+    ),
+    BoxShadow(
+      color: AppPalette.boxShadowTightLight,
+      blurRadius: 4,
+      offset: Offset(0, 1),
+    ),
+  ];
+
+  /// Dark box shadow (each box adds a faint glow of its accent).
+  static const _darkBoxShadow = BoxShadow(
+    color: AppPalette.boxShadowDark,
+    blurRadius: 20,
+    offset: Offset(0, 8),
+  );
+
   static const light = HomeColors(
     leave: HomeBoxColors(
       background: AppPalette.yellowTint,
+      border: AppPalette.leaveBorderLight,
+      borderWidth: _boxBorderWidth,
+      shadows: _lightBoxShadows,
       title: AppPalette.primaryLight,
       subtitle: AppPalette.homeBoxSubtitle,
       button: AppPalette.primaryLight,
@@ -256,6 +319,9 @@ class HomeColors extends ThemeExtension<HomeColors> {
     ),
     create: HomeBoxColors(
       background: AppPalette.mintTint,
+      border: AppPalette.createBorderLight,
+      borderWidth: _boxBorderWidth,
+      shadows: _lightBoxShadows,
       title: AppPalette.primaryLight,
       subtitle: AppPalette.homeBoxSubtitle,
       button: AppPalette.primaryLight,
@@ -263,6 +329,9 @@ class HomeColors extends ThemeExtension<HomeColors> {
     ),
     completed: HomeBoxColors(
       background: AppPalette.skyTint,
+      border: AppPalette.completedBorderLight,
+      borderWidth: _boxBorderWidth,
+      shadows: _lightBoxShadows,
       title: AppPalette.primaryLight,
       subtitle: AppPalette.homeBoxSubtitle,
       button: AppPalette.primaryLight,
@@ -278,12 +347,22 @@ class HomeColors extends ThemeExtension<HomeColors> {
     badge: AppPalette.coral,
     onBadge: AppPalette.textPrimaryLight,
     cardShadow: Color(0x1427374D), // primary navy at ~8%
+    borderWidth: 1,
   );
 
   static const dark = HomeColors(
     leave: HomeBoxColors(
       background: AppPalette.leaveBoxDark,
       border: AppPalette.leaveBorderDark,
+      borderWidth: _boxBorderWidth,
+      shadows: [
+        _darkBoxShadow,
+        BoxShadow(
+          color: AppPalette.yellowGlow,
+          blurRadius: 18,
+          offset: Offset(0, 4),
+        ),
+      ],
       title: AppPalette.textPrimaryDark,
       subtitle: AppPalette.leaveSubtitleDark,
       button: AppPalette.yellow,
@@ -292,6 +371,15 @@ class HomeColors extends ThemeExtension<HomeColors> {
     create: HomeBoxColors(
       background: AppPalette.createBoxDark,
       border: AppPalette.createBorderDark,
+      borderWidth: _boxBorderWidth,
+      shadows: [
+        _darkBoxShadow,
+        BoxShadow(
+          color: AppPalette.mintGlow,
+          blurRadius: 18,
+          offset: Offset(0, 4),
+        ),
+      ],
       title: AppPalette.textPrimaryDark,
       subtitle: AppPalette.createSubtitleDark,
       button: AppPalette.mint,
@@ -300,6 +388,15 @@ class HomeColors extends ThemeExtension<HomeColors> {
     completed: HomeBoxColors(
       background: AppPalette.completedBoxDark,
       border: AppPalette.completedBorderDark,
+      borderWidth: _boxBorderWidth,
+      shadows: [
+        _darkBoxShadow,
+        BoxShadow(
+          color: AppPalette.skyGlow,
+          blurRadius: 18,
+          offset: Offset(0, 4),
+        ),
+      ],
       title: AppPalette.textPrimaryDark,
       subtitle: AppPalette.completedSubtitleDark,
       button: AppPalette.sky,
@@ -315,6 +412,7 @@ class HomeColors extends ThemeExtension<HomeColors> {
     badge: AppPalette.coralDark,
     onBadge: AppPalette.surfaceLight,
     cardShadow: Color(0x52000000), // black at ~32%
+    borderWidth: 1.2,
     stickerChip: AppPalette.surfaceLight,
     cardBorder: AppPalette.hairlineDark,
     countChipBackground: AppPalette.raisedDark,
@@ -327,7 +425,7 @@ class HomeColors extends ThemeExtension<HomeColors> {
     chipSelected: AppPalette.secondaryUi,
     onChipSelected: AppPalette.pageDark,
     chipBackground: AppPalette.surfaceDark,
-    chipBorder: AppPalette.chipBorderDark,
+    chipBorder: AppPalette.hairlineDark,
     chipForeground: AppPalette.chipTextDark,
     chipDanger: AppPalette.coralDark,
     activePillBackground: AppPalette.activePillDark,
@@ -356,6 +454,7 @@ class HomeColors extends ThemeExtension<HomeColors> {
     Color? badge,
     Color? onBadge,
     Color? cardShadow,
+    double? borderWidth,
     Color? stickerChip,
     Color? cardBorder,
     Color? countChipBackground,
@@ -394,6 +493,7 @@ class HomeColors extends ThemeExtension<HomeColors> {
     badge: badge ?? this.badge,
     onBadge: onBadge ?? this.onBadge,
     cardShadow: cardShadow ?? this.cardShadow,
+    borderWidth: borderWidth ?? this.borderWidth,
     stickerChip: stickerChip ?? this.stickerChip,
     cardBorder: cardBorder ?? this.cardBorder,
     countChipBackground: countChipBackground ?? this.countChipBackground,
@@ -441,6 +541,7 @@ class HomeColors extends ThemeExtension<HomeColors> {
       badge: l(badge, other.badge),
       onBadge: l(onBadge, other.onBadge),
       cardShadow: l(cardShadow, other.cardShadow),
+      borderWidth: borderWidth + (other.borderWidth - borderWidth) * t,
       stickerChip: n(stickerChip, other.stickerChip),
       cardBorder: n(cardBorder, other.cardBorder),
       countChipBackground: n(countChipBackground, other.countChipBackground),
@@ -456,14 +557,8 @@ class HomeColors extends ThemeExtension<HomeColors> {
       chipBorder: n(chipBorder, other.chipBorder),
       chipForeground: n(chipForeground, other.chipForeground),
       chipDanger: n(chipDanger, other.chipDanger),
-      activePillBackground: n(
-        activePillBackground,
-        other.activePillBackground,
-      ),
-      activePillForeground: n(
-        activePillForeground,
-        other.activePillForeground,
-      ),
+      activePillBackground: n(activePillBackground, other.activePillBackground),
+      activePillForeground: n(activePillForeground, other.activePillForeground),
       progressTrack: n(progressTrack, other.progressTrack),
       progressFill: n(progressFill, other.progressFill),
       dueChipBackground: n(dueChipBackground, other.dueChipBackground),

@@ -8,8 +8,8 @@ import 'preview_meeting_repository.dart' show PreviewPermissionDenied;
 /// refuses what `firestore.rules` refuses: anyone but an Admin
 /// ([isAdmin]); an existing record of someone else (by its own
 /// organizerId, even if the meeting is gone); creating one for a meeting
-/// I don't organize, or before it has ended (unless cancelled); over-long
-/// text.
+/// I don't organize, or before it has ended (cancelled meetings are
+/// deleted, so they get none); over-long text.
 class PreviewMeetingRecordRepository implements MeetingRecordRepository {
   PreviewMeetingRecordRepository({
     required this.currentUid,
@@ -61,7 +61,10 @@ class PreviewMeetingRecordRepository implements MeetingRecordRepository {
       return Stream.error(e);
     }
     return _store.watch(
-      () => [for (final r in _records.values) if (r.organizerId == uid) r],
+      () => [
+        for (final r in _records.values)
+          if (r.organizerId == uid) r,
+      ],
     );
   }
 
@@ -93,9 +96,7 @@ class PreviewMeetingRecordRepository implements MeetingRecordRepository {
       if (m == null || m.organizerId != me) {
         throw const PreviewPermissionDenied('not the host');
       }
-      if (!m.isCancelled && m.endAt.isAfter(now)) {
-        throw const PreviewPermissionDenied('meeting not over yet');
-      }
+      _checkCreate(m, now);
     } else if (existing.organizerId != me) {
       throw const PreviewPermissionDenied('not the host');
     }
@@ -109,6 +110,13 @@ class PreviewMeetingRecordRepository implements MeetingRecordRepository {
     );
     calls.add('save:$meetingId');
     _store.notify();
+  }
+
+  /// The rules' create window: only once the meeting has ended.
+  void _checkCreate(Meeting m, DateTime now) {
+    if (m.endAt.isAfter(now)) {
+      throw const PreviewPermissionDenied('meeting not over yet');
+    }
   }
 
   @override

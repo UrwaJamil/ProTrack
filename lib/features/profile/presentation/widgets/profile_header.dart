@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/responsive.dart';
 import '../../../../core/widgets/role_pill.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../../auth/data/app_user.dart';
@@ -29,6 +30,8 @@ class ProfileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    // Narrow phones: a smaller avatar, so name, email and pencil fit.
+    final avatar = layoutSizeOf(context).isCompact ? 72.0 : avatarSize;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 4, 20),
       child: Row(
@@ -42,11 +45,11 @@ class ProfileHeader extends StatelessWidget {
               customBorder: const CircleBorder(),
               onTap: saving ? null : onAvatarTap,
               child: SizedBox.square(
-                dimension: avatarSize,
+                dimension: avatar,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    UserAvatar.user(profile, size: avatarSize),
+                    UserAvatar.user(profile, size: avatar),
                     if (saving)
                       Positioned.fill(
                         child: DecoratedBox(
@@ -103,7 +106,7 @@ class ProfileHeader extends StatelessWidget {
                 Text(
                   profile.email,
                   key: const ValueKey('profile-email'),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colors.onSurfaceVariant,

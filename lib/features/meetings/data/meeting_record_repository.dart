@@ -24,7 +24,8 @@ class MeetingRecordRepository {
       .snapshots()
       .map(
         (snap) => [
-          for (final doc in snap.docs) MeetingRecord.fromMap(doc.id, doc.data()),
+          for (final doc in snap.docs)
+            MeetingRecord.fromMap(doc.id, doc.data()),
         ],
       );
 
@@ -37,6 +38,9 @@ class MeetingRecordRepository {
 
   /// Creates or updates the record (a transaction, so the first save and
   /// an edit from another device can't overwrite each other's createdAt).
+  /// An update also deletes [MeetingRecord.legacyFields], which records
+  /// from the removed live transcription may still hold (the rules refuse
+  /// them).
   Future<void> save({
     required String meetingId,
     required String me,
@@ -45,17 +49,21 @@ class MeetingRecordRepository {
   }) {
     final ref = _records.doc(meetingId);
     return _firestore.runTransaction((tx) async {
-      final exists = (await tx.get(ref)).exists;
+      final snap = await tx.get(ref);
       final write = meetingRecordWrite(
         meetingId: meetingId,
         me: me,
         transcript: transcript,
         notes: notes,
-        exists: exists,
+        exists: snap.exists,
         now: FieldValue.serverTimestamp(),
       );
-      if (exists) {
-        tx.update(ref, write);
+      if (snap.exists) {
+        tx.update(ref, {
+          ...write,
+          for (final field in MeetingRecord.legacyFields)
+            field: FieldValue.delete(),
+        });
       } else {
         tx.set(ref, write);
       }

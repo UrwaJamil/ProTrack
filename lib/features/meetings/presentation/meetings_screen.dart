@@ -42,12 +42,19 @@ class MeetingsScreen extends ConsumerWidget {
 
 enum MeetingsTab { upcoming, past }
 
-/// Upcoming / Past toggle over the meeting cards. Cancelled meetings stay
-/// in their tab with a "Cancelled" pill.
+/// Upcoming / Past toggle over the meeting cards. Cancelled meetings are
+/// deleted (old cancelled docs are filtered out in `myMeetingsProvider`).
 class MeetingsListBody extends ConsumerStatefulWidget {
-  const MeetingsListBody({super.key, required this.adminView});
+  const MeetingsListBody({
+    super.key,
+    required this.adminView,
+    this.bottomPadding = 104,
+  });
 
   final bool adminView;
+
+  /// Space under the last card for the floating buttons.
+  final double bottomPadding;
 
   @override
   ConsumerState<MeetingsListBody> createState() => _MeetingsListBodyState();
@@ -86,7 +93,7 @@ class _MeetingsListBodyState extends ConsumerState<MeetingsListBody> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+          padding: EdgeInsets.fromLTRB(16, 16, 16, widget.bottomPadding),
           children: [
             PillToggle<MeetingsTab>(
               value: _tab,

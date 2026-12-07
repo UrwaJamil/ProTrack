@@ -15,16 +15,33 @@ final meetingClockProvider = Provider<DateTime Function()>((ref) {
   return () => base.add(DateTime.now().difference(started));
 });
 
-/// Every meeting the signed-in user is invited to (or organizes).
+/// Meetings stored as `status: "cancelled"` (before cancel became delete)
+/// are hidden everywhere. This is the one place that does it: every list,
+/// the calendar, the detail screen and the call read through the two
+/// providers below.
+List<Meeting> visibleMeetings(Iterable<Meeting> all) => [
+  for (final m in all)
+    if (!m.isCancelled) m,
+];
+
+/// [m], or `null` when it was cancelled (shown like a deleted meeting).
+Meeting? visibleMeeting(Meeting? m) => m == null || m.isCancelled ? null : m;
+
+/// Every meeting the signed-in user is invited to (or organizes), without
+/// old cancelled ones.
 final myMeetingsProvider = StreamProvider<List<Meeting>>((ref) {
   final uid = ref.watch(currentUidProvider);
   if (uid == null) return Stream.value(const []);
-  return ref.watch(meetingRepositoryProvider).watchMine(uid);
+  return ref
+      .watch(meetingRepositoryProvider)
+      .watchMine(uid)
+      .map(visibleMeetings);
 });
 
-/// One meeting, live; `null` once deleted or out of reach.
+/// One meeting, live; `null` once deleted (or an old cancelled one).
 final meetingProvider = StreamProvider.family<Meeting?, String>(
-  (ref, id) => ref.watch(meetingRepositoryProvider).watchMeeting(id),
+  (ref, id) =>
+      ref.watch(meetingRepositoryProvider).watchMeeting(id).map(visibleMeeting),
 );
 
 /// Meetings by local start day, for the calendar's markers and day panel.

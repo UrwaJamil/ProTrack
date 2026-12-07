@@ -170,9 +170,10 @@ class TaskActivityRepository {
     final batch = _firestore.batch();
     // Phase 8: "Task X is blocked" for the project's Admins (decision C),
     // never the requester or the named helper.
-    for (final admin in {...adminIds}
-      ..remove(requesterUid)
-      ..remove(helperUid)) {
+    for (final admin
+        in {...adminIds}
+          ..remove(requesterUid)
+          ..remove(helperUid)) {
       batch.set(
         _firestore
             .collection('notifications')

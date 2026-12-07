@@ -44,12 +44,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
     if (choice == null || !mounted) return;
     final controller = ref.read(profilePhotoControllerProvider.notifier);
-    _report(
-      await switch (choice) {
-        ProfilePhotoChoice.gallery => controller.chooseFromGallery(),
-        ProfilePhotoChoice.remove => controller.remove(),
-      },
-    );
+    _report(await switch (choice) {
+      ProfilePhotoChoice.gallery => controller.chooseFromGallery(),
+      ProfilePhotoChoice.remove => controller.remove(),
+    });
   }
 
   void _report(PhotoOutcome outcome) {

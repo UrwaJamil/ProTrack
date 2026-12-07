@@ -6,6 +6,7 @@ import '../../auth/data/user_repository.dart';
 import '../../tasks/application/tasks_providers.dart';
 import '../data/project.dart';
 import '../data/project_repository.dart';
+
 import 'progress.dart';
 import 'project_filters.dart';
 
@@ -29,13 +30,36 @@ final projectProvider = StreamProvider.family<Project?, String>(
   (ref, id) => ref.watch(projectRepositoryProvider).watchProject(id),
 );
 
-/// FR-2.5 progress for a project, from its live task statuses. 0% while
-/// the tasks are still loading (or failed to load), and for a project with
-/// no tasks.
-final projectProgressProvider = Provider.family<int, String>((ref, projectId) {
+/// The RAW task-based progress (FR-2.5) of a project, from its live task
+/// statuses: 0% while the tasks are still loading (or failed to load), and
+/// for a project with no tasks. It ignores the project's status, so never
+/// show it directly: use `ref.projectProgress(project)` below, which
+/// applies [effectiveProgress] (completed → 100 %).
+final projectTaskProgressProvider = Provider.family<int, String>((
+  ref,
+  projectId,
+) {
   final tasks = ref.watch(projectTasksProvider(projectId)).value ?? const [];
   return computeProgress(tasks.map((t) => t.status));
 });
+
+/// `ref.projectProgress(project)`: the progress every widget shows, filters
+/// and sorts by ([effectiveProgress]: completed → 100 %, otherwise the
+/// project's task progress, live).
+extension ProjectProgressWidgetRef on WidgetRef {
+  int projectProgress(Project project) => effectiveProgress(
+    project,
+    taskProgress: watch(projectTaskProgressProvider(project.id)),
+  );
+}
+
+/// The same for providers.
+extension ProjectProgressRef on Ref {
+  int projectProgress(Project project) => effectiveProgress(
+    project,
+    taskProgress: watch(projectTaskProgressProvider(project.id)),
+  );
+}
 
 class ProjectFilterController extends Notifier<ProjectFilter> {
   @override
@@ -72,3 +96,23 @@ final userProfilesProvider =
       if (key.isEmpty) return Future.value(const {});
       return ref.watch(userRepositoryProvider).fetchMany(key.split(','));
     });
+
+/// The user's projects split into active / overdue / completed / archived
+/// ([splitProjects]); empty while loading. The Completed projects screen
+/// and Home's Completed box read [ProjectSplit.completed] from here, and
+/// the Home list uses the same [splitProjects], so they can't drift.
+final projectSplitProvider = Provider<ProjectSplit>((ref) {
+  final projects = ref.watch(myProjectsProvider).value ?? const [];
+  return splitProjects(
+    projects,
+    today: ref.watch(todayProvider),
+    progressOf: ref.projectProgress,
+  );
+});
+
+/// How many projects the Completed projects screen lists (status
+/// completed, not archived), for the count on Home's Completed box. 0 while
+/// loading.
+final completedRecordCountProvider = Provider<int>(
+  (ref) => ref.watch(projectSplitProvider).completed.length,
+);

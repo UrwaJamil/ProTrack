@@ -166,9 +166,10 @@ class PreviewTaskActivityRepository implements TaskActivityRepository {
         ),
       );
     }
-    for (final admin in {...adminIds}
-      ..remove(requesterUid)
-      ..remove(helperUid)) {
+    for (final admin
+        in {...adminIds}
+          ..remove(requesterUid)
+          ..remove(helperUid)) {
       _notify(
         taskBlockedNotificationId(id, admin),
         taskBlockedNotification(

@@ -31,30 +31,42 @@ class _StreamChat implements ChatRepository {
 
 void main() {
   final t0 = DateTime(2026, 11, 9, 9);
-  final ab = testConversation('admin', 'member1', [
-    testMessage('m0', 'admin', 'Hi', t0),
-  ], unread: {'member1': 1});
+  final ab = testConversation(
+    'admin',
+    'member1',
+    [testMessage('m0', 'admin', 'Hi', t0)],
+    unread: {'member1': 1},
+  );
 
   group('repository (preview fake, refuses what the rules refuse)', () {
-    test('first message creates the conversation: counts me 0 / other 1', () async {
-      final chat = fakeChat(uid: 'admin');
-      await chat.send(me: 'admin', other: 'member2', text: 'Hello');
-      final c = await chat
-          .watchConversation(dmConversationId('admin', 'member2'))
-          .first;
-      expect(c!.memberIds, ['admin', 'member2']);
-      expect(c.lastMessage, 'Hello');
-      expect(c.lastSenderId, 'admin');
-      expect(c.unreadFor('member2'), 1);
-      expect(c.unreadFor('admin'), 0);
-      final messages = await chat.watchMessages(c.id, limit: 30).first;
-      expect(messages.single.id, c.lastMessageId);
-    });
+    test(
+      'first message creates the conversation: counts me 0 / other 1',
+      () async {
+        final chat = fakeChat(uid: 'admin');
+        await chat.send(me: 'admin', other: 'member2', text: 'Hello');
+        final c = await chat
+            .watchConversation(dmConversationId('admin', 'member2'))
+            .first;
+        expect(c!.memberIds, ['admin', 'member2']);
+        expect(c.lastMessage, 'Hello');
+        expect(c.lastSenderId, 'admin');
+        expect(c.unreadFor('member2'), 1);
+        expect(c.unreadFor('admin'), 0);
+        final messages = await chat.watchMessages(c.id, limit: 30).first;
+        expect(messages.single.id, c.lastMessageId);
+      },
+    );
 
     test("a later message adds 1 to the other's count, resets mine", () async {
-      final chat = fakeChat(uid: 'member1', conversations: [
-        ab.copyWith(unreadCounts: {'admin': 2, 'member1': 1}),
-      ], messages: {ab.id: [testMessage('m0', 'admin', 'Hi', t0)]});
+      final chat = fakeChat(
+        uid: 'member1',
+        conversations: [
+          ab.copyWith(unreadCounts: {'admin': 2, 'member1': 1}),
+        ],
+        messages: {
+          ab.id: [testMessage('m0', 'admin', 'Hi', t0)],
+        },
+      );
       await chat.send(me: 'member1', other: 'admin', text: 'Hey');
       final c = await chat.watchConversation(ab.id).first;
       expect(c!.unreadFor('admin'), 3);
@@ -123,7 +135,10 @@ void main() {
         userExists: knownUids.contains,
         conversations: [mine.conversation('dm_admin_admin')!],
       );
-      await expectLater(theirs.watchConversation('dm_admin_admin').first, _deny);
+      await expectLater(
+        theirs.watchConversation('dm_admin_admin').first,
+        _deny,
+      );
       await expectLater(
         theirs.watchMessages('dm_admin_admin', limit: 30).first,
         _deny,
@@ -154,7 +169,12 @@ void main() {
     test('messages are newest first, limited', () async {
       final messages = [
         for (var i = 0; i < 35; i++)
-          testMessage('m$i', 'admin', 'Message $i', t0.add(Duration(minutes: i))),
+          testMessage(
+            'm$i',
+            'admin',
+            'Message $i',
+            t0.add(Duration(minutes: i)),
+          ),
       ];
       final chat = fakeChat(
         conversations: [testConversation('admin', 'member1', messages)],
@@ -218,9 +238,11 @@ void main() {
       expect(c.read(hasUnreadChatsProvider), isFalse);
 
       final c2 = container(
-        chat: fakeChat(conversations: [
-          ab.copyWith(unreadCounts: {'admin': 2, 'member1': 0}),
-        ]),
+        chat: fakeChat(
+          conversations: [
+            ab.copyWith(unreadCounts: {'admin': 2, 'member1': 0}),
+          ],
+        ),
       );
       c2.listen(hasUnreadChatsProvider, (_, _) {});
       await settle();

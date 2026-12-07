@@ -30,11 +30,8 @@ class StickerImage extends StatelessWidget {
         height: size,
         fit: BoxFit.contain,
         excludeFromSemantics: true,
-        errorBuilder: (context, _, _) => _Fallback(
-          icon: fallbackIcon,
-          color: color,
-          size: size,
-        ),
+        errorBuilder: (context, _, _) =>
+            _Fallback(icon: fallbackIcon, color: color, size: size),
       ),
     );
   }

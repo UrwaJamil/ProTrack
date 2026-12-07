@@ -15,8 +15,13 @@ const P1 = {
   m2: 'member',
   m3: 'member',
 };
+// November of next year: always in the future, so meetings haven't
+// started (cancel = delete is only allowed before startAt).
+const YEAR = new Date().getFullYear() + 1;
 const at = (d, h, min = 0) =>
-  Timestamp.fromDate(new Date(2026, 10, d, h, min));
+  Timestamp.fromDate(new Date(YEAR, 10, d, h, min));
+const hoursFromNow = (h) =>
+  Timestamp.fromDate(new Date(Date.now() + h * 3600e3));
 
 /** A meeting as `MeetingRepository.schedule` writes it. */
 function newMeeting(organizer, overrides = {}) {
@@ -46,6 +51,16 @@ function storedMeeting(overrides = {}) {
     updatedAt: at(1, 9),
     ...overrides,
   };
+}
+
+/** The cancel notice: snapshot of the stored meeting's title and start. */
+function cancelNotice(recipient, meetingId, overrides = {}) {
+  return notice('meeting_cancelled', recipient, meetingId, {
+    message: 'Sprint review was cancelled',
+    meetingTitle: 'Sprint review',
+    meetingStartAt: at(20, 15),
+    ...overrides,
+  });
 }
 
 function notice(type, recipient, meetingId, overrides = {}) {
@@ -362,15 +377,16 @@ describe('meeting rules (Phase 13)', () => {
       );
     });
 
-    it('cancels; a cancelled meeting is read-only', async () => {
-      await assertSucceeds(
+    it('cancel is a delete: status never becomes cancelled by an update; '
+      + 'old cancelled docs are read-only', async () => {
+      await assertFails(
         meeting('lead').update({ status: 'cancelled', updatedAt: now() }),
       );
       await assertFails(
-        meeting('lead').update({ status: 'scheduled', updatedAt: now() }),
+        meeting('lead', 'cx').update({ status: 'scheduled', updatedAt: now() }),
       );
       await assertFails(
-        meeting('lead').update({ title: 'Back on', updatedAt: now() }),
+        meeting('lead', 'cx').update({ title: 'Back on', updatedAt: now() }),
       );
     });
 
@@ -473,25 +489,29 @@ describe('meeting rules (Phase 13)', () => {
       await assertFails(titleOnly.commit());
     });
 
-    it('cancelled: only in the cancelling write', async () => {
+    it('cancelled: only in the batch that deletes the meeting', async () => {
       const db = as('lead');
+      // Not on its own (the meeting still exists afterwards)…
       await assertFails(
-        noticeRef(db, 'meeting_cancelled_mt1_m1').set(
-          notice('meeting_cancelled', 'm1', 'mt1'),
-        ),
+        noticeRef(db, 'meeting_cancelled_mt1_m1').set(cancelNotice('m1', 'mt1')),
+      );
+      // …nor with an update instead of the delete.
+      await assertFails(
+        db.batch()
+          .update(db.doc('meetings/mt1'), { title: 'x', updatedAt: now() })
+          .set(noticeRef(db, 'meeting_cancelled_mt1_m1'),
+            cancelNotice('m1', 'mt1'))
+          .commit(),
       );
       const cancel = db.batch()
-        .update(db.doc('meetings/mt1'), {
-          status: 'cancelled',
-          updatedAt: now(),
-        })
+        .delete(db.doc('meetings/mt1'))
         .set(
           noticeRef(db, 'meeting_cancelled_mt1_m1'),
-          notice('meeting_cancelled', 'm1', 'mt1'),
+          cancelNotice('m1', 'mt1'),
         )
         .set(
           noticeRef(db, 'meeting_cancelled_mt1_m3'),
-          notice('meeting_cancelled', 'm3', 'mt1'),
+          cancelNotice('m3', 'mt1'),
         );
       await assertSucceeds(cancel.commit());
     });
@@ -502,7 +522,7 @@ describe('meeting rules (Phase 13)', () => {
         .update(db.doc('meetings/mt1'), { 'rsvp.m1': 'yes', updatedAt: now() })
         .set(
           noticeRef(db, 'meeting_cancelled_mt1_m3'),
-          notice('meeting_cancelled', 'm3', 'mt1', { senderId: 'm1' }),
+          cancelNotice('m3', 'mt1', { senderId: 'm1' }),
         );
       await assertFails(batch.commit());
     });
@@ -510,13 +530,10 @@ describe('meeting rules (Phase 13)', () => {
     it('recipient only: read, mark read, delete', async () => {
       const db = as('lead');
       await db.batch()
-        .update(db.doc('meetings/mt1'), {
-          status: 'cancelled',
-          updatedAt: now(),
-        })
+        .delete(db.doc('meetings/mt1'))
         .set(
           noticeRef(db, 'meeting_cancelled_mt1_m1'),
-          notice('meeting_cancelled', 'm1', 'mt1'),
+          cancelNotice('m1', 'mt1'),
         )
         .commit();
       const id = 'notifications/meeting_cancelled_mt1_m1';
@@ -555,8 +572,8 @@ describe('meeting rules (Phase 13)', () => {
         const invited = big(n - 1);
         const id = `big${n}`;
         const ref = db.doc(`meetings/${id}`);
-        const bigNotice = (type, uid) =>
-          notice(type, uid, id, { projectId: 'p9' });
+        const bigNotice = (type, uid, extra = {}) =>
+          notice(type, uid, id, { projectId: 'p9', ...extra });
 
         const schedule = db.batch().set(
           ref,
@@ -587,14 +604,15 @@ describe('meeting rules (Phase 13)', () => {
         }
         await assertSucceeds(reschedule.commit());
 
-        const cancel = db.batch().update(ref, {
-          status: 'cancelled',
-          updatedAt: now(),
-        });
+        const cancel = db.batch().delete(ref);
         for (const uid of invited) {
           cancel.set(
             noticeRef(db, `meeting_cancelled_${id}_${uid}`),
-            bigNotice('meeting_cancelled', uid),
+            bigNotice('meeting_cancelled', uid, {
+              meetingTitle: 'Sprint review',
+              // The rescheduled start.
+              meetingStartAt: at(21, 15),
+            }),
           );
         }
         await assertSucceeds(cancel.commit());
@@ -703,7 +721,8 @@ describe('meeting rules (Phase 13)', () => {
 
     it('an older organizer-only meeting stays editable', async () => {
       await seedSolo();
-      // Unchanged participantIds: title, reschedule and cancel all work.
+      // Unchanged participantIds: title, reschedule and cancel (delete)
+      // all work.
       await assertSucceeds(
         meeting('lead', 'solo').update({ title: 'Renamed', updatedAt: now() }),
       );
@@ -723,25 +742,29 @@ describe('meeting rules (Phase 13)', () => {
           updatedAt: now(),
         }),
       );
-      await assertSucceeds(
-        meeting('lead', 'solo').update({
-          status: 'cancelled',
-          updatedAt: now(),
-        }),
-      );
+      await assertSucceeds(meeting('lead', 'solo').delete());
     });
 
     it('the organizer is never sent an updated or cancelled notice',
       async () => {
         const db = as('lead');
-        const toLead = (type, nid) =>
-          db.batch()
-            .update(db.doc('meetings/mt1'), type === 'meeting_updated'
-              ? { startAt: at(21, 15), endAt: at(21, 16), scheduleVersion: 1,
-                updatedAt: now() }
-              : { status: 'cancelled', updatedAt: now() })
-            .set(db.doc(`notifications/${nid}`), notice(type, 'lead', 'mt1'))
+        const toLead = (type, nid) => {
+          const batch = db.batch();
+          if (type === 'meeting_updated') {
+            batch.update(db.doc('meetings/mt1'), {
+              startAt: at(21, 15), endAt: at(21, 16), scheduleVersion: 1,
+              updatedAt: now(),
+            });
+          } else {
+            batch.delete(db.doc('meetings/mt1'));
+          }
+          return batch
+            .set(db.doc(`notifications/${nid}`),
+              type === 'meeting_cancelled'
+                ? cancelNotice('lead', 'mt1')
+                : notice(type, 'lead', 'mt1'))
             .commit();
+        };
         await assertFails(
           toLead('meeting_updated', 'meeting_updated_mt1_1_lead'),
         );
@@ -749,5 +772,306 @@ describe('meeting rules (Phase 13)', () => {
           toLead('meeting_cancelled', 'meeting_cancelled_mt1_lead'),
         );
       });
+  });
+
+  // ------------------------------------------ in-app (video) meetings
+  describe('in-app meetings: inApp and startedAt', () => {
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore();
+        await db.doc('meetings/live').set(storedMeeting({ inApp: true }));
+        await db.doc('meetings/started').set(
+          storedMeeting({ inApp: true, startedAt: at(20, 15) }),
+        );
+        await db.doc('meetings/external').set(
+          storedMeeting({ inApp: false, link: 'https://meet.example.com/x' }),
+        );
+      });
+    });
+
+    it('the organizer creates an in-app or an external meeting', async () => {
+      await assertSucceeds(
+        meetings('lead').add(newMeeting('lead', { inApp: true })),
+      );
+      await assertSucceeds(
+        meetings('lead').add(
+          newMeeting('lead', {
+            inApp: false,
+            link: 'https://meet.example.com/abc',
+          }),
+        ),
+      );
+      // Older clients that don't send inApp still work.
+      await assertSucceeds(meetings('lead').add(newMeeting('lead')));
+    });
+
+    it('rejects a non-bool inApp and startedAt on create', async () => {
+      for (const bad of ['yes', 1, null, { on: true }]) {
+        await assertFails(
+          meetings('lead').add(newMeeting('lead', { inApp: bad })),
+        );
+      }
+      await assertFails(
+        meetings('lead').add(
+          newMeeting('lead', { inApp: true, startedAt: now() }),
+        ),
+      );
+    });
+
+    it('a Member cannot create an in-app meeting', async () => {
+      await assertFails(
+        meetings('m1').add(newMeeting('m1', { inApp: true })),
+      );
+    });
+
+    it('the organizer sets startedAt once, to now, on an in-app meeting',
+      async () => {
+        await assertSucceeds(
+          meeting('lead', 'live').update({
+            startedAt: now(),
+            updatedAt: now(),
+          }),
+        );
+        // Already set: it can't change or be removed.
+        await assertFails(
+          meeting('lead', 'started').update({
+            startedAt: now(),
+            updatedAt: now(),
+          }),
+        );
+        await assertFails(
+          meeting('lead', 'started').update({
+            startedAt: FieldValue.delete(),
+            updatedAt: now(),
+          }),
+        );
+      });
+
+    it('startedAt must be the server time and only on in-app meetings',
+      async () => {
+        await assertFails(
+          meeting('lead', 'live').update({
+            startedAt: at(20, 15),
+            updatedAt: now(),
+          }),
+        );
+        await assertFails(
+          meeting('lead', 'live').update({
+            startedAt: 'now',
+            updatedAt: now(),
+          }),
+        );
+        await assertFails(
+          meeting('lead', 'external').update({
+            startedAt: now(),
+            updatedAt: now(),
+          }),
+        );
+        // Old meetings without inApp are external.
+        await assertFails(
+          meeting('lead').update({ startedAt: now(), updatedAt: now() }),
+        );
+      });
+
+    it('inApp never changes after create, even for the organizer',
+      async () => {
+        await assertFails(
+          meeting('lead', 'live').update({ inApp: false, updatedAt: now() }),
+        );
+        await assertFails(
+          meeting('lead', 'external').update({ inApp: true, updatedAt: now() }),
+        );
+        // Not added to, or removed from, older meetings.
+        await assertFails(
+          meeting('lead').update({ inApp: true, updatedAt: now() }),
+        );
+        await assertFails(
+          meeting('lead', 'live').update({
+            inApp: FieldValue.delete(),
+            updatedAt: now(),
+          }),
+        );
+        // Other organizer edits keep working on an in-app meeting.
+        await assertSucceeds(
+          meeting('lead', 'started').update({
+            title: 'Design huddle',
+            updatedAt: now(),
+          }),
+        );
+      });
+
+    it('a participant cannot change inApp or startedAt', async () => {
+      await assertFails(
+        meeting('m1', 'live').update({ inApp: false, updatedAt: now() }),
+      );
+      await assertFails(
+        meeting('m1', 'live').update({ startedAt: now(), updatedAt: now() }),
+      );
+      await assertFails(
+        meeting('m1', 'live').update({
+          'rsvp.m1': 'yes',
+          startedAt: now(),
+          updatedAt: now(),
+        }),
+      );
+      // Their own reply still works on an in-app meeting.
+      await assertSucceeds(
+        meeting('m1', 'live').update({ 'rsvp.m1': 'yes', updatedAt: now() }),
+      );
+    });
+
+    it('nothing is writable once cancelled', async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().doc('meetings/livecx').set(
+          storedMeeting({ inApp: true, status: 'cancelled' }),
+        );
+      });
+      await assertFails(
+        meeting('lead', 'livecx').update({
+          startedAt: now(),
+          updatedAt: now(),
+        }),
+      );
+    });
+  });
+
+  // ------------------------------------- cancel = delete (before start)
+  describe('cancel = delete', () => {
+    const noticeRef = (db, id) => db.doc(`notifications/${id}`);
+
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore();
+        // Started an hour ago, still on.
+        await db.doc('meetings/ongoing').set(
+          storedMeeting({ startAt: hoursFromNow(-1), endAt: hoursFromNow(1) }),
+        );
+        await db.doc('meetings/past').set(
+          storedMeeting({ startAt: hoursFromNow(-3), endAt: hoursFromNow(-2) }),
+        );
+        // In-app, in the future, but the host already joined.
+        await db.doc('meetings/hostJoined').set(
+          storedMeeting({ inApp: true, startedAt: hoursFromNow(-0.1) }),
+        );
+      });
+    });
+
+    it('the organizer deletes an upcoming meeting with its notices in one '
+      + 'batch', async () => {
+      const db = as('lead');
+      await assertSucceeds(
+        db.batch()
+          .delete(db.doc('meetings/mt1'))
+          .set(noticeRef(db, 'meeting_cancelled_mt1_m1'),
+            cancelNotice('m1', 'mt1'))
+          .set(noticeRef(db, 'meeting_cancelled_mt1_m3'),
+            cancelNotice('m3', 'mt1'))
+          .commit(),
+      );
+      // Gone: anyone signed in may fetch the missing doc (deep links show
+      // "no longer exists"); listing is still members-only.
+      const snap = await assertSucceeds(as('m1').doc('meetings/mt1').get());
+      if (snap.exists) throw new Error('meeting should be deleted');
+      await assertSucceeds(as('m2').doc('meetings/mt1').get());
+    });
+
+    it('a participant or another Admin cannot delete it', async () => {
+      await assertFails(meeting('m1').delete());
+      await assertFails(meeting('lead2').delete());
+    });
+
+    it('a started, ongoing or past meeting cannot be deleted', async () => {
+      await assertFails(meeting('lead', 'ongoing').delete());
+      await assertFails(meeting('lead', 'past').delete());
+      await assertFails(meeting('lead', 'hostJoined').delete());
+    });
+
+    it('no notice to a non-participant, and the organizer is never '
+      + 'notified', async () => {
+      const db = as('lead');
+      await assertFails(
+        db.batch()
+          .delete(db.doc('meetings/mt1'))
+          .set(noticeRef(db, 'meeting_cancelled_mt1_m2'),
+            cancelNotice('m2', 'mt1'))
+          .commit(),
+      );
+      await assertFails(
+        db.batch()
+          .delete(db.doc('meetings/mt1'))
+          .set(noticeRef(db, 'meeting_cancelled_mt1_lead'),
+            cancelNotice('lead', 'mt1'))
+          .commit(),
+      );
+    });
+
+    it('the notice needs the delete in the same batch', async () => {
+      const db = as('lead');
+      await assertFails(
+        noticeRef(db, 'meeting_cancelled_mt1_m1').set(cancelNotice('m1', 'mt1')),
+      );
+    });
+
+    it('the notice must carry the meeting snapshot and a fixed id',
+      async () => {
+        const db = as('lead');
+        const withNotice = (id, data) =>
+          db.batch()
+            .delete(db.doc('meetings/mt1'))
+            .set(noticeRef(db, id), data)
+            .commit();
+        await assertFails(
+          withNotice('meeting_cancelled_mt1_m1',
+            cancelNotice('m1', 'mt1', { meetingTitle: 'Other title' })),
+        );
+        await assertFails(
+          withNotice('meeting_cancelled_mt1_m1',
+            cancelNotice('m1', 'mt1', { meetingStartAt: at(21, 15) })),
+        );
+        const { meetingStartAt, ...noStart } = cancelNotice('m1', 'mt1');
+        await assertFails(withNotice('meeting_cancelled_mt1_m1', noStart));
+        await assertFails(
+          withNotice('cancelled_mt1_m1', cancelNotice('m1', 'mt1')),
+        );
+        await assertFails(
+          withNotice('meeting_cancelled_mt1_m1',
+            cancelNotice('m1', 'mt1', { meetingTitle: 7 })),
+        );
+      });
+
+    it('a participant cannot delete with notices either', async () => {
+      const db = as('m1');
+      await assertFails(
+        db.batch()
+          .delete(db.doc('meetings/mt1'))
+          .set(noticeRef(db, 'meeting_cancelled_mt1_m3'),
+            cancelNotice('m3', 'mt1', { senderId: 'm1' }))
+          .commit(),
+      );
+    });
+
+    it('scheduled / updated notices may carry the snapshot', async () => {
+      const db = as('lead');
+      await assertSucceeds(
+        db.batch()
+          .set(db.doc('meetings/snap1'), newMeeting('lead'))
+          .set(noticeRef(db, 'meeting_scheduled_snap1_m1'),
+            notice('meeting_scheduled', 'm1', 'snap1', {
+              meetingTitle: 'Sprint review',
+              meetingStartAt: at(20, 15),
+            }))
+          .commit(),
+      );
+      // A start that isn't a timestamp is rejected.
+      await assertFails(
+        db.batch()
+          .set(db.doc('meetings/snap2'), newMeeting('lead'))
+          .set(noticeRef(db, 'meeting_scheduled_snap2_m1'),
+            notice('meeting_scheduled', 'm1', 'snap2', {
+              meetingStartAt: 'tomorrow',
+            }))
+          .commit(),
+      );
+    });
   });
 });

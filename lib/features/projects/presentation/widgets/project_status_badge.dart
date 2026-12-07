@@ -2,10 +2,24 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme.dart';
 import '../../../../core/widgets/status_pill.dart';
+import '../../data/project.dart';
 
-enum ProjectBadgeKind { active, overdue, archived }
+enum ProjectBadgeKind {
+  active,
+  overdue,
+  completed,
+  archived;
 
-/// "● Active", "⚠ Overdue" ([OverdueBadge]) or "Archived".
+  /// The badge for [project]: its status, or Overdue for a late active one.
+  static ProjectBadgeKind of(Project project, {required bool overdue}) =>
+      switch (project.status) {
+        ProjectStatus.archived => archived,
+        ProjectStatus.completed => completed,
+        ProjectStatus.active => overdue ? ProjectBadgeKind.overdue : active,
+      };
+}
+
+/// "● Active", "⚠ Overdue" ([OverdueBadge]), "Completed" or "Archived".
 class ProjectStatusBadge extends StatelessWidget {
   const ProjectStatusBadge({super.key, required this.kind});
 
@@ -45,6 +59,17 @@ class ProjectStatusBadge extends StatelessWidget {
         ],
       ),
       ProjectBadgeKind.overdue => const OverdueBadge(),
+      ProjectBadgeKind.completed => StatusPill(
+        background: appColors.statusCompletedBackground,
+        children: [
+          Icon(Icons.task_alt, size: 14, color: appColors.statusCompletedText),
+          const SizedBox(width: 5),
+          Text(
+            'Completed',
+            style: style?.copyWith(color: appColors.statusCompletedText),
+          ),
+        ],
+      ),
       ProjectBadgeKind.archived => StatusPill(
         background: appColors.statusToDoBackground,
         children: [

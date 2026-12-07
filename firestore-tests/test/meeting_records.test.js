@@ -1,7 +1,8 @@
 // Meeting records: meetingRecords/{meetingId}, private to the Admin who
 // hosts the meeting. Existing records are authorized by their own
 // organizerId (they survive the meeting doc's deletion); create needs the
-// meeting (organizer == me, ended or cancelled).
+// meeting (organizer == me, and it has ended; cancelled meetings are
+// deleted).
 const {
   assertFails,
   assertSucceeds,
@@ -142,16 +143,16 @@ describe('meeting records rules', () => {
     await assertFails(db.doc('meetingRecords/mFake').get());
   });
 
-  it('size limits: transcript 50,000 ok, 50,001 / notes 2,001 rejected', async () => {
+  it('size limits: transcript 200,000 ok, 200,001 / notes 2,001 rejected', async () => {
     const db = as('host');
     await assertSucceeds(
       db.doc('meetingRecords/mPast2').set(
-        newRecord('mPast2', 'host', { transcript: 'x'.repeat(50000) }),
+        newRecord('mPast2', 'host', { transcript: 'x'.repeat(200000) }),
       ),
     );
     await assertFails(
       db.doc('meetingRecords/mPast').update({
-        transcript: 'x'.repeat(50001),
+        transcript: 'x'.repeat(200001),
         updatedAt: ST(),
       }),
     );
@@ -185,13 +186,23 @@ describe('meeting records rules', () => {
     );
   });
 
-  it('only after the meeting ended, or if it was cancelled', async () => {
-    const db = as('host');
-    await assertFails(db.doc('meetingRecords/mSoon').set(newRecord('mSoon', 'host')));
-    await assertSucceeds(
-      db.doc('meetingRecords/mCancelled').set(newRecord('mCancelled', 'host')),
-    );
-  });
+  it('only after the meeting ended (cancelled meetings get no record)',
+    async () => {
+      const db = as('host');
+      await assertFails(
+        db.doc('meetingRecords/mSoon').set(newRecord('mSoon', 'host')),
+      );
+      // Cancel = delete now; an old doc saved as cancelled (not ended) no
+      // longer qualifies.
+      await assertFails(
+        db.doc('meetingRecords/mCancelled').set(
+          newRecord('mCancelled', 'host'),
+        ),
+      );
+      await assertSucceeds(
+        db.doc('meetingRecords/mPast2').set(newRecord('mPast2', 'host')),
+      );
+    });
 
   it('after the meeting doc is deleted: the host still reads and deletes', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
@@ -220,5 +231,109 @@ describe('meeting records rules', () => {
     await assertFails(
       as('p1').collection('meetingRecords').where('organizerId', '==', 'p1').get(),
     );
+  });
+});
+
+// Live transcription was removed: in-app meetings get no record before
+// they end, `source` / `languages` are no longer accepted, and records
+// written back then can still be edited once the app deletes those two
+// fields in the same update.
+describe('meeting records rules: after removing live transcription', () => {
+  let env;
+  const minutesFromNow = (m) => Timestamp.fromDate(new Date(Date.now() + m * 60e3));
+
+  before(async () => {
+    env = await createEnv();
+  });
+
+  after(async () => {
+    await env.cleanup();
+  });
+
+  beforeEach(async () => {
+    await env.clearFirestore();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      const users = { host: 'leader', admin2: 'leader', p1: 'member' };
+      for (const [uid, role] of Object.entries(users)) {
+        await db.doc(`users/${uid}`).set({
+          name: uid,
+          email: `${uid}@example.com`,
+          emailLower: `${uid}@example.com`,
+          defaultRole: role,
+          skillTags: [],
+          createdAt: past,
+        });
+      }
+      // In-app, in progress.
+      await db.doc('meetings/mLive').set(
+        meeting('host', { inApp: true, startAt: minutesFromNow(-5), endAt: minutesFromNow(55) }),
+      );
+      // In-app, starts in 5 minutes.
+      await db.doc('meetings/mLiveSoon').set(
+        meeting('host', { inApp: true, startAt: minutesFromNow(5), endAt: minutesFromNow(65) }),
+      );
+      // In-app, ended.
+      await db.doc('meetings/mLiveDone').set(meeting('host', { inApp: true }));
+      // A record written by the old live transcription.
+      await db.doc('meetingRecords/mLegacy').set({
+        meetingId: 'mLegacy',
+        organizerId: 'host',
+        transcript: '[10:00:05] Host: Hello',
+        notes: '',
+        source: 'live',
+        languages: ['en'],
+        createdAt: past,
+        updatedAt: past,
+      });
+    });
+  });
+
+  const as = (uid) => env.authenticatedContext(uid).firestore();
+
+  it('no record for an in-app meeting before it ends', async () => {
+    await assertFails(as('host').doc('meetingRecords/mLive').set(newRecord('mLive', 'host')));
+    await assertFails(
+      as('host').doc('meetingRecords/mLiveSoon').set(newRecord('mLiveSoon', 'host')),
+    );
+    await assertSucceeds(
+      as('host').doc('meetingRecords/mLiveDone').set(newRecord('mLiveDone', 'host')),
+    );
+  });
+
+  it('source and languages are no longer accepted', async () => {
+    const db = as('host');
+    await assertFails(
+      db.doc('meetingRecords/mLiveDone').set(newRecord('mLiveDone', 'host', { source: 'manual' })),
+    );
+    await assertFails(
+      db.doc('meetingRecords/mLiveDone').set(newRecord('mLiveDone', 'host', { languages: ['en'] })),
+    );
+  });
+
+  it('an old live record is editable once source / languages are deleted', async () => {
+    const db = as('host');
+    // Keeping the old fields fails…
+    await assertFails(
+      db.doc('meetingRecords/mLegacy').update({ notes: 'Edited', updatedAt: ST() }),
+    );
+    // …deleting them in the same update (as the app does) works.
+    await assertSucceeds(
+      db.doc('meetingRecords/mLegacy').update({
+        notes: 'Edited',
+        source: FieldValue.delete(),
+        languages: FieldValue.delete(),
+        updatedAt: ST(),
+      }),
+    );
+    // It stays readable / deletable by the host only.
+    await assertFails(as('admin2').doc('meetingRecords/mLegacy').get());
+    await assertSucceeds(db.doc('meetingRecords/mLegacy').get());
+    await assertSucceeds(db.doc('meetingRecords/mLegacy').delete());
+  });
+
+  it('participants and other Admins still cannot write', async () => {
+    await assertFails(as('admin2').doc('meetingRecords/mLiveDone').set(newRecord('mLiveDone', 'admin2')));
+    await assertFails(as('p1').doc('meetingRecords/mLiveDone').set(newRecord('mLiveDone', 'p1')));
   });
 });

@@ -34,9 +34,8 @@ List<GoRoute> settingsRoutes() => [
     routes: [
       GoRoute(
         path: ':meetingId',
-        builder: (context, state) => MeetingRecordScreen(
-          meetingId: state.pathParameters['meetingId']!,
-        ),
+        builder: (context, state) =>
+            MeetingRecordScreen(meetingId: state.pathParameters['meetingId']!),
       ),
     ],
   ),

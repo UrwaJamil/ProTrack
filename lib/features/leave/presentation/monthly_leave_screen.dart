@@ -98,9 +98,8 @@ class _MonthSelector extends StatelessWidget {
               monthLabel(month),
               key: const ValueKey('monthly-leave-month'),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           IconButton(
@@ -134,9 +133,8 @@ class _Body extends ConsumerWidget {
         const SizedBox(height: 20),
         Text(
           isAdmin ? 'People' : 'Your leave this month',
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         if (summary.total == 0)
@@ -189,9 +187,8 @@ class _Body extends ConsumerWidget {
             children: [
               Text(
                 '$name · ${monthLabel(month)}',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               for (final r in person.entries)
@@ -320,7 +317,10 @@ class _PersonRow extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            Icon(Icons.chevron_right, color: theme.colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.chevron_right,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),

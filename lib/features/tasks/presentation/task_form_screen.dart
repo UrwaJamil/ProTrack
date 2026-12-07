@@ -77,9 +77,15 @@ class TaskFormScreen extends ConsumerWidget {
         title: _title,
         body: EmptyState(
           icon: Icons.lock_outline,
-          title: project.isArchived ? 'Project archived' : 'Admins only',
+          title: project.isArchived
+              ? 'Project archived'
+              : project.isCompleted
+              ? 'Project completed'
+              : 'Admins only',
           message: project.isArchived
               ? 'Restore the project to change its tasks.'
+              : project.isCompleted
+              ? 'Reopen the project to change its tasks.'
               : "Only this project's Admins can create or edit tasks.",
         ),
       );

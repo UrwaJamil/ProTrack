@@ -37,14 +37,32 @@ void main() {
   group('daysInMonth (working days, clipped to the month)', () {
     test('a range inside the month, weekends not counted', () {
       // Fri 6 – Tue 10 Nov 2026: Fri, Mon, Tue = 3.
-      expect(daysInMonth(leave('a', DateTime(2026, 11, 6), DateTime(2026, 11, 10)), nov), 3);
+      expect(
+        daysInMonth(
+          leave('a', DateTime(2026, 11, 6), DateTime(2026, 11, 10)),
+          nov,
+        ),
+        3,
+      );
     });
 
     test('clipped at the start and at the end of the month', () {
       // Wed 28 Oct – Tue 3 Nov: Nov part = Mon 2, Tue 3.
-      expect(daysInMonth(leave('a', DateTime(2026, 10, 28), DateTime(2026, 11, 3)), nov), 2);
+      expect(
+        daysInMonth(
+          leave('a', DateTime(2026, 10, 28), DateTime(2026, 11, 3)),
+          nov,
+        ),
+        2,
+      );
       // Fri 27 Nov – Wed 2 Dec: Nov part = Fri 27, Mon 30.
-      expect(daysInMonth(leave('a', DateTime(2026, 11, 27), DateTime(2026, 12, 2)), nov), 2);
+      expect(
+        daysInMonth(
+          leave('a', DateTime(2026, 11, 27), DateTime(2026, 12, 2)),
+          nov,
+        ),
+        2,
+      );
     });
 
     test('a range spanning two months counts in each separately', () {
@@ -58,33 +76,65 @@ void main() {
       final r = leave('a', DateTime(2026, 11, 9), DateTime(2026, 11, 11));
       expect(daysInMonth(r, nov, holidays: {DateTime(2026, 11, 10)}), 2);
       expect(
-        daysInMonth(leave('h', DateTime(2026, 11, 12), DateTime(2026, 11, 12), halfDay: true), nov),
+        daysInMonth(
+          leave(
+            'h',
+            DateTime(2026, 11, 12),
+            DateTime(2026, 11, 12),
+            halfDay: true,
+          ),
+          nov,
+        ),
         0.5,
       );
     });
 
     test('a weekend-only leave has 0 working days', () {
-      expect(daysInMonth(leave('w', DateTime(2026, 11, 7), DateTime(2026, 11, 8)), nov), 0);
+      expect(
+        daysInMonth(
+          leave('w', DateTime(2026, 11, 7), DateTime(2026, 11, 8)),
+          nov,
+        ),
+        0,
+      );
     });
   });
 
   group('summarizeMonth', () {
     final requests = [
       leave('a1', DateTime(2026, 11, 2), DateTime(2026, 11, 4)), // 3 approved
-      leave('a2', DateTime(2026, 10, 30), DateTime(2026, 11, 2), userId: 'member2'), // 1 in Nov
-      leave('p1', DateTime(2026, 11, 16), DateTime(2026, 11, 16), status: LeaveStatus.pending),
-      leave('r1', DateTime(2026, 11, 18), DateTime(2026, 11, 19), status: LeaveStatus.rejected),
+      leave(
+        'a2',
+        DateTime(2026, 10, 30),
+        DateTime(2026, 11, 2),
+        userId: 'member2',
+      ), // 1 in Nov
+      leave(
+        'p1',
+        DateTime(2026, 11, 16),
+        DateTime(2026, 11, 16),
+        status: LeaveStatus.pending,
+      ),
+      leave(
+        'r1',
+        DateTime(2026, 11, 18),
+        DateTime(2026, 11, 19),
+        status: LeaveStatus.rejected,
+      ),
       leave('oct', DateTime(2026, 10, 5), DateTime(2026, 10, 6)), // not in Nov
     ];
 
-    test('counts per status and approved days (rejected / pending excluded)', () {
-      final s = summarizeMonth(requests, nov);
-      expect(s.total, 4);
-      expect(s.approved, 2);
-      expect(s.pending, 1);
-      expect(s.rejected, 1);
-      expect(s.approvedDays, 4);
-    });
+    test(
+      'counts per status and approved days (rejected / pending excluded)',
+      () {
+        final s = summarizeMonth(requests, nov);
+        expect(s.total, 4);
+        expect(s.approved, 2);
+        expect(s.pending, 1);
+        expect(s.rejected, 1);
+        expect(s.approvedDays, 4);
+      },
+    );
 
     test('per person: most approved days first, with their entries', () {
       final s = summarizeMonth(requests, nov);
@@ -168,15 +218,17 @@ void main() {
         ),
         {'transcript': 'T2', 'notes': '', 'updatedAt': 'NOW'},
       );
+      // Live-transcription leftovers are deleted on update (repository).
+      expect(MeetingRecord.legacyFields, ['source', 'languages']);
     });
 
-    test('limits: 50,000 / 2,000', () {
-      expect(validateRecord(transcript: 'x' * 50000, notes: ''), isNull);
-      expect(validateRecord(transcript: 'x' * 50001, notes: ''), isNotNull);
+    test('limits: 200,000 / 2,000', () {
+      expect(validateRecord(transcript: 'x' * 200000, notes: ''), isNull);
+      expect(validateRecord(transcript: 'x' * 200001, notes: ''), isNotNull);
       expect(validateRecord(transcript: '', notes: 'n' * 2001), isNotNull);
     });
 
-    test('a record can be added once the meeting ended or was cancelled', () {
+    test('a record can be added once the meeting ended (not if cancelled)', () {
       final now = meetingTestNow;
       final past = testMeeting(start: now.subtract(const Duration(hours: 3)));
       final soon = testMeeting(start: now.add(const Duration(hours: 3)));
@@ -186,7 +238,8 @@ void main() {
       );
       expect(canAddRecord(past, now: now), isTrue);
       expect(canAddRecord(soon, now: now), isFalse);
-      expect(canAddRecord(cancelled, now: now), isTrue);
+      // Cancel = delete: an old cancelled doc that hasn't ended gets none.
+      expect(canAddRecord(cancelled, now: now), isFalse);
     });
 
     test('search by title', () {

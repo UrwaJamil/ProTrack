@@ -1,0 +1,21 @@
+{
+  "name": "protrack-livekit-token",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mints LiveKit tokens for ProTrack in-app meetings after checking the Firebase user is invited (docs/MEETING_SETUP.md).",
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --env-file=.env index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "firebase-admin": "^13.4.0",
+    "livekit-server-sdk": "^2.13.0"
+  }
+}

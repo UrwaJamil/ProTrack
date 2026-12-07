@@ -65,7 +65,7 @@ class ProjectSummaryCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (!project.isArchived)
+                if (project.isActive)
                   DaysLeftPill(
                     days: daysRemaining(project.deadline, today),
                     overdue: overdue,

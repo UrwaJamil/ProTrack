@@ -12,7 +12,7 @@ class CommentPermissions {
   final Project project;
   final String uid;
 
-  bool get _active => !project.isArchived;
+  bool get _active => project.isActive;
 
   bool get isLeader => project.members[uid] == UserRole.leader;
 

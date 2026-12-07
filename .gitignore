@@ -63,3 +63,22 @@ serviceAccountKey.json
 .claude/settings.local.json
 # Rules tests (firestore-tests/)
 firestore-tests/node_modules/
+
+livekit.local.json
+# LiveKit token server (server/livekit-token): dependencies, env and
+# service-account keys stay local.
+server/**/node_modules/
+server/**/.env
+server/**/.env.*
+!server/**/.env.example
+server/**/*service-account*.json
+server/**/*serviceAccount*.json
+
+# Meeting recorder (server/recorder): audio recordings stay on the host laptop.
+server/**/recordings/
+*.ogg
+
+server/**/recordings/
+server/**/*.ogg
+server/**/*adminsdk*.json
+server/**/serviceAccount*.json

@@ -37,8 +37,8 @@ Map<String, String> approverProjects(
   Iterable<Project> projects,
 ) {
   final sorted = [
-    ...projects.where((p) => !p.isArchived),
-    ...projects.where((p) => p.isArchived),
+    ...projects.where((p) => p.isActive),
+    ...projects.where((p) => !p.isActive),
   ];
   return {
     for (final approver in approverIds)

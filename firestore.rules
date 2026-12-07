@@ -79,12 +79,15 @@ service cloud.firestore {
       function validProject(d) {
         return d.keys().hasOnly(['name', 'description', 'startDate',
             'deadline', 'status', 'createdBy', 'members', 'memberIds',
-            'createdAt', 'updatedAt'])
+            'createdAt', 'updatedAt', 'completedAt'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 100
           && d.description is string && d.description.size() <= 500
           && d.startDate is timestamp && d.deadline is timestamp
           && d.deadline > d.startDate
-          && d.status in ['active', 'archived']
+          && d.status in ['active', 'completed', 'archived']
+          // completedAt (a timestamp) exists exactly while completed.
+          && (d.status == 'completed') == ('completedAt' in d)
+          && (!('completedAt' in d) || d.completedAt is timestamp)
           && d.members is map && d.memberIds is list
           // memberIds is exactly the keys of members, no duplicates.
           && d.memberIds.size() == d.members.size()
@@ -107,10 +110,38 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
-      // Admins edit details, archive/restore and add/remove members. The
-      // creator always stays an Admin and can't be removed.
+      // Status changes (all by a project leader, see update below):
+      // - no change to status / completedAt (edits, member changes);
+      // - archive / restore: active <-> archived;
+      // - "Mark as completed": active -> completed, completedAt = now,
+      //   nothing else changes;
+      // - "Reopen project": completed -> active, completedAt removed,
+      //   nothing else changes.
+      // There is no completed <-> archived step, and a completed project
+      // changes only by being reopened.
+      function statusChangeOk() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let changed = after.diff(before).affectedKeys();
+        let onlyStatus = changed.hasOnly(['status', 'completedAt',
+          'updatedAt']);
+        return (before.status != 'completed'
+            && !changed.hasAny(['status', 'completedAt']))
+          || (before.status in ['active', 'archived']
+            && after.status in ['active', 'archived']
+            && !changed.hasAny(['completedAt']))
+          || (before.status == 'active' && after.status == 'completed'
+            && after.completedAt == request.time && onlyStatus)
+          || (before.status == 'completed' && after.status == 'active'
+            && onlyStatus);
+      }
+
+      // Admins edit details, archive/restore, mark completed / reopen and
+      // add/remove members. The creator always stays an Admin and can't be
+      // removed.
       allow update: if isProjectLeader()
         && validProject(request.resource.data)
+        && statusChangeOk()
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.members.get(resource.data.createdBy, '')
@@ -318,7 +349,7 @@ service cloud.firestore {
       function validNotification(d) {
         return d.keys().hasOnly(['userId', 'senderId', 'type', 'projectId',
             'taskId', 'leaveId', 'commentId', 'message', 'detail', 'read',
-            'createdAt', 'meetingId'])
+            'createdAt', 'meetingId', 'meetingTitle', 'meetingStartAt'])
           && d.keys().hasAll(['userId', 'senderId', 'type', 'projectId',
             'message', 'read', 'createdAt'])
           && d.userId is string && d.projectId is string
@@ -333,6 +364,15 @@ service cloud.firestore {
           && (!('commentId' in d) || d.type == 'comment_added')
           && (!('meetingId' in d) || d.type in ['meeting_scheduled',
             'meeting_updated', 'meeting_cancelled'])
+          // Meeting snapshot (renders after the meeting is deleted).
+          && (!('meetingTitle' in d)
+            || (d.type in ['meeting_scheduled', 'meeting_updated',
+                'meeting_cancelled']
+              && d.meetingTitle is string && d.meetingTitle.size() <= 100))
+          && (!('meetingStartAt' in d)
+            || (d.type in ['meeting_scheduled', 'meeting_updated',
+                'meeting_cancelled']
+              && d.meetingStartAt is timestamp))
           && (!('detail' in d)
             || (d.detail is string && d.detail.size() <= 200))
           && d.message is string && d.message.size() > 0
@@ -458,16 +498,27 @@ service cloud.firestore {
       // - meeting_updated_<mid>_<version>_<uid>: the write that raises its
       //   scheduleVersion to <version> (a reschedule), so each reschedule
       //   is notified once;
-      // - meeting_cancelled_<mid>_<uid>: the write that cancels it.
+      // - meeting_cancelled_<mid>_<uid>: the batch that DELETES the meeting
+      //   (cancel = delete, before it starts). The meeting is gone after
+      //   the batch, so this checks the pre-delete doc (get) and that it
+      //   no longer exists afterwards (!existsAfter); the notice must carry
+      //   the meeting's title and original start (it renders without it).
+      // The organizer is never a recipient.
       function meetingNotice(d) {
         let path = /databases/$(database)/documents/meetings/$(d.meetingId);
-        let after = getAfter(path).data;
         return d.meetingId is string
           && !('taskId' in d) && !('leaveId' in d)
-          && after.organizerId == request.auth.uid
+          && d.userId != request.auth.uid
+          && (d.type == 'meeting_cancelled'
+            ? meetingCancelledNotice(d, path)
+            : meetingChangeNotice(d, path));
+      }
+
+      function meetingChangeNotice(d, path) {
+        let after = getAfter(path).data;
+        return after.organizerId == request.auth.uid
           && after.projectId == d.projectId
           && d.userId in after.participantIds
-          && d.userId != request.auth.uid
           && ((d.type == 'meeting_scheduled'
               && !exists(path)
               && notificationId == 'meeting_scheduled_' + d.meetingId + '_'
@@ -476,13 +527,20 @@ service cloud.firestore {
               && exists(path)
               && after.scheduleVersion == get(path).data.scheduleVersion + 1
               && notificationId == 'meeting_updated_' + d.meetingId + '_'
-                + string(after.scheduleVersion) + '_' + d.userId)
-            || (d.type == 'meeting_cancelled'
-              && exists(path)
-              && get(path).data.status == 'scheduled'
-              && after.status == 'cancelled'
-              && notificationId == 'meeting_cancelled_' + d.meetingId + '_'
-                + d.userId));
+                + string(after.scheduleVersion) + '_' + d.userId));
+      }
+
+      function meetingCancelledNotice(d, path) {
+        let before = get(path).data;
+        return exists(path)
+          && !existsAfter(path)
+          && before.organizerId == request.auth.uid
+          && before.projectId == d.projectId
+          && d.userId in before.participantIds
+          && d.meetingTitle == before.title
+          && d.meetingStartAt == before.startAt
+          && notificationId == 'meeting_cancelled_' + d.meetingId + '_'
+            + d.userId;
       }
 
       allow read: if signedIn() && resource.data.userId == request.auth.uid;
@@ -605,14 +663,22 @@ service cloud.firestore {
 
     // Meetings (Phase 13). A leader of an active project schedules one for
     // members of that project; only the organizer and the participants
-    // (the organizer is always one) read it. The organizer edits and
-    // cancels (final). A participant changes only their own rsvp entry.
+    // (the organizer is always one) read it. The organizer edits, and
+    // cancels by deleting it before it starts (participants get a
+    // self-contained meeting_cancelled notice in the same batch). A
+    // participant changes only their own rsvp entry. Docs saved as
+    // 'cancelled' by older app versions stay readable (the app hides them)
+    // but can't change any more.
     // scheduleVersion goes up by exactly 1, only in an organizer write
     // that changes startAt or endAt, so each reschedule has its own
     // notification ids. "Past" is computed in the app from endAt.
     // A meeting needs someone besides the organizer (participantIds size
     // >= 2): always on create, and on update only when participantIds
     // changes, so older meetings with just the organizer stay editable.
+    // In-app video meetings: inApp (bool) is set only at create (older
+    // meetings don't have it and never get it); startedAt is set once by
+    // the organizer (to request.time, in-app meetings only). The rsvp
+    // whitelist keeps participants away from both.
     match /meetings/{meetingId} {
       function meetingProject(d) {
         return get(/databases/$(database)/documents/projects/$(d.projectId))
@@ -624,7 +690,7 @@ service cloud.firestore {
         return d.keys().hasOnly(['title', 'agenda', 'projectId',
             'organizerId', 'startAt', 'endAt', 'link', 'location',
             'participantIds', 'rsvp', 'status', 'scheduleVersion',
-            'createdAt', 'updatedAt'])
+            'createdAt', 'updatedAt', 'inApp', 'startedAt'])
           && d.keys().hasAll(['title', 'projectId', 'organizerId',
             'startAt', 'endAt', 'participantIds', 'rsvp', 'status',
             'scheduleVersion', 'createdAt', 'updatedAt'])
@@ -650,12 +716,16 @@ service cloud.firestore {
           && d.rsvp.keys().toSet().hasOnly(d.participantIds)
           && d.rsvp.values().toSet().hasOnly(['yes', 'no'])
           && d.status in ['scheduled', 'cancelled']
-          && d.scheduleVersion is int && d.scheduleVersion >= 0;
+          && d.scheduleVersion is int && d.scheduleVersion >= 0
+          && (!('inApp' in d) || d.inApp is bool)
+          && (!('startedAt' in d) || d.startedAt is timestamp);
       }
 
-      // Edit details, reschedule (scheduleVersion + 1), or cancel, while
-      // scheduled. The project and organizer never change; replies can
-      // only be dropped (for removed participants), never set.
+      // Edit details or reschedule (scheduleVersion + 1), while scheduled.
+      // Cancelling is a delete now, so status stays 'scheduled' (old
+      // 'cancelled' docs can't be edited). The project and organizer never
+      // change; replies can only be dropped (for removed participants),
+      // never set.
       function organizerUpdate() {
         let before = resource.data;
         let after = request.resource.data;
@@ -663,11 +733,20 @@ service cloud.firestore {
           || after.endAt != before.endAt;
         return before.organizerId == request.auth.uid
           && before.status == 'scheduled'
+          && after.status == 'scheduled'
           && validMeeting(after)
           && after.organizerId == before.organizerId
           && after.projectId == before.projectId
           && after.createdAt == before.createdAt
           && after.updatedAt == request.time
+          // inApp is fixed at create (also never added or removed later).
+          && after.get('inApp', null) == before.get('inApp', null)
+          // startedAt: set once, to now, on an in-app meeting (the host's
+          // first join); never changed or removed after that.
+          && (after.get('startedAt', null) == before.get('startedAt', null)
+            || (!('startedAt' in before)
+              && before.get('inApp', false) == true
+              && after.startedAt == request.time))
           && after.rsvp.diff(before.rsvp).addedKeys().size() == 0
           && after.rsvp.diff(before.rsvp).changedKeys().size() == 0
           && (after.participantIds == before.participantIds
@@ -694,7 +773,14 @@ service cloud.firestore {
           && after.rsvp[request.auth.uid] in ['yes', 'no'];
       }
 
-      allow read: if signedIn()
+      // A missing meeting may be fetched (it was cancelled = deleted), so
+      // a deep link or notice to it shows "no longer exists" instead of a
+      // permission error. Existing ones: organizer and participants only.
+      allow get: if signedIn()
+        && (resource == null
+          || resource.data.organizerId == request.auth.uid
+          || request.auth.uid in resource.data.participantIds);
+      allow list: if signedIn()
         && (resource.data.organizerId == request.auth.uid
           || request.auth.uid in resource.data.participantIds);
 
@@ -708,13 +794,20 @@ service cloud.firestore {
         && request.resource.data.status == 'scheduled'
         && request.resource.data.scheduleVersion == 0
         && request.resource.data.rsvp.size() == 0
+        && !('startedAt' in request.resource.data)
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
       allow update: if signedIn() && (organizerUpdate() || rsvpUpdate());
 
+      // Cancel = delete: only the organizer, only before it starts (by
+      // the clock) and, for in-app meetings, before the host joined
+      // (startedAt). Started or past meetings can't be deleted. The
+      // meeting_cancelled notices go in the same batch (see notifications).
       allow delete: if signedIn()
-        && resource.data.organizerId == request.auth.uid;
+        && resource.data.organizerId == request.auth.uid
+        && resource.data.startAt > request.time
+        && !('startedAt' in resource.data);
     }
 
     // Chat v1: 1:1 direct messages (CLAUDE.md decision 4). The id is
@@ -966,7 +1059,8 @@ service cloud.firestore {
     // record is authorized by its own organizerId (so the host can still
     // read / edit / delete it after the meeting doc was deleted); only
     // creating one (and fetching a missing one) looks the meeting up:
-    // its organizer must be me, and it must have ended or been cancelled.
+    // its organizer must be me, and it must have ended (cancelled meetings
+    // are deleted, so they get no record).
     match /meetingRecords/{meetingId} {
       function meeting() {
         return get(/databases/$(database)/documents/meetings/$(meetingId)).data;
@@ -978,13 +1072,16 @@ service cloud.firestore {
       }
 
       function validRecord(d) {
+        // Exact keys. Records written by the removed live transcription
+        // may still hold `source` / `languages`: the app deletes both in
+        // its next update, which this whitelist then accepts.
         return d.keys().hasOnly(['meetingId', 'organizerId', 'transcript',
             'notes', 'createdAt', 'updatedAt'])
           && d.keys().hasAll(['meetingId', 'organizerId', 'transcript',
             'notes', 'createdAt', 'updatedAt'])
           && d.meetingId == meetingId
           && d.organizerId == request.auth.uid
-          && d.transcript is string && d.transcript.size() <= 50000
+          && d.transcript is string && d.transcript.size() <= 200000
           && d.notes is string && d.notes.size() <= 2000
           && d.updatedAt == request.time;
       }
@@ -1001,14 +1098,25 @@ service cloud.firestore {
         && meeting().organizerId == request.auth.uid
         && validRecord(request.resource.data)
         && request.resource.data.createdAt == request.time
-        && (meeting().endAt <= request.time
-          || meeting().status == 'cancelled');
+        // Only once the meeting has ended (cancelled meetings are deleted,
+        // so they get no record).
+        && meeting().endAt <= request.time;
       allow update: if signedIn() && isAdminUser()
         && resource.data.organizerId == request.auth.uid
         && validRecord(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if signedIn() && isAdminUser()
         && resource.data.organizerId == request.auth.uid;
+
+      // Audio recordings' metadata, written ONLY by the recorder service
+      // on the host's laptop (firebase-admin bypasses these rules). The
+      // host Admin reads them by their own organizerId (not via the
+      // meeting doc, which may be deleted). No client write of any kind.
+      match /recordings/{recordingId} {
+        allow get, list: if signedIn() && isAdminUser()
+          && resource.data.organizerId == request.auth.uid;
+        allow create, update, delete: if false;
+      }
     }
 
     // TODO(phase 4+): comments, history, messages, leaveRequests,

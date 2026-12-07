@@ -14,36 +14,105 @@ abstract final class MockChats {
   static const designTeam = 'grpDesignTeam';
   static const qaSync = 'grpQaSync';
   static final tariqSelf = dmConversationId(MockPeople.tariq, MockPeople.tariq);
-  static final tariqHamza = dmConversationId(MockPeople.tariq, MockPeople.hamza);
+  static final tariqHamza = dmConversationId(
+    MockPeople.tariq,
+    MockPeople.hamza,
+  );
   static final tariqAyesha = dmConversationId(
     MockPeople.tariq,
     MockPeople.ayesha,
   );
-  static final ayeshaSara = dmConversationId(MockPeople.ayesha, MockPeople.sara);
+  static final ayeshaSara = dmConversationId(
+    MockPeople.ayesha,
+    MockPeople.sara,
+  );
 
   static final messages = <String, List<ChatMessage>>{
     tariqHamza: [
-      _m('th1', MockPeople.tariq, 'Can you review the Phoenix rollout plan?', 8, 16, 40),
+      _m(
+        'th1',
+        MockPeople.tariq,
+        'Can you review the Phoenix rollout plan?',
+        8,
+        16,
+        40,
+      ),
       _m('th2', MockPeople.hamza, 'Sure, I will look at it tonight.', 8, 17, 5),
-      _m('th3', MockPeople.hamza, 'Left a few comments on the rollout doc.', 9, 9, 12),
-      _m('th4', MockPeople.hamza, 'Can we move the kickoff to Thursday?', 9, 9, 48),
+      _m(
+        'th3',
+        MockPeople.hamza,
+        'Left a few comments on the rollout doc.',
+        9,
+        9,
+        12,
+      ),
+      _m(
+        'th4',
+        MockPeople.hamza,
+        'Can we move the kickoff to Thursday?',
+        9,
+        9,
+        48,
+      ),
     ],
     tariqAyesha: [
-      _m('ta1', MockPeople.ayesha, 'The login screen is ready for review.', 6, 14, 20),
+      _m(
+        'ta1',
+        MockPeople.ayesha,
+        'The login screen is ready for review.',
+        6,
+        14,
+        20,
+      ),
       _m('ta2', MockPeople.tariq, 'Great work, merging it today.', 6, 15, 2),
     ],
     ayeshaSara: [
-      _m('as1', MockPeople.sara, 'Do you have the Firebase rules doc?', 9, 9, 30),
+      _m(
+        'as1',
+        MockPeople.sara,
+        'Do you have the Firebase rules doc?',
+        9,
+        9,
+        30,
+      ),
     ],
     tariqSelf: [
-      _m('ts1', MockPeople.tariq, 'Ask Hamza about the Phoenix budget', 8, 18, 10),
+      _m(
+        'ts1',
+        MockPeople.tariq,
+        'Ask Hamza about the Phoenix budget',
+        8,
+        18,
+        10,
+      ),
       _m('ts2', MockPeople.tariq, 'https://meet.protrack.io/standup', 9, 8, 45),
     ],
     designTeam: [
       _m('dt1', MockPeople.tariq, 'Welcome to the Design Team chat!', 8, 10, 0),
-      _m('dt2', MockPeople.ayesha, 'Thanks! Sharing the new login mockups here.', 8, 10, 20),
-      _m('dt3', MockPeople.sara, 'Looks great, the dark mode colors work well.', 8, 11, 5),
-      _m('dt4', MockPeople.bilal, 'Can we review the onboarding flow at 11?', 9, 9, 55),
+      _m(
+        'dt2',
+        MockPeople.ayesha,
+        'Thanks! Sharing the new login mockups here.',
+        8,
+        10,
+        20,
+      ),
+      _m(
+        'dt3',
+        MockPeople.sara,
+        'Looks great, the dark mode colors work well.',
+        8,
+        11,
+        5,
+      ),
+      _m(
+        'dt4',
+        MockPeople.bilal,
+        'Can we review the onboarding flow at 11?',
+        9,
+        9,
+        55,
+      ),
     ],
   };
 

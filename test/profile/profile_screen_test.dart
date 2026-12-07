@@ -92,26 +92,29 @@ Future<void> _choose(WidgetTester tester, String option) async {
 }
 
 void main() {
-  testWidgets('header: avatar left; name, email, pill right; pencil far right', (
-    tester,
-  ) async {
-    await _pump(tester);
-    final avatar = tester.getRect(find.byKey(const ValueKey('profile-avatar')));
-    final name = tester.getRect(find.byKey(const ValueKey('profile-name')));
-    final email = tester.getRect(find.byKey(const ValueKey('profile-email')));
-    final pill = tester.getRect(find.byType(RolePill));
-    final pencil = tester.getRect(find.byTooltip('Edit name'));
-    expect(avatar.width, 88);
-    expect(name.left, greaterThan(avatar.right));
-    expect(email.left, greaterThan(avatar.right));
-    expect(pill.left, greaterThan(avatar.right));
-    expect(name.top, lessThan(email.top));
-    expect(email.top, lessThan(pill.top));
-    expect(pencil.left, greaterThan(name.right));
-    expect(find.text('Ada Admin'), findsWidgets);
-    expect(find.text('ada@example.com'), findsOneWidget);
-    expect(find.byIcon(Icons.photo_camera), findsOneWidget);
-  });
+  testWidgets(
+    'header: avatar left; name, email, pill right; pencil far right',
+    (tester) async {
+      await _pump(tester);
+      final avatar = tester.getRect(
+        find.byKey(const ValueKey('profile-avatar')),
+      );
+      final name = tester.getRect(find.byKey(const ValueKey('profile-name')));
+      final email = tester.getRect(find.byKey(const ValueKey('profile-email')));
+      final pill = tester.getRect(find.byType(RolePill));
+      final pencil = tester.getRect(find.byTooltip('Edit name'));
+      expect(avatar.width, 88);
+      expect(name.left, greaterThan(avatar.right));
+      expect(email.left, greaterThan(avatar.right));
+      expect(pill.left, greaterThan(avatar.right));
+      expect(name.top, lessThan(email.top));
+      expect(email.top, lessThan(pill.top));
+      expect(pencil.left, greaterThan(name.right));
+      expect(find.text('Ada Admin'), findsWidgets);
+      expect(find.text('ada@example.com'), findsOneWidget);
+      expect(find.byIcon(Icons.photo_camera), findsOneWidget);
+    },
+  );
 
   testWidgets('no skill tags, no Save, no Name / Email / Role fields', (
     tester,
@@ -130,9 +133,7 @@ void main() {
     expect(find.text('Sign out'), findsOneWidget);
   });
 
-  testWidgets('role pill: Admin for leader, Member for member', (
-    tester,
-  ) async {
+  testWidgets('role pill: Admin for leader, Member for member', (tester) async {
     await _pump(tester);
     expect(
       find.descendant(of: find.byType(RolePill), matching: find.text('Admin')),

@@ -38,22 +38,6 @@ class _IconPill extends StatelessWidget {
   }
 }
 
-/// "Cancelled": red outline (like Overdue), never a red fill.
-class MeetingCancelledPill extends StatelessWidget {
-  const MeetingCancelledPill({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final error = Theme.of(context).colorScheme.error;
-    return _IconPill(
-      icon: Icons.event_busy_outlined,
-      label: 'Cancelled',
-      color: error,
-      border: error.withValues(alpha: 0.45),
-    );
-  }
-}
-
 /// "Today" (chip colors) or "Starting soon" (in-progress accent).
 class MeetingTimingPill extends StatelessWidget {
   const MeetingTimingPill({super.key, required this.startingSoon});
@@ -76,6 +60,22 @@ class MeetingTimingPill extends StatelessWidget {
             color: c.chipText,
             background: c.chipBackground,
           );
+  }
+}
+
+/// "In ProTrack": an in-app video meeting.
+class InAppMeetingPill extends StatelessWidget {
+  const InAppMeetingPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).appColors;
+    return _IconPill(
+      icon: Icons.videocam_outlined,
+      label: 'In ProTrack',
+      color: c.chipText,
+      background: c.chipBackground,
+    );
   }
 }
 

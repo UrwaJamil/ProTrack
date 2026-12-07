@@ -12,8 +12,8 @@ class ChatScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final adminView =
-        !GoRouterState.of(context).matchedLocation.startsWith('/member');
+    final adminView = !GoRouterState.of(context).matchedLocation
+        .startsWith('/member');
     return Scaffold(
       body: ChatsListBody(adminView: adminView),
       floatingActionButton: FloatingActionButton(

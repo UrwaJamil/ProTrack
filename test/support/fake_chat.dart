@@ -34,7 +34,8 @@ Conversation testGroup(
   Map<String, int>? readCount,
   DateTime? createdAt,
 }) {
-  final created = createdAt ?? messages.firstOrNull?.createdAt ?? DateTime(2026, 11, 1);
+  final created =
+      createdAt ?? messages.firstOrNull?.createdAt ?? DateTime(2026, 11, 1);
   final last = messages.lastOrNull;
   return Conversation(
     id: id,
@@ -48,8 +49,7 @@ Conversation testGroup(
     lastSenderId: last?.senderId ?? memberIds.first,
     lastMessageId: last?.id ?? '',
     messageCount: messages.length,
-    readCount:
-        readCount ?? {for (final u in memberIds) u: messages.length},
+    readCount: readCount ?? {for (final u in memberIds) u: messages.length},
   );
 }
 

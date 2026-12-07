@@ -73,9 +73,7 @@ class _Profile extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
           children: [
-            Center(
-              child: UserAvatar.user(user, size: 72),
-            ),
+            Center(child: UserAvatar.user(user, size: 72)),
             const SizedBox(height: 12),
             Text(
               user.name,

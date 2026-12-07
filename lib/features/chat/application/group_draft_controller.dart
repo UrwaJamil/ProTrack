@@ -43,7 +43,10 @@ class GroupDraftController extends Notifier<GroupDraft> {
     final s = state;
     if (s.isSelected(user.uid)) {
       state = s.copyWith(
-        selected: [for (final u in s.selected) if (u.uid != user.uid) u],
+        selected: [
+          for (final u in s.selected)
+            if (u.uid != user.uid) u,
+        ],
       );
     } else if (!s.isFull) {
       state = s.copyWith(selected: [...s.selected, user]);

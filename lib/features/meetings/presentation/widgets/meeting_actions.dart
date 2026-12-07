@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/pill_toggle.dart';
 import '../../../auth/application/auth_controller.dart';
@@ -10,8 +11,9 @@ import '../../data/meeting_repository.dart';
 
 /// The bottom section of Meeting detail:
 /// - a participant (not the organizer): "Your response" Accept / Decline;
-/// - the organizer: "Cancel meeting" (with a confirm dialog);
-/// - cancelled or past meetings: a read-only note.
+/// - the organizer, before the meeting starts: "Cancel meeting" (with a
+///   confirm dialog), which deletes it and notifies the participants;
+/// - past meetings: a read-only note.
 class MeetingActions extends ConsumerStatefulWidget {
   const MeetingActions({
     super.key,
@@ -60,8 +62,8 @@ class _MeetingActionsState extends ConsumerState<MeetingActions> {
       builder: (context) => AlertDialog(
         title: Text('Cancel "${m.title}"?'),
         content: const Text(
-          'Participants are notified, and the meeting becomes read-only. '
-          'This can\'t be undone.',
+          'The meeting is deleted for everyone and participants are '
+          'notified. This can\'t be undone.',
         ),
         actions: [
           TextButton(
@@ -80,16 +82,47 @@ class _MeetingActionsState extends ConsumerState<MeetingActions> {
     );
     if (confirmed != true || !mounted) return;
     final name = ref.read(authControllerProvider).profile?.name ?? '';
-    await _run(
-      () => ref
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    setState(() => _saving = true);
+    try {
+      await ref
           .read(meetingRepositoryProvider)
           .cancel(
             m.id,
             organizerName: name,
             detail: formatMeetingStart(m.startAt),
+          );
+    } on MeetingStartedException {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            "This meeting has already started, so it can't be "
+            'cancelled.',
           ),
-      "Couldn't cancel the meeting. Please try again.",
+        ),
+      );
+      if (mounted) setState(() => _saving = false);
+      return;
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text("Couldn't cancel the meeting. Please try again."),
+        ),
+      );
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
+    // The meeting is gone: leave its detail screen.
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          '"${m.title}" was deleted. Participants were '
+          'notified.',
+        ),
+      ),
     );
+    if (router.canPop()) router.pop();
   }
 
   @override
@@ -121,11 +154,7 @@ class _MeetingActionsState extends ConsumerState<MeetingActions> {
         label: const Text('Cancel meeting'),
       );
     }
-    final note = m.isCancelled
-        ? 'This meeting was cancelled.'
-        : p.isPast
-        ? 'This meeting has ended.'
-        : null;
+    final note = p.isPast ? 'This meeting has ended.' : null;
     if (note == null) return const SizedBox.shrink();
     return Text(
       note,

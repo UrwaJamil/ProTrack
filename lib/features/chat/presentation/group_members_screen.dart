@@ -22,12 +22,13 @@ class GroupMembersScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(async.value?.name ?? 'Group members')),
       body: switch (async) {
-        AsyncValue(hasValue: true, :final value) => value == null
-            ? const EmptyState(
-                icon: Icons.groups_outlined,
-                title: "This group isn't available",
-              )
-            : _Members(memberIds: value.memberIds),
+        AsyncValue(hasValue: true, :final value) =>
+          value == null
+              ? const EmptyState(
+                  icon: Icons.groups_outlined,
+                  title: "This group isn't available",
+                )
+              : _Members(memberIds: value.memberIds),
         AsyncValue(hasError: true) => ErrorState(
           message: "We couldn't load this group.",
           onRetry: () => ref.invalidate(conversationProvider(cid)),

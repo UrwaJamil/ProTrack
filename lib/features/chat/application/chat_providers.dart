@@ -102,8 +102,14 @@ List<Conversation> filterConversations(
   required String me,
 }) => switch (filter) {
   ChatFilter.all => all,
-  ChatFilter.unread => [for (final c in all) if (c.unreadFor(me) > 0) c],
-  ChatFilter.groups => [for (final c in all) if (c.isGroup) c],
+  ChatFilter.unread => [
+    for (final c in all)
+      if (c.unreadFor(me) > 0) c,
+  ],
+  ChatFilter.groups => [
+    for (final c in all)
+      if (c.isGroup) c,
+  ],
 };
 
 final chatFilterProvider = NotifierProvider<ChatFilterController, ChatFilter>(
