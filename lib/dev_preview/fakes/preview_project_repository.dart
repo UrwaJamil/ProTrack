@@ -1,20 +1,37 @@
+import 'package:firebase_core/firebase_core.dart';
+
 import '../../features/auth/data/app_user.dart';
 import '../../features/projects/data/project.dart';
+import '../../features/projects/data/project_delete.dart';
 import '../../features/projects/data/project_repository.dart';
 import 'live_store.dart';
+import 'preview_task_activity_repository.dart';
 import 'preview_task_repository.dart';
 
 /// In-memory [ProjectRepository] for the dev preview. Member changes go
 /// through the same pure [addMemberChange] / [removeMemberChange] the real
 /// repository uses.
 class PreviewProjectRepository implements ProjectRepository {
-  PreviewProjectRepository(Iterable<Project> initial, this._tasks) {
+  PreviewProjectRepository(
+    Iterable<Project> initial,
+    this._tasks, {
+    this.currentUid,
+    this.isAdmin,
+  }) {
     for (final p in initial) {
       _projects[p.id] = p;
     }
   }
 
   final PreviewTaskRepository _tasks;
+
+  /// Who is signed in, and whether an account is an Admin, so a delete is
+  /// refused like the rules refuse it (null = allow, for simple setups).
+  final String? Function()? currentUid;
+  final bool Function(String uid)? isAdmin;
+
+  /// Comments / history removed with their tasks (set after construction).
+  PreviewTaskActivityRepository? activity;
   final _projects = <String, Project>{};
   final _store = LiveStore();
   var _nextId = 0;
@@ -43,6 +60,9 @@ class PreviewProjectRepository implements ProjectRepository {
     createdAt: p.createdAt,
     completedAt: p.completedAt,
   );
+
+  /// The live project (null once deleted).
+  Project? byId(String id) => _projects[id];
 
   @override
   Stream<List<Project>> watchProjectsFor(String uid) =>
@@ -114,12 +134,37 @@ class PreviewProjectRepository implements ProjectRepository {
     _store.notify();
   }
 
-  @override
-  Future<bool> hasTasks(String id) async => _tasks.hasTasks(id);
+  /// Mirrors the rules: only a leader of the project whose account is an
+  /// Admin may delete it (and its tasks / comments / history), any status.
+  void _checkCanDelete(String id) {
+    final uid = currentUid?.call();
+    if (currentUid == null) return;
+    final p = _projects[id];
+    final ok =
+        uid != null &&
+        p != null &&
+        p.members[uid] == UserRole.leader &&
+        (isAdmin?.call(uid) ?? true);
+    if (!ok) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+        message: 'preview: only the project\'s Admin may delete it',
+      );
+    }
+  }
 
   @override
-  Future<void> delete(String id) async {
-    if (_tasks.hasTasks(id)) throw const ProjectHasTasksException();
+  Future<void> delete(
+    String id, {
+    void Function(int done, int total)? onProgress,
+  }) => cascadeDeleteProject(
+    _PreviewDeleteStore(this),
+    id,
+    onProgress: onProgress,
+  );
+
+  void _removeProject(String id) {
     _projects.remove(id);
     _store.notify();
   }
@@ -143,5 +188,37 @@ class PreviewProjectRepository implements ProjectRepository {
       },
     );
     _store.notify();
+  }
+}
+
+/// The preview side of [ProjectDeleteStore]: the same plan (children,
+/// tasks, project last) and the same refusals as the rules.
+class _PreviewDeleteStore implements ProjectDeleteStore {
+  _PreviewDeleteStore(this.repo);
+
+  final PreviewProjectRepository repo;
+
+  @override
+  Future<List<String>> taskIds(String projectId) async =>
+      repo._tasks.taskIdsOf(projectId);
+
+  @override
+  Future<List<String>> taskChildPaths(String projectId, String taskId) async =>
+      repo.activity?.childPaths(projectId, taskId) ?? const [];
+
+  @override
+  Future<void> deleteBatch(List<String> paths) async {
+    final projectId = paths.first.split('/')[1];
+    repo._checkCanDelete(projectId);
+    for (final path in paths) {
+      final parts = path.split('/');
+      if (parts.length == 2) {
+        repo._removeProject(parts[1]);
+      } else if (parts.length == 4) {
+        repo._tasks.removeTask(parts[1], parts[3]);
+      } else {
+        repo.activity?.removeChild(path);
+      }
+    }
   }
 }

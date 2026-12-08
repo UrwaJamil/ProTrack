@@ -16,6 +16,7 @@ import 'package:team_project_manager/features/meetings/data/meeting_repository.d
 import 'package:team_project_manager/features/chat/data/user_directory_repository.dart';
 import 'package:team_project_manager/features/profile/presentation/settings_routes.dart';
 import 'package:team_project_manager/features/profile/presentation/widgets/settings_list.dart';
+import 'package:team_project_manager/features/profile/presentation/widgets/settings_row.dart';
 import 'package:team_project_manager/features/projects/application/projects_providers.dart';
 import 'package:team_project_manager/features/projects/data/project_repository.dart';
 import 'package:team_project_manager/features/tasks/data/task_repository.dart';
@@ -189,6 +190,17 @@ void main() {
     expect(find.text('Search team members…'), findsOneWidget);
   });
 
+  testWidgets('Admin settings have no Meeting records row (recording was '
+      'removed)', (tester) async {
+    await _pump(
+      tester,
+      const SingleChildScrollView(child: SettingsList(isAdmin: true)),
+    );
+    expect(find.text('Team members'), findsOneWidget);
+    expect(find.text('Meeting records'), findsNothing);
+    expect(find.textContaining('recording'), findsNothing);
+  });
+
   testWidgets('Member settings have no Team members row', (tester) async {
     await _pump(
       tester,
@@ -196,5 +208,13 @@ void main() {
     );
     expect(find.text('Team members'), findsNothing);
     expect(find.text('Analytics & reports'), findsNothing);
+    expect(find.text('Meeting records'), findsNothing);
+    // Exactly: Appearance, Monthly leave (own), Change password, Sign out.
+    expect(find.text('Appearance'), findsOneWidget);
+    expect(find.text('Monthly leave'), findsOneWidget);
+    expect(find.text('Your leave by month'), findsOneWidget);
+    expect(find.text('Change password'), findsOneWidget);
+    expect(find.text('Sign out'), findsOneWidget);
+    expect(find.byType(SettingsRow), findsNWidgets(4));
   });
 }

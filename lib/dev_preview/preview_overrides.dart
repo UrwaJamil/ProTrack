@@ -7,9 +7,6 @@ import '../features/auth/data/user_repository.dart';
 import '../features/chat/data/chat_repository.dart';
 import '../features/chat/data/user_directory_repository.dart';
 import '../features/leave/data/leave_repository.dart';
-import '../features/meetings/data/meeting_record_repository.dart';
-import '../features/meetings/data/meeting_recording_repository.dart';
-import '../features/meetings/application/meeting_records_providers.dart';
 import '../features/meetings/data/meeting_repository.dart';
 import '../features/notifications/data/notification_repository.dart';
 import '../features/profile/application/profile_photo.dart';
@@ -22,9 +19,6 @@ import 'fakes/fake_meeting_room_controller.dart';
 import 'fakes/preview_auth_repository.dart';
 import 'fakes/preview_chat_repository.dart';
 import 'fakes/preview_leave_repository.dart';
-import 'fakes/preview_meeting_record_repository.dart';
-import 'fakes/preview_meeting_recording_repository.dart';
-import 'fakes/preview_recorder_server.dart';
 import 'fakes/preview_meeting_repository.dart';
 import 'fakes/preview_notification_repository.dart';
 import 'fakes/preview_project_repository.dart';
@@ -35,7 +29,6 @@ import 'mock/mock_activity.dart';
 import 'mock/mock_call.dart';
 import 'mock/mock_chats.dart';
 import 'mock/mock_leave.dart';
-import 'mock/mock_meeting_records.dart';
 import 'mock/mock_meetings.dart';
 import 'mock/mock_notifications.dart';
 import 'mock/mock_people.dart';
@@ -55,7 +48,6 @@ List<Override> previewOverrides({UserRole signedInAs = UserRole.leader}) {
   final people = MockPhotos.withPhotos(MockPeople.all);
   final users = PreviewUserRepository(people);
   final tasks = PreviewTaskRepository(MockTasks.all);
-  final projects = PreviewProjectRepository(MockProjects.all, tasks);
   final auth = PreviewAuthRepository(
     uidByEmail: {for (final u in MockPeople.all) u.email: u.uid},
     signedInUid: MockPeople.meFor(signedInAs),
@@ -63,10 +55,20 @@ List<Override> previewOverrides({UserRole signedInAs = UserRole.leader}) {
   final notifications = PreviewNotificationRepository(MockNotifications.all);
   bool isAdmin(String uid) =>
       people.any((u) => u.uid == uid && u.defaultRole == UserRole.leader);
-  final recordings = PreviewMeetingRecordingRepository(
+  final projects = PreviewProjectRepository(
+    MockProjects.all,
+    tasks,
+    currentUid: () => auth.currentUser?.uid,
     isAdmin: isAdmin,
-    recordings: MockMeetingRecords.recordings,
   );
+  final activity = PreviewTaskActivityRepository(
+    tasks,
+    comments: MockActivity.comments,
+    history: MockActivity.history,
+    helpNotes: MockActivity.helpNotes,
+    sink: notifications,
+  );
+  projects.activity = activity;
 
   return [
     firebaseAuthProvider.overrideWith((ref) => throw _noFirebase),
@@ -78,23 +80,14 @@ List<Override> previewOverrides({UserRole signedInAs = UserRole.leader}) {
     ),
     projectRepositoryProvider.overrideWithValue(projects),
     taskRepositoryProvider.overrideWithValue(tasks),
-    taskActivityRepositoryProvider.overrideWithValue(
-      PreviewTaskActivityRepository(
-        tasks,
-        comments: MockActivity.comments,
-        history: MockActivity.history,
-        helpNotes: MockActivity.helpNotes,
-        sink: notifications,
-      ),
-    ),
+    taskActivityRepositoryProvider.overrideWithValue(activity),
     leaveRepositoryProvider.overrideWithValue(
       PreviewLeaveRepository(requests: MockLeave.requests, sink: notifications),
     ),
     notificationRepositoryProvider.overrideWithValue(notifications),
     meetingRepositoryProvider.overrideWithValue(
       PreviewMeetingRepository(
-        projectOf: (id) =>
-            MockProjects.all.where((p) => p.id == id).firstOrNull,
+        projectOf: projects.byId,
         currentUid: () => auth.currentUser?.uid,
         meetings: MockMeetings.all,
         sink: notifications,
@@ -116,17 +109,6 @@ List<Override> previewOverrides({UserRole signedInAs = UserRole.leader}) {
     userDirectoryRepositoryProvider.overrideWithValue(
       PreviewUserDirectory(people),
     ),
-    meetingRecordRepositoryProvider.overrideWithValue(
-      PreviewMeetingRecordRepository(
-        currentUid: () => auth.currentUser?.uid,
-        meetingOf: (id) =>
-            MockMeetings.all.where((m) => m.id == id).firstOrNull,
-        isAdmin: (uid) =>
-            people.any((u) => u.uid == uid && u.defaultRole == UserRole.leader),
-        records: MockMeetingRecords.all,
-        now: _previewNow(),
-      ),
-    ),
     // "Choose from gallery" returns a generated 400×300 JPEG.
     profilePhotoPickerProvider.overrideWithValue(
       () async => MockPhotos.pickedImage(),
@@ -139,28 +121,6 @@ List<Override> previewOverrides({UserRole signedInAs = UserRole.leader}) {
     meetingRoomControllerFactoryProvider.overrideWithValue(
       () => FakeMeetingRoomController(others: MockCall.others),
     ),
-    // Audio recordings: an in-memory recorder service (start / stop /
-    // download / delete), recordings metadata, a silent player and a
-    // saver that saves nothing.
-    meetingRecordingRepositoryProvider.overrideWithValue(recordings),
-    recorderHttpClientProvider.overrideWithValue(
-      PreviewRecorderServer(
-        recordings: recordings,
-        meetingOf: (id) =>
-            MockMeetings.all.where((m) => m.id == id).firstOrNull,
-        isAdmin: isAdmin,
-        uidOfToken: MockCall.uidOfToken,
-        now: _previewNow(),
-      ),
-    ),
-    recorderIdTokenProvider.overrideWithValue(() async {
-      final uid = auth.currentUser?.uid;
-      return uid == null ? null : MockCall.idTokenFor(uid);
-    }),
-    recordingPlayerFactoryProvider.overrideWithValue(
-      PreviewRecordingPlayer.new,
-    ),
-    recordingFileSaverProvider.overrideWithValue(PreviewRecordingFileSaver()),
   ];
 }
 

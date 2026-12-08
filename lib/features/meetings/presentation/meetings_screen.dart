@@ -83,10 +83,7 @@ class _MeetingsListBodyState extends ConsumerState<MeetingsListBody> {
     final upcoming = upcomingMeetings(all, now: now);
     final past = pastMeetings(all, now: now);
     final shown = _tab == MeetingsTab.upcoming ? upcoming : past;
-    final names = {
-      for (final p in ref.watch(myProjectsProvider).value ?? const [])
-        p.id: p.name,
-    };
+    final names = ref.watch(projectNamesProvider);
 
     return Align(
       alignment: Alignment.topCenter,
@@ -122,7 +119,7 @@ class _MeetingsListBodyState extends ConsumerState<MeetingsListBody> {
                   meeting: m,
                   uid: uid,
                   now: now,
-                  projectName: names[m.projectId] ?? '',
+                  projectName: projectLabel(names, m.projectId),
                   onOpen: () => context.push(
                     meetingDetailPath(m.id, adminView: widget.adminView),
                   ),

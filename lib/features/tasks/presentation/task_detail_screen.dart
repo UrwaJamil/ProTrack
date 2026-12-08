@@ -88,6 +88,16 @@ class TaskDetailScreen extends ConsumerWidget {
     AsyncValue<Object?> taskAsync,
     TaskPermissions? permissions,
   ) {
+    // The project was deleted (an Admin may delete it with all its tasks
+    // at any time): a calm note, never an error or a spinner, even if the
+    // task listener fails once the project is gone.
+    if (projectAsync.hasValue && projectAsync.value == null) {
+      return const EmptyState(
+        icon: Icons.search_off,
+        title: 'Project deleted',
+        message: 'This project and its tasks are no longer available.',
+      );
+    }
     // Includes losing access (removed from the project): the rules then
     // refuse the read.
     if (projectAsync.hasError || taskAsync.hasError) {

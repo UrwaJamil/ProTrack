@@ -7,7 +7,7 @@ import '../../data/project.dart';
 import 'project_progress_bar.dart';
 import 'project_status_badge.dart';
 
-enum _CardAction { open, edit, markCompleted, reopen, toggleArchive }
+enum _CardAction { open, edit, markCompleted, reopen, toggleArchive, delete }
 
 /// One project in the overview list: status + short id, overflow menu,
 /// name, two-line description, progress, deadline and member avatars.
@@ -21,10 +21,12 @@ class ProjectCard extends StatelessWidget {
     required this.canManage,
     required this.onOpen,
     this.canReopen = false,
+    this.canDelete = false,
     this.onEdit,
     this.onMarkCompleted,
     this.onReopen,
     this.onToggleArchive,
+    this.onDelete,
   });
 
   final Project project;
@@ -39,11 +41,16 @@ class ProjectCard extends StatelessWidget {
   /// "Reopen project" on a completed project (its Admins only; also
   /// offered on the otherwise read-only Completed projects screen).
   final bool canReopen;
+
+  /// "Delete project" (red, last): an Admin account leading this project,
+  /// in any status (active, overdue, completed, archived).
+  final bool canDelete;
   final VoidCallback onOpen;
   final VoidCallback? onEdit;
   final VoidCallback? onMarkCompleted;
   final VoidCallback? onReopen;
   final VoidCallback? onToggleArchive;
+  final VoidCallback? onDelete;
 
   ProjectBadgeKind get _badge => ProjectBadgeKind.of(project, overdue: overdue);
 
@@ -52,31 +59,25 @@ class ProjectCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     const radius = BorderRadius.all(Radius.circular(20));
-    // Home style: surface (white in light), 20 px radius, a soft shadow.
+    // Home style: surface (white in light), 20 px radius, the card shadow
+    // ([AppShadows.card]) on the outermost box, following the radius.
+    final edge = theme.homeColors.cardBorder ?? theme.appShadows.cardOutline;
     return DecoratedBox(
+      key: const ValueKey('project-card-shadow'),
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: theme.homeColors.cardShadow,
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: theme.appShadows.card,
       ),
       child: Material(
         color: colors.surface,
-        // Dark mode: a visible border (none in light mode). Material paints
-        // the shape's side on top of its content, outside the clip, so
-        // the ink / content can't cover it.
+        // Dark: the hairline border; light: the subtle 1 px edge. Material
+        // paints the shape's side on top of its content, outside the clip,
+        // so the ink / content can't cover it.
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: theme.homeColors.cardBorder == null
+          side: edge == null
               ? BorderSide.none
-              : BorderSide(
-                  color: theme.homeColors.cardBorder!,
-                  width: theme.homeColors.borderWidth,
-                ),
+              : BorderSide(color: edge, width: theme.homeColors.borderWidth),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -181,6 +182,7 @@ class ProjectCard extends StatelessWidget {
         _CardAction.markCompleted => onMarkCompleted?.call(),
         _CardAction.reopen => onReopen?.call(),
         _CardAction.toggleArchive => onToggleArchive?.call(),
+        _CardAction.delete => onDelete?.call(),
       },
       itemBuilder: (context) => [
         const PopupMenuItem(
@@ -204,6 +206,17 @@ class ProjectCard extends StatelessWidget {
             value: _CardAction.toggleArchive,
             child: Text(project.isArchived ? 'Restore' : 'Archive'),
           ),
+        if (canDelete) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            key: const ValueKey('project-card-delete'),
+            value: _CardAction.delete,
+            child: Text(
+              'Delete project',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
       ],
     );
   }

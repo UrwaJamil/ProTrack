@@ -11,6 +11,7 @@ import '../application/task_filters.dart';
 import '../application/tasks_providers.dart';
 import 'task_paths.dart';
 import 'widgets/task_card.dart';
+import '../../../core/widgets/shadow_card.dart';
 
 /// The Member's "My Tasks" tab (FR-3.4): every task assigned to them
 /// across their projects, open ones first by deadline (overdue on top),
@@ -168,7 +169,7 @@ class _AllDone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
+    return ShadowCard(
       margin: EdgeInsets.zero,
       child: ListTile(
         leading: Icon(

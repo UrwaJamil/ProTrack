@@ -26,6 +26,7 @@ import '../features/profile/presentation/settings_routes.dart';
 import '../features/projects/presentation/project_detail_screen.dart';
 import '../features/projects/presentation/project_form_screen.dart';
 import '../features/projects/presentation/projects_overview_screen.dart';
+import '../features/search/presentation/search_paths.dart';
 import '../features/tasks/presentation/my_tasks_screen.dart';
 import '../features/tasks/presentation/need_help_screen.dart';
 import '../features/tasks/presentation/task_activity_screen.dart';
@@ -74,12 +75,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/notifications',
         builder: (context, state) => const NotificationsScreen(),
       ),
+      // Global Search, both roles (the app bar magnifier).
+      searchRoute(),
       // Phase 13: Meetings on both dashboards.
       ...meetingRoutes(),
       // Chat v1: New chat + conversation on both dashboards.
       ...chatRoutes(),
       // Settings (Profile tab): Appearance, Change password, Monthly leave;
-      // Admin-only Team members (all users) and Meeting records.
+      // Admin-only Team members (all users).
       ...settingsRoutes(),
       GoRoute(
         path: '/leader/analytics',

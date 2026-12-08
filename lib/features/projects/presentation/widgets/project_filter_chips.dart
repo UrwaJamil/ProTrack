@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/theme.dart';
+import '../../../../core/widgets/home_filter_chip.dart';
 import '../../application/project_filters.dart';
 
 /// Horizontally scrolling "All (2)" / "Active (2)" / "Overdue (0)" /
@@ -27,96 +27,27 @@ class ProjectFilterChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 12 px above / below so the chip shadows aren't cut; no clip at the
+    // sides either (Home's list doesn't clip), so the first / last chip's
+    // shadow shows over the page gutter.
     return SingleChildScrollView(
+      key: const ValueKey('project-filter-chips'),
       scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
           for (final filter in ProjectFilter.values) ...[
-            _Chip(
+            HomeFilterChip(
               label: _labels[filter]!,
               count: counts[filter] ?? 0,
               selected: filter == selected,
               danger: filter == ProjectFilter.overdue,
-
               onTap: () => onSelected(filter),
             ),
             const SizedBox(width: 8),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.count,
-    required this.selected,
-    required this.danger,
-
-    required this.onTap,
-  });
-
-  final String label;
-  final int count;
-  final bool selected;
-  final bool danger;
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final home = theme.homeColors;
-    // Dark mode: the design's chip tokens (light: primary / surface +
-    // outline, Overdue in the error red).
-    final selBg = home.chipSelected ?? colors.primary;
-    final dangerColor = home.chipDanger ?? colors.error;
-    final (bg, fg, border) = selected
-        ? (selBg, home.onChipSelected ?? colors.onPrimary, selBg)
-        : danger
-        ? (
-            home.chipBackground ?? colors.surface,
-            dangerColor,
-            home.chipDanger ?? colors.error.withValues(alpha: 0.45),
-          )
-        : (
-            home.chipBackground ?? colors.surface,
-            home.chipForeground ?? colors.onSurface,
-            home.chipBorder ?? colors.outline,
-          );
-    final radius = BorderRadius.circular(999);
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$label, $count',
-      excludeSemantics: true,
-      child: Material(
-        color: bg,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: border, width: home.borderWidth),
-        ),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            alignment: Alignment.center,
-            // "All (2)" / "Archived (0)": the count in the label.
-            child: Text(
-              '$label ($count)',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

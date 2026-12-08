@@ -12,7 +12,8 @@ enum NotificationType {
   leaveRejected('leave_rejected'),
   meetingScheduled('meeting_scheduled'),
   meetingUpdated('meeting_updated'),
-  meetingCancelled('meeting_cancelled');
+  meetingCancelled('meeting_cancelled'),
+  meetingStarted('meeting_started');
 
   const NotificationType(this.value);
 
@@ -57,7 +58,7 @@ class AppNotification {
   final String? leaveId;
   final String? commentId;
 
-  /// Set on the meeting types (Phase 13).
+  /// Set on the meeting types (Phase 13, and `meeting_started`).
   final String? meetingId;
 
   /// Meeting notices: a snapshot of the meeting (title, original start),

@@ -7,6 +7,7 @@ import '../core/widgets/app_logo.dart';
 import '../core/widgets/user_avatar.dart';
 import '../features/auth/application/auth_controller.dart';
 import '../features/notifications/application/notification_providers.dart';
+import '../features/search/presentation/search_paths.dart';
 
 /// Dashboard top bar for both roles: logo + "ProTrack", search, the
 /// notifications bell (with an unread dot) and the user's avatar, which
@@ -33,9 +34,18 @@ class ProTrackAppBar extends ConsumerWidget implements PreferredSizeWidget {
         children: [
           AppLogo(size: 32, borderColor: appColors.sidebarBorder),
           const SizedBox(width: 10),
-          const Text(
-            appName,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          // Shrinks (never overflows) on narrow phones with large text,
+          // where the four actions leave little room.
+          const Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                appName,
+                maxLines: 1,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+            ),
           ),
         ],
       ),
@@ -43,11 +53,7 @@ class ProTrackAppBar extends ConsumerWidget implements PreferredSizeWidget {
         IconButton(
           tooltip: 'Search',
           icon: const Icon(Icons.search),
-          onPressed: () => ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              const SnackBar(content: Text('Search arrives in a later phase.')),
-            ),
+          onPressed: () => context.push(searchPath),
         ),
         IconButton(
           tooltip: unread > 0

@@ -52,6 +52,7 @@ class Conversation {
     this.createdBy = '',
     this.messageCount = 0,
     this.readCount = const {},
+    this.clearedAt = const {},
   });
 
   final String id;
@@ -87,6 +88,12 @@ class Conversation {
   final int messageCount;
   final Map<String, int> readCount;
 
+  /// "Delete chat" (for me only): when each member last deleted the chat
+  /// from their own list. A `null` value is a deletion whose server
+  /// timestamp is still pending (just written, latency-compensated).
+  /// Missing = never deleted. Each member writes only their own key.
+  final Map<String, DateTime?> clearedAt;
+
   bool get isGroup => type == 'group';
 
   /// "Message yourself": a single-member DM (its count is always 0).
@@ -98,6 +105,25 @@ class Conversation {
   int unreadFor(String uid) => isGroup
       ? math.max(0, messageCount - (readCount[uid] ?? 0))
       : unreadCounts[uid] ?? 0;
+
+  /// Whether [uid] has deleted this chat at least once (it may have
+  /// reappeared since, with newer messages).
+  bool isClearedBy(String uid) => clearedAt.containsKey(uid);
+
+  /// Whether [uid]'s deletion is still waiting for its server timestamp.
+  bool isClearPendingFor(String uid) =>
+      clearedAt.containsKey(uid) && clearedAt[uid] == null;
+
+  /// Hidden from [uid]'s list: they deleted it and nothing newer arrived
+  /// since (`lastMessageAt <= clearedAt[uid]`). A pending deletion hides it
+  /// at once, unless my own just-sent message (pending time) is newer.
+  bool isHiddenFor(String uid) {
+    if (!clearedAt.containsKey(uid)) return false;
+    final last = lastMessageAt;
+    if (last == null) return false;
+    final cut = clearedAt[uid];
+    return cut == null || !last.isAfter(cut);
+  }
 
   /// The other person in a DM (me, in a self chat).
   String otherMember(String me) =>
@@ -122,6 +148,10 @@ class Conversation {
       createdBy: map['createdBy'] as String? ?? '',
       messageCount: (map['messageCount'] as num?)?.toInt() ?? 0,
       readCount: _counts(map['readCount']),
+      clearedAt: {
+        for (final e in (map['clearedAt'] as Map? ?? const {}).entries)
+          e.key as String: _date(e.value),
+      },
     );
   }
 
@@ -146,6 +176,11 @@ class Conversation {
       },
       'unreadCounts': unreadCounts,
     },
+    if (clearedAt.isNotEmpty)
+      'clearedAt': {
+        for (final e in clearedAt.entries)
+          if (e.value != null) e.key: Timestamp.fromDate(e.value!),
+      },
   };
 
   Conversation copyWith({
@@ -157,6 +192,7 @@ class Conversation {
     Map<String, int>? unreadCounts,
     int? messageCount,
     Map<String, int>? readCount,
+    Map<String, DateTime?>? clearedAt,
   }) => Conversation(
     id: id,
     type: type,
@@ -172,8 +208,20 @@ class Conversation {
     createdBy: createdBy,
     messageCount: messageCount ?? this.messageCount,
     readCount: readCount ?? this.readCount,
+    clearedAt: clearedAt ?? this.clearedAt,
   );
 }
+
+/// [all] without the chats [me] deleted that have no newer message
+/// ([Conversation.isHiddenFor]); order kept. The Chats list, its filter
+/// counts, the Chat tab dot and Search all read this.
+List<Conversation> visibleConversations(
+  Iterable<Conversation> all, {
+  required String me,
+}) => [
+  for (final c in all)
+    if (!c.isHiddenFor(me)) c,
+];
 
 Map<String, int> _counts(Object? raw) => {
   for (final e in (raw as Map? ?? const {}).entries)

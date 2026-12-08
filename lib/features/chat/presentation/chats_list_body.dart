@@ -11,7 +11,9 @@ import '../application/chat_providers.dart';
 import '../application/chat_time.dart';
 import '../data/conversation.dart';
 import 'chat_paths.dart';
+import 'widgets/chat_filter_chip.dart';
 import 'widgets/conversation_tile.dart';
+import 'widgets/delete_chats.dart';
 import 'widgets/group_avatar.dart';
 
 /// A row's preview: "You: …" for my last message (not in my self chat),
@@ -37,6 +39,11 @@ String chatPreview(
 /// 3-dot menu (Admins only: "Create group") on the right, the All /
 /// Unread / Groups chips below it, then flat rows separated by thin
 /// dividers. The "+" button lives on `ChatScreen`.
+///
+/// Long-press a row to select it (WhatsApp style): the header becomes
+/// "N selected" with a close (x) and a trash button, taps toggle rows, the
+/// chips keep filtering, and back leaves the selection. The trash deletes
+/// the selected chats for me only ([deleteChatsFlow]).
 class ChatsListBody extends ConsumerWidget {
   const ChatsListBody({super.key, required this.adminView});
 
@@ -47,28 +54,118 @@ class ChatsListBody extends ConsumerWidget {
     final conversations = ref.watch(myConversationsProvider);
     final filter = ref.watch(chatFilterProvider);
     final me = ref.watch(currentUidProvider) ?? '';
-    return CenteredContent(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final selection = ref.watch(chatSelectionProvider);
+    // Chats that left the list (deleted, or deleted on another device)
+    // leave the selection too.
+    ref.listen(myConversationsProvider, (_, next) {
+      if (next.value case final list?) {
+        ref.read(chatSelectionProvider.notifier).retain({
+          for (final c in list) c.id,
+        });
+      }
+    });
+    final all = conversations.value ?? const <Conversation>[];
+    return PopScope(
+      // Back first leaves the selection mode.
+      canPop: selection.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) ref.read(chatSelectionProvider.notifier).clear();
+      },
+      child: CenteredContent(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (selection.isEmpty)
+              const _Header()
+            else
+              _SelectionBar(
+                selected: [
+                  for (final c in all)
+                    if (selection.contains(c.id)) c,
+                ],
+              ),
+            _Filters(
+              // Counts from the same filter the list uses; unknown while
+              // loading.
+              counts: switch (conversations.value) {
+                final list? => {
+                  for (final f in ChatFilter.values)
+                    f: filterConversations(list, f, me: me).length,
+                },
+                null => const {},
+              },
+            ),
+            // Error first: an error with no data shows the error state even
+            // while a reload is pending, so the list never spins forever
+            // (e.g. rules or the index not deployed yet).
+            Expanded(
+              child: switch (conversations) {
+                AsyncValue(:final value?) => _FilteredList(
+                  conversations: filterConversations(value, filter, me: me),
+                  filter: filter,
+                  adminView: adminView,
+                ),
+                AsyncValue(hasError: true) => ErrorState(
+                  message: "We couldn't load your chats.",
+                  onRetry: () => ref.invalidate(myConversationsProvider),
+                ),
+                _ => const Center(child: CircularProgressIndicator()),
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The header while selecting: close (x), "N selected", and a red trash
+/// that asks, then deletes the selected chats for me only.
+class _SelectionBar extends ConsumerWidget {
+  const _SelectionBar({required this.selected});
+
+  final List<Conversation> selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final selection = ref.read(chatSelectionProvider.notifier);
+    return Padding(
+      key: const ValueKey('chat-selection-bar'),
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+      child: Row(
         children: [
-          const _Header(),
-          const _Filters(),
-          // Error first: an error with no data shows the error state even
-          // while a reload is pending, so the list never spins forever
-          // (e.g. rules or the index not deployed yet).
+          IconButton(
+            tooltip: 'Cancel selection',
+            icon: const Icon(Icons.close),
+            onPressed: selection.clear,
+          ),
+          const SizedBox(width: 4),
           Expanded(
-            child: switch (conversations) {
-              AsyncValue(:final value?) => _FilteredList(
-                conversations: filterConversations(value, filter, me: me),
-                filter: filter,
-                adminView: adminView,
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                '${selected.length} selected',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              AsyncValue(hasError: true) => ErrorState(
-                message: "We couldn't load your chats.",
-                onRetry: () => ref.invalidate(myConversationsProvider),
-              ),
-              _ => const Center(child: CircularProgressIndicator()),
-            },
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('chat-selection-delete'),
+            tooltip: selected.length == 1 ? 'Delete chat' : 'Delete chats',
+            icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+            onPressed: selected.isEmpty
+                ? null
+                : () => deleteChatsFlow(
+                    context,
+                    ref,
+                    selected,
+                    onDeleted: selection.clear,
+                  ),
           ),
         ],
       ),
@@ -120,27 +217,35 @@ class _Header extends ConsumerWidget {
   }
 }
 
-/// All / Unread / Groups, single-select (All by default).
+/// All / Unread / Groups, single-select (All by default): colored chips
+/// ([ChatFilterChip]) in a horizontally scrolling row, with room above and
+/// below for the selected chip's shadow.
 class _Filters extends ConsumerWidget {
-  const _Filters();
+  const _Filters({required this.counts});
+
+  final Map<ChatFilter, int> counts;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(chatFilterProvider);
     final controller = ref.read(chatFilterProvider.notifier);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Wrap(
-        spacing: 8,
+    return SingleChildScrollView(
+      key: const ValueKey('chat-filters'),
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      child: Row(
         children: [
-          for (final f in ChatFilter.values)
-            ChoiceChip(
+          for (final f in ChatFilter.values) ...[
+            if (f != ChatFilter.values.first) const SizedBox(width: 8),
+            ChatFilterChip(
               key: ValueKey('chat-filter-${f.name}'),
-              label: Text(f.label),
+              filter: f,
+              count: counts[f],
               selected: selected == f,
-              showCheckmark: false,
-              onSelected: (_) => controller.select(f),
+              onTap: () => controller.select(f),
             ),
+          ],
         ],
       ),
     );
@@ -194,6 +299,13 @@ class _List extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(currentUidProvider) ?? '';
     final now = ref.watch(chatClockProvider)();
+    final selection = ref.watch(chatSelectionProvider);
+    final selecting = selection.isNotEmpty;
+    final selector = ref.read(chatSelectionProvider.notifier);
+    // While selecting, a tap toggles; a long-press always toggles (and so
+    // starts the selection).
+    VoidCallback tapOr(String cid, VoidCallback open) =>
+        selecting ? () => selector.toggle(cid) : open;
     // DM partners (me for the self chat) and groups' last senders.
     final people = {
       for (final c in conversations)
@@ -221,7 +333,13 @@ class _List extends ConsumerWidget {
             preview: preview,
             time: time,
             unread: c.unreadFor(me),
-            onTap: () => context.push(groupPath(c.id, adminView: adminView)),
+            selected: selection.contains(c.id),
+            selecting: selecting,
+            onLongPress: () => selector.toggle(c.id),
+            onTap: tapOr(
+              c.id,
+              () => context.push(groupPath(c.id, adminView: adminView)),
+            ),
           );
         }
         final other = c.otherMember(me);
@@ -242,8 +360,13 @@ class _List extends ConsumerWidget {
           preview: preview,
           time: time,
           unread: self ? 0 : c.unreadFor(me),
-          onTap: () =>
-              context.push(conversationPath(other, adminView: adminView)),
+          selected: selection.contains(c.id),
+          selecting: selecting,
+          onLongPress: () => selector.toggle(c.id),
+          onTap: tapOr(
+            c.id,
+            () => context.push(conversationPath(other, adminView: adminView)),
+          ),
         );
       },
     );

@@ -4,19 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/data/app_user.dart';
 import '../../auth/data/user_repository.dart';
 import 'project.dart';
+import 'project_delete.dart';
 
 final projectRepositoryProvider = Provider<ProjectRepository>(
   (ref) => ProjectRepository(ref.watch(firestoreProvider)),
 );
-
-/// Thrown when a project can't be deleted because it still has tasks.
-class ProjectHasTasksException implements Exception {
-  const ProjectHasTasksException();
-
-  @override
-  String toString() =>
-      'This project has tasks. Archive it instead, or delete its tasks first.';
-}
 
 /// `projects/{pid}` CRUD. Permissions are enforced by Firestore rules
 /// (leader-only writes); callers check [ProjectPermissions] for the UI.
@@ -111,17 +103,22 @@ class ProjectRepository {
     'updatedAt': FieldValue.serverTimestamp(),
   });
 
-  Future<bool> hasTasks(String id) async {
-    final snap = await _projects.doc(id).collection('tasks').limit(1).get();
-    return snap.docs.isNotEmpty;
-  }
-
-  /// Deletes the project doc. Refuses while it has tasks: Firestore never
-  /// deletes subcollections with their parent, so they would be orphaned.
-  Future<void> delete(String id) async {
-    if (await hasTasks(id)) throw const ProjectHasTasksException();
-    await _projects.doc(id).delete();
-  }
+  /// Deletes the project with everything under it, in any status and
+  /// whatever its tasks' state ([cascadeDeleteProject]): every task's
+  /// comments / history, then the tasks, in batches of up to 400, then the
+  /// project doc last. Firestore never deletes subcollections with their
+  /// parent, so the app does. A failure leaves the project in place and
+  /// throws [ProjectDeleteException]; calling again finishes the job.
+  /// Rules: the project's leader with an Admin account. Meetings, leave,
+  /// notifications and chats that mention the project are kept.
+  Future<void> delete(
+    String id, {
+    void Function(int done, int total)? onProgress,
+  }) => cascadeDeleteProject(
+    FirestoreProjectDeleteStore(_firestore),
+    id,
+    onProgress: onProgress,
+  );
 
   Future<void> addMember(String projectId, String uid) =>
       _changeMembers(projectId, (project) => addMemberChange(project, uid));

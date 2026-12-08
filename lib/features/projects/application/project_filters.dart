@@ -110,8 +110,10 @@ ProjectSplit splitProjects(
   return ProjectSplit._(live, active, overdue, completed, archived);
 }
 
-/// The Admin's "All Projects" / "My Projects" toggle. Mine = projects the
-/// user is in but didn't create.
+/// Home's "All Projects" / "My Projects" toggle. For an Admin, mine =
+/// projects the user is in but didn't create ([applyScope]); for a Member,
+/// mine = projects with at least one task assigned to them
+/// ([applyMemberScope]). "All" is every project the user can read.
 enum ProjectScope { all, mine }
 
 typedef ProgressOf = int Function(Project project);
@@ -139,6 +141,18 @@ Map<ProjectFilter, int> filterCounts(
   required DateTime today,
   required ProgressOf progressOf,
 }) => splitProjects(projects, today: today, progressOf: progressOf).counts;
+
+/// A Member's scope: "My Projects" = the projects in [assignedProjectIds]
+/// (those with a task assigned to them).
+List<Project> applyMemberScope(
+  Iterable<Project> projects,
+  ProjectScope scope,
+  Set<String> assignedProjectIds,
+) => switch (scope) {
+  ProjectScope.all => projects.toList(),
+  ProjectScope.mine =>
+    projects.where((p) => assignedProjectIds.contains(p.id)).toList(),
+};
 
 List<Project> applyScope(
   Iterable<Project> projects,

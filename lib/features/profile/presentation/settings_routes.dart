@@ -1,8 +1,6 @@
 import 'package:go_router/go_router.dart';
 
 import '../../leave/presentation/monthly_leave_screen.dart';
-import '../../meetings/presentation/meeting_record_screen.dart';
-import '../../meetings/presentation/meeting_records_screen.dart';
 import '../../team/presentation/all_members_screen.dart';
 import 'appearance_screen.dart';
 import 'change_password_screen.dart';
@@ -27,16 +25,5 @@ List<GoRoute> settingsRoutes() => [
   GoRoute(
     path: allMembersPath,
     builder: (context, state) => const AllMembersScreen(),
-  ),
-  GoRoute(
-    path: meetingRecordsPath,
-    builder: (context, state) => const MeetingRecordsScreen(),
-    routes: [
-      GoRoute(
-        path: ':meetingId',
-        builder: (context, state) =>
-            MeetingRecordScreen(meetingId: state.pathParameters['meetingId']!),
-      ),
-    ],
   ),
 ];

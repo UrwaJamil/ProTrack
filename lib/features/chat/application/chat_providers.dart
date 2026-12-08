@@ -72,16 +72,46 @@ final chatClockProvider = Provider<DateTime Function()>((ref) {
   return () => base.add(DateTime.now().difference(started));
 });
 
-/// My newest conversations, newest first. Errors (permission-denied, a
-/// missing index, a timeout) surface at once; see [_noRetry].
+/// My newest conversations, newest first, without the ones I deleted
+/// that have nothing newer ([visibleConversations]); so the list, its
+/// chip counts, the Chat tab dot and Search never show a deleted chat.
+/// Errors (permission-denied, a missing index, a timeout) surface at
+/// once; see [_noRetry].
 final myConversationsProvider = StreamProvider<List<Conversation>>((ref) {
   final uid = ref.watch(currentUidProvider);
   if (uid == null) return Stream.value(const []);
   return firstEventWithin(
-    ref.watch(chatRepositoryProvider).watchMyConversations(uid),
+    ref
+        .watch(chatRepositoryProvider)
+        .watchMyConversations(uid)
+        .map((all) => visibleConversations(all, me: uid)),
     chatLoadTimeout,
   );
 }, retry: _noRetry);
+
+/// Chats ticked in the Chats list's selection mode (long-press a row);
+/// empty = not selecting. The "+" button hides while selecting.
+final chatSelectionProvider =
+    NotifierProvider<ChatSelectionController, Set<String>>(
+      ChatSelectionController.new,
+    );
+
+class ChatSelectionController extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void toggle(String cid) =>
+      state = state.contains(cid) ? ({...state}..remove(cid)) : {...state, cid};
+
+  /// Drops chats that left the list (deleted elsewhere, filtered out of
+  /// existence), so the count never lies.
+  void retain(Set<String> cids) {
+    final kept = state.intersection(cids);
+    if (kept.length != state.length) state = kept;
+  }
+
+  void clear() => state = const {};
+}
 
 /// The Chats list filter chips.
 enum ChatFilter {
@@ -175,14 +205,31 @@ class MessageLimit extends Notifier<int> {
   void loadOlder() => state += messagePageSize;
 }
 
-/// The newest [messageLimitProvider] messages, newest first. Only watch it
-/// once the conversation exists (the rules refuse reading messages of a
+/// The newest [messageLimitProvider] messages, newest first; if I deleted
+/// the chat, only those sent after that ("Delete chat" cuts my history;
+/// a view rule, not a security boundary). Only watch it once the
+/// conversation exists (the rules refuse reading messages of a
 /// conversation that doesn't).
 final chatMessagesProvider = StreamProvider.autoDispose
     .family<List<ChatMessage>, String>((ref, cid) {
       final limit = ref.watch(messageLimitProvider(cid));
+      final me = ref.watch(currentUidProvider);
+      final cut = ref.watch(
+        conversationProvider(cid).select(
+          (a) => me == null
+              ? (pending: false, after: null)
+              : (
+                  pending: a.value?.isClearPendingFor(me) ?? false,
+                  after: a.value?.clearedAt[me],
+                ),
+        ),
+      );
+      // Just deleted, server time not back yet: show nothing older.
+      if (cut.pending) return Stream.value(const []);
       return firstEventWithin(
-        ref.watch(chatRepositoryProvider).watchMessages(cid, limit: limit),
+        ref
+            .watch(chatRepositoryProvider)
+            .watchMessages(cid, limit: limit, after: cut.after),
         chatLoadTimeout,
       );
     }, retry: _noRetry);

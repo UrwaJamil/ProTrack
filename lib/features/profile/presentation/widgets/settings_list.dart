@@ -21,7 +21,7 @@ String themeModeLabel(ThemeMode mode) => switch (mode) {
 /// | Section              | Admin                                   | Member         |
 /// |----------------------|-----------------------------------------|----------------|
 /// | How you use ProTrack | Appearance                              | Appearance     |
-/// | Your team            | Team members, Meeting records           | —              |
+/// | Your team            | Team members                            | —              |
 /// | Insights             | Analytics & reports, Monthly leave      | Monthly leave  |
 /// | Login and security   | Change password                         | Change password|
 ///
@@ -57,12 +57,6 @@ class SettingsList extends ConsumerWidget {
               title: 'Team members',
               subtitle: 'Everyone on ProTrack',
               onTap: () => context.push(allMembersPath),
-            ),
-            SettingsRow(
-              icon: Icons.description_outlined,
-              title: 'Meeting records',
-              subtitle: 'Transcripts and notes of meetings you host',
-              onTap: () => context.push(meetingRecordsPath),
             ),
           ],
         ),

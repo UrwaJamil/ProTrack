@@ -7,6 +7,7 @@ import '../../data/meeting.dart';
 /// A [StatusPill] with an icon and a label in one color.
 class _IconPill extends StatelessWidget {
   const _IconPill({
+    super.key,
     required this.icon,
     required this.label,
     required this.color,
@@ -60,6 +61,24 @@ class MeetingTimingPill extends StatelessWidget {
             color: c.chipText,
             background: c.chipBackground,
           );
+  }
+}
+
+/// "Live now": the host has started this in-app meeting and its call is
+/// still open.
+class LiveNowPill extends StatelessWidget {
+  const LiveNowPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).appColors;
+    return _IconPill(
+      key: const ValueKey('meeting-live-pill'),
+      icon: Icons.fiber_manual_record,
+      label: 'Live now',
+      color: c.statusCompletedText,
+      background: c.statusCompletedBackground,
+    );
   }
 }
 

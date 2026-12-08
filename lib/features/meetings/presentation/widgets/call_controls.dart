@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/meeting_room_controller.dart';
 
 /// The bottom control bar: mic, camera, switch camera (phones), screen
-/// share (web), the host's Record button, participants (with a count),
-/// and the red leave button.
+/// share (web), participants (with a count) and the red leave button.
 /// Wraps onto a second line instead of overflowing on tiny screens.
 class CallControlBar extends StatelessWidget {
   const CallControlBar({
@@ -13,26 +12,12 @@ class CallControlBar extends StatelessWidget {
     required this.participantCount,
     required this.onParticipants,
     required this.onLeave,
-    this.onRecord,
-    this.recording = false,
-    this.recordingBusy = false,
   });
 
   final MeetingRoomController controller;
   final int participantCount;
   final VoidCallback onParticipants;
   final VoidCallback onLeave;
-
-  /// Host only: the Record button (start / stop); null hides it
-  /// (participants, other Admins).
-  final VoidCallback? onRecord;
-
-  /// The host's recording is running (the button turns red: "Stop
-  /// recording").
-  final bool recording;
-
-  /// Starting / stopping: the button is disabled meanwhile.
-  final bool recordingBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -74,15 +59,6 @@ class CallControlBar extends StatelessWidget {
             tooltip: c.screenSharing ? 'Stop presenting' : 'Present screen',
             active: !c.screenSharing,
             onPressed: () => c.setScreenShare(!c.screenSharing),
-          ),
-        if (onRecord case final onRecord?)
-          _RoundButton(
-            key: const ValueKey('call-record'),
-            icon: recording ? Icons.stop : Icons.fiber_manual_record,
-            tooltip: recording ? 'Stop recording' : 'Record',
-            active: true,
-            danger: recording,
-            onPressed: recordingBusy ? null : onRecord,
           ),
         Badge(
           label: Text('$participantCount'),

@@ -8,7 +8,7 @@ import '../application/projects_providers.dart';
 import '../data/project.dart';
 import 'widgets/project_list.dart';
 
-/// Completed projects (Home's "View record"), read-only, on both
+/// Completed projects (Home's Completed box "View"), read-only, on both
 /// dashboards: only projects marked completed by an Admin and not archived
 /// ([ProjectSplit.completed], the same list Home's Completed box counts).
 /// Archived projects are only under Home's Archived chip; active projects

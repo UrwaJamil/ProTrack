@@ -12,6 +12,7 @@ import '../../application/tasks_providers.dart';
 import '../../data/task.dart';
 import '../task_paths.dart';
 import 'task_card.dart';
+import '../../../../core/widgets/shadow_card.dart';
 
 /// "Tasks (N)" on Project Detail (FR-3.1): every task in the project, with
 /// "+ Add task" for its Admins. Everyone in the project sees every task;
@@ -61,7 +62,7 @@ class ProjectTasksSection extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         async.when(
-          loading: () => const Card(
+          loading: () => const ShadowCard(
             margin: EdgeInsets.zero,
             child: Padding(
               padding: EdgeInsets.all(24),
@@ -142,7 +143,7 @@ class _MessageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
+    return ShadowCard(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),

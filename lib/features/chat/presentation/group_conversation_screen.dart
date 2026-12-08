@@ -8,6 +8,7 @@ import '../application/chat_providers.dart';
 import '../data/chat_repository.dart';
 import '../data/conversation.dart';
 import 'chat_paths.dart';
+import 'widgets/delete_chats.dart';
 import 'widgets/group_avatar.dart';
 import 'widgets/message_composer.dart';
 import 'widgets/messages_list.dart';
@@ -122,6 +123,7 @@ class _GroupConversationScreenState
             ],
           ),
         ),
+        actions: [ChatMenu(cid: widget.cid)],
       ),
       // Error first (see ChatsListBody): never an endless spinner.
       body: switch (async) {
@@ -154,7 +156,9 @@ class _Messages extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (group.hasNoMessages) {
+    final me = ref.watch(currentUidProvider);
+    // No messages yet, or I deleted the chat and nothing newer came.
+    if (group.hasNoMessages || (me != null && group.isHiddenFor(me))) {
       return const EmptyState(
         icon: Icons.waving_hand_outlined,
         title: 'No messages yet',

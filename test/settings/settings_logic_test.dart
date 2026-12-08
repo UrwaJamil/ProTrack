@@ -3,12 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:team_project_manager/features/leave/application/monthly_leave.dart';
 import 'package:team_project_manager/features/leave/data/leave_request.dart';
 import 'package:team_project_manager/features/leave/data/leave_type.dart';
-import 'package:team_project_manager/features/meetings/application/meeting_records_providers.dart';
-import 'package:team_project_manager/features/meetings/data/meeting.dart';
-import 'package:team_project_manager/features/meetings/data/meeting_record.dart';
 import 'package:team_project_manager/features/profile/presentation/change_password_screen.dart';
-
-import '../meetings/meeting_test_harness.dart';
 
 LeaveRequest leave(
   String id,
@@ -184,71 +179,6 @@ void main() {
         'Too many attempts. Try again later.',
       );
       expect(changePasswordError('x').field, PasswordField.form);
-    });
-  });
-
-  group('meeting records', () {
-    test('first save writes the full record; later saves only the edits', () {
-      expect(
-        meetingRecordWrite(
-          meetingId: 'm1',
-          me: 'admin',
-          transcript: 'T',
-          notes: 'N',
-          exists: false,
-          now: 'NOW',
-        ),
-        {
-          'meetingId': 'm1',
-          'organizerId': 'admin',
-          'createdAt': 'NOW',
-          'transcript': 'T',
-          'notes': 'N',
-          'updatedAt': 'NOW',
-        },
-      );
-      expect(
-        meetingRecordWrite(
-          meetingId: 'm1',
-          me: 'admin',
-          transcript: 'T2',
-          notes: '',
-          exists: true,
-          now: 'NOW',
-        ),
-        {'transcript': 'T2', 'notes': '', 'updatedAt': 'NOW'},
-      );
-      // Live-transcription leftovers are deleted on update (repository).
-      expect(MeetingRecord.legacyFields, ['source', 'languages']);
-    });
-
-    test('limits: 200,000 / 2,000', () {
-      expect(validateRecord(transcript: 'x' * 200000, notes: ''), isNull);
-      expect(validateRecord(transcript: 'x' * 200001, notes: ''), isNotNull);
-      expect(validateRecord(transcript: '', notes: 'n' * 2001), isNotNull);
-    });
-
-    test('a record can be added once the meeting ended (not if cancelled)', () {
-      final now = meetingTestNow;
-      final past = testMeeting(start: now.subtract(const Duration(hours: 3)));
-      final soon = testMeeting(start: now.add(const Duration(hours: 3)));
-      final cancelled = testMeeting(
-        start: now.add(const Duration(hours: 3)),
-        status: MeetingStatus.cancelled,
-      );
-      expect(canAddRecord(past, now: now), isTrue);
-      expect(canAddRecord(soon, now: now), isFalse);
-      // Cancel = delete: an old cancelled doc that hasn't ended gets none.
-      expect(canAddRecord(cancelled, now: now), isFalse);
-    });
-
-    test('search by title', () {
-      final list = [
-        testMeeting(id: 'a', title: 'Sprint review'),
-        testMeeting(id: 'b', title: 'Design sync'),
-      ];
-      expect(searchMeetings(list, 'SPRINT').map((m) => m.id), ['a']);
-      expect(searchMeetings(list, '  '), list);
     });
   });
 }

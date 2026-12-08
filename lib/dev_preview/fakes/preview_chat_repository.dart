@@ -16,7 +16,10 @@ import 'preview_meeting_repository.dart' show PreviewPermissionDenied;
 /// chat keeps `{me: 0}` and touches no other key. Groups: only Admins
 /// ([isAdmin]) create them (2–30 distinct members incl. me, a trimmed name
 /// of 1–50); only members read, send (messageCount + 1, my readCount =
-/// it) and mark read (my readCount = the count).
+/// it) and mark read (my readCount = the count). "Delete chat" (for me
+/// only) sets only my own `clearedAt` (= now) and resets only my unread
+/// (DM: my count 0; group: my readCount = messageCount), members only;
+/// Undo removes only my own key. Messages are never deleted.
 class PreviewChatRepository implements ChatRepository {
   PreviewChatRepository({
     required this.currentUid,
@@ -53,6 +56,9 @@ class PreviewChatRepository implements ChatRepository {
 
   /// Makes the next send fail (e.g. offline).
   Object? sendError;
+
+  /// Makes the next clear / restore fail.
+  Object? clearError;
 
   /// The stored conversation, read directly (tests; no rules check).
   Conversation? conversation(String cid) => _conversations[cid];
@@ -106,7 +112,11 @@ class PreviewChatRepository implements ChatRepository {
   }
 
   @override
-  Stream<List<ChatMessage>> watchMessages(String cid, {required int limit}) {
+  Stream<List<ChatMessage>> watchMessages(
+    String cid, {
+    required int limit,
+    DateTime? after,
+  }) {
     try {
       if (_readable(cid) == null) {
         throw const PreviewPermissionDenied('no conversation yet');
@@ -115,8 +125,10 @@ class PreviewChatRepository implements ChatRepository {
       return Stream.error(e);
     }
     return _store.watch(() {
-      final all = [...?_messages[cid]]
-        ..sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
+      final all = [
+        for (final m in [...?_messages[cid]])
+          if (after == null || m.createdAt!.isAfter(after)) m,
+      ]..sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
       return all.take(limit).toList();
     });
   }
@@ -276,6 +288,52 @@ class PreviewChatRepository implements ChatRepository {
       readCount: {...g.readCount, me: count},
     );
     calls.add('sendGroup:$cid');
+    _store.notify();
+  }
+
+  @override
+  Future<void> clearChats(List<String> cids, String me) async {
+    if (clearError case final error?) {
+      clearError = null;
+      throw error;
+    }
+    if (me != _me()) {
+      throw const PreviewPermissionDenied('only your own clearedAt');
+    }
+    // Like one transaction: check everything first, then write all.
+    final updates = <String, Conversation>{};
+    for (final cid in cids.toSet()) {
+      final c = _readable(cid);
+      if (c == null) continue; // missing: skipped, like the repository
+      final now = _now();
+      updates[cid] = c.copyWith(
+        clearedAt: {...c.clearedAt, me: now},
+        readCount: c.isGroup ? {...c.readCount, me: c.messageCount} : null,
+        unreadCounts: c.isGroup ? null : {...c.unreadCounts, me: 0},
+      );
+    }
+    _conversations.addAll(updates);
+    calls.addAll([for (final cid in updates.keys) 'clear:$cid']);
+    _store.notify();
+  }
+
+  @override
+  Future<void> restoreChats(List<String> cids, String me) async {
+    if (clearError case final error?) {
+      clearError = null;
+      throw error;
+    }
+    if (me != _me()) {
+      throw const PreviewPermissionDenied('only your own clearedAt');
+    }
+    final updates = <String, Conversation>{};
+    for (final cid in cids.toSet()) {
+      final c = _readable(cid);
+      if (c == null) throw const PreviewPermissionDenied('no conversation');
+      updates[cid] = c.copyWith(clearedAt: {...c.clearedAt}..remove(me));
+    }
+    _conversations.addAll(updates);
+    calls.addAll([for (final cid in updates.keys) 'restore:$cid']);
     _store.notify();
   }
 

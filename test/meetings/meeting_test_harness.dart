@@ -4,16 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:team_project_manager/app/theme.dart';
+import 'package:team_project_manager/features/auth/application/session_role_provider.dart';
 import 'package:team_project_manager/core/utils/screen_awake.dart';
 import 'package:team_project_manager/dev_preview/fakes/fake_meeting_room_controller.dart';
-
-import 'package:team_project_manager/dev_preview/fakes/preview_meeting_record_repository.dart';
-import 'package:team_project_manager/dev_preview/fakes/preview_meeting_recording_repository.dart';
-import 'package:team_project_manager/dev_preview/fakes/preview_recorder_server.dart';
-import 'package:team_project_manager/features/meetings/application/meeting_records_providers.dart';
-import 'package:team_project_manager/features/meetings/data/meeting_recording.dart';
-import 'package:team_project_manager/features/meetings/data/meeting_recording_repository.dart';
-import 'package:team_project_manager/features/meetings/data/recording_player.dart';
 import 'package:team_project_manager/dev_preview/fakes/preview_leave_repository.dart';
 import 'package:team_project_manager/dev_preview/fakes/preview_meeting_repository.dart';
 import 'package:team_project_manager/dev_preview/fakes/preview_notification_repository.dart';
@@ -23,11 +16,9 @@ import 'package:team_project_manager/features/leave/data/leave_type.dart';
 import 'package:team_project_manager/features/meetings/application/meeting_call_providers.dart';
 import 'package:team_project_manager/features/meetings/data/livekit_config.dart';
 import 'package:team_project_manager/features/meetings/data/meeting.dart';
-import 'package:team_project_manager/features/meetings/data/meeting_record_repository.dart';
 import 'package:team_project_manager/features/meetings/data/meeting_room_controller.dart';
 import 'package:team_project_manager/features/meetings/data/meeting_token_provider.dart';
 import 'package:team_project_manager/features/meetings/data/meeting_repository.dart';
-import 'package:team_project_manager/features/meetings/data/meeting_recording_controller.dart';
 import 'package:team_project_manager/features/meetings/presentation/meet_tab_screen.dart';
 import 'package:team_project_manager/features/meetings/presentation/meeting_routes.dart';
 import 'package:team_project_manager/features/notifications/data/notification_repository.dart';
@@ -102,13 +93,7 @@ typedef MeetingTestApp = ({
   PreviewMeetingRepository repo,
   PreviewNotificationRepository notices,
   GoRouter router,
-  PreviewRecorderServer recorder,
-  PreviewMeetingRecordingRepository recordings,
-  PreviewRecordingFileSaver saver,
 });
-
-/// The test ID token of [uid] (the fake recorder "verifies" it).
-String testIdToken(String uid) => 'id:$uid';
 
 /// Pumps the meeting routes behind [home] (a stand-in page by default),
 /// then pushes [location] if given (so `pop` has somewhere to go), at
@@ -127,12 +112,10 @@ Future<MeetingTestApp> pumpMeetings(
   ThemeData? theme,
   Map<String, Map<String, dynamic>> seedNotices = const {},
   double textScale = 1,
-  MeetingRecordingController Function()? recording,
-  MeetingRecordRepository? records,
-  List<MeetingRecording> recordingDocs = const [],
-  void Function(PreviewRecorderServer recorder)? setUpRecorder,
-  RecordingPlayer Function()? player,
   List<RouteBase> extraRoutes = const [],
+  // Reduced motion (stops the Live meeting card's pulse, so
+  // pumpAndSettle settles).
+  bool reduceMotion = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -160,22 +143,8 @@ Future<MeetingTestApp> pumpMeetings(
       ...extraRoutes,
     ],
   );
-  final byMeeting = {for (final m in meetings) m.id: m};
   final users = testUsers();
   bool isAdmin(String id) => {'admin', 'admin2'}.contains(id);
-  final recordings = PreviewMeetingRecordingRepository(
-    isAdmin: isAdmin,
-    recordings: recordingDocs,
-  );
-  final recorder = PreviewRecorderServer(
-    recordings: recordings,
-    meetingOf: (id) => byMeeting[id],
-    isAdmin: isAdmin,
-    uidOfToken: (t) => t.startsWith('id:') ? t.substring(3) : null,
-    now: () => meetingTestNow,
-  );
-  setUpRecorder?.call(recorder);
-  final saver = PreviewRecordingFileSaver();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -189,6 +158,8 @@ Future<MeetingTestApp> pumpMeetings(
           PreviewLeaveRepository(requests: leave),
         ),
         currentUidProvider.overrideWithValue(uid),
+        // admin / admin2 are Admin accounts (users/{uid}.defaultRole).
+        isAdminSessionProvider.overrideWithValue(isAdmin(uid)),
         todayProvider.overrideWithValue(meetingTestNow),
         liveKitConfigProvider.overrideWithValue(liveKit),
         meetingTokenProvider.overrideWithValue(const FakeTokenProvider()),
@@ -196,34 +167,16 @@ Future<MeetingTestApp> pumpMeetings(
           room ?? FakeMeetingRoomController.new,
         ),
         screenAwakeProvider.overrideWithValue(const NoScreenAwake()),
-        if (recording != null)
-          meetingRecordingControllerFactoryProvider.overrideWithValue(
-            recording,
-          ),
-        meetingRecordingRepositoryProvider.overrideWithValue(recordings),
-        recorderHttpClientProvider.overrideWithValue(recorder),
-        recorderIdTokenProvider.overrideWithValue(() async => testIdToken(uid)),
-        recordingPlayerFactoryProvider.overrideWithValue(
-          player ?? PreviewRecordingPlayer.new,
-        ),
-        recordingFileSaverProvider.overrideWithValue(saver),
-        meetingRecordRepositoryProvider.overrideWithValue(
-          records ??
-              PreviewMeetingRecordRepository(
-                currentUid: () => uid,
-                meetingOf: (id) => byMeeting[id],
-                isAdmin: {'admin', 'admin2'}.contains,
-                now: () => meetingTestNow,
-              ),
-        ),
         notificationRepositoryProvider.overrideWithValue(notices),
       ],
       child: MaterialApp.router(
         theme: theme ?? AppTheme.lightTheme,
         routerConfig: router,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: reduceMotion,
+          ),
           child: child!,
         ),
       ),
@@ -231,14 +184,7 @@ Future<MeetingTestApp> pumpMeetings(
   );
   if (location != null) router.push(location);
   await tester.pumpAndSettle();
-  return (
-    repo: repo,
-    notices: notices,
-    router: router,
-    recorder: recorder,
-    recordings: recordings,
-    saver: saver,
-  );
+  return (repo: repo, notices: notices, router: router);
 }
 
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
@@ -248,13 +194,11 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-/// Dummy settings (never real ones) so Join / Start are enabled; the
-/// recorder URL points at the in-memory [PreviewRecorderServer].
+/// Dummy settings (never real ones) so Join / Start are enabled.
 const testLiveKitConfig = LiveKitConfig(
   url: 'wss://test.invalid',
   apiKey: 'test-key',
   apiSecret: 'test-secret-test-secret-test-secret',
-  recorderUrl: 'http://recorder.test:8082',
 );
 
 /// A fixed token per room and person; the fake room ignores it.

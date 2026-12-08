@@ -7,8 +7,3 @@ const monthlyLeavePath = '/settings/monthly-leave';
 
 /// Admin: every registered user but me.
 const allMembersPath = '/leader/settings/team';
-
-/// Admin: my hosted meetings' private records.
-const meetingRecordsPath = '/leader/meeting-records';
-
-String meetingRecordPath(String meetingId) => '$meetingRecordsPath/$meetingId';

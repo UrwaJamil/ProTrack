@@ -18,7 +18,7 @@ class FakeMeetingRoomController extends MeetingRoomController {
   }) : _others = [...others];
 
   /// Dev preview: data messages "sent" by others shortly after you join
-  /// (e.g. the host's recording-started).
+  /// (e.g. the host's mute request).
   final List<CallSignal> signalsAfterConnect;
 
   /// [connect] fails (the screen shows the error with Retry).

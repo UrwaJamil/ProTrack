@@ -12,6 +12,7 @@ import '../application/projects_providers.dart';
 import '../data/project.dart';
 import 'project_ui_actions.dart';
 import 'widgets/assign_member_search.dart';
+import 'widgets/delete_project_dialog.dart';
 import 'widgets/project_status_badge.dart';
 import 'widgets/project_summary_card.dart';
 import 'widgets/team_members_section.dart';
@@ -60,8 +61,14 @@ class ProjectDetailScreen extends ConsumerWidget {
               ),
             ),
           if (permissions != null &&
-              (permissions.canMarkCompleted || permissions.canReopen))
-            _StatusMenu(project: permissions.project, permissions: permissions),
+              (permissions.canMarkCompleted ||
+                  permissions.canReopen ||
+                  canDeleteProject(ref, permissions)))
+            _StatusMenu(
+              project: permissions.project,
+              permissions: permissions,
+              canDelete: canDeleteProject(ref, permissions),
+            ),
         ],
       ),
       body: async.when(
@@ -188,16 +195,28 @@ class _DetailsState extends ConsumerState<_Details> {
   }
 }
 
-enum _StatusAction { markCompleted, reopen }
+enum _StatusAction { markCompleted, reopen, delete }
 
 /// The app bar's "..." menu for the project's Admins: "Mark as completed"
 /// on an active project, "Reopen project" on a completed one. Members never
 /// see it.
 class _StatusMenu extends ConsumerWidget {
-  const _StatusMenu({required this.project, required this.permissions});
+  const _StatusMenu({
+    required this.project,
+    required this.permissions,
+    required this.canDelete,
+  });
 
   final Project project;
   final ProjectPermissions permissions;
+  final bool canDelete;
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final router = GoRouter.of(context);
+    if (await deleteProjectFlow(context, ref, project)) {
+      router.go('/leader/projects');
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -212,6 +231,7 @@ class _StatusMenu extends ConsumerWidget {
           project,
         ),
         _StatusAction.reopen => reopenProject(context, ref, project),
+        _StatusAction.delete => _delete(context, ref),
       },
       itemBuilder: (context) => [
         if (permissions.canMarkCompleted)
@@ -232,6 +252,24 @@ class _StatusMenu extends ConsumerWidget {
               title: Text('Reopen project'),
             ),
           ),
+        if (canDelete) ...[
+          if (permissions.canMarkCompleted || permissions.canReopen)
+            const PopupMenuDivider(),
+          PopupMenuItem(
+            key: const ValueKey('project-detail-delete'),
+            value: _StatusAction.delete,
+            child: Builder(
+              builder: (context) {
+                final error = Theme.of(context).colorScheme.error;
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.delete_outline, color: error),
+                  title: Text('Delete project', style: TextStyle(color: error)),
+                );
+              },
+            ),
+          ),
+        ],
       ],
     );
   }

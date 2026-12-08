@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/application/auth_controller.dart';
 import '../../auth/data/app_user.dart';
+import '../../meetings/application/meeting_join.dart';
+import '../../meetings/data/meeting.dart';
 import '../../meetings/presentation/meeting_paths.dart';
 import '../../projects/application/projects_providers.dart';
 import '../../tasks/presentation/task_activity_paths.dart';
@@ -56,8 +58,30 @@ String? notificationTarget(AppNotification n, UserRole role) {
       return null;
     case NotificationType.meetingScheduled:
     case NotificationType.meetingUpdated:
+    // Without the meeting at hand: its detail (see [meetingStartedTarget]).
+    case NotificationType.meetingStarted:
       final meetingId = n.meetingId;
       if (meetingId == null) return null;
       return meetingDetailPath(meetingId, adminView: admin);
   }
+}
+
+/// A `meeting_started` notice opens the call lobby directly while the
+/// meeting is in its join window for [uid] at [now]; otherwise (ended,
+/// gone, not loaded) the meeting's detail, which explains why.
+String? meetingStartedTarget(
+  AppNotification n,
+  UserRole role, {
+  required Meeting? meeting,
+  required String uid,
+  required DateTime now,
+}) {
+  final meetingId = n.meetingId;
+  if (meetingId == null) return null;
+  if (meeting != null &&
+      meeting.id == meetingId &&
+      meetingJoinStatus(meeting, uid, now: now).isOpen) {
+    return meetingCallPath(meetingId);
+  }
+  return meetingDetailPath(meetingId, adminView: role == UserRole.leader);
 }

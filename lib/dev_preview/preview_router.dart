@@ -25,6 +25,7 @@ import '../features/profile/presentation/settings_routes.dart';
 import '../features/projects/presentation/project_detail_screen.dart';
 import '../features/projects/presentation/project_form_screen.dart';
 import '../features/projects/presentation/projects_overview_screen.dart';
+import '../features/search/presentation/search_paths.dart';
 import '../features/tasks/presentation/my_tasks_screen.dart';
 import '../features/tasks/presentation/need_help_screen.dart';
 import '../features/tasks/presentation/task_activity_screen.dart';
@@ -33,17 +34,7 @@ import '../features/tasks/presentation/task_form_screen.dart';
 import '../features/team/presentation/member_profile_screen.dart';
 import '../navigation/leader_shell.dart';
 import '../navigation/member_shell.dart';
-import '../features/meetings/application/meeting_call_providers.dart';
-import '../features/meetings/application/meeting_records_providers.dart';
-import '../features/meetings/data/meeting_recording_controller.dart';
-import '../features/meetings/data/meeting_room_controller.dart';
-import '../features/meetings/data/recorder_client.dart';
-import '../features/meetings/presentation/meeting_record_screen.dart';
-import 'fakes/fake_meeting_room_controller.dart';
-import 'fakes/preview_recorder_server.dart';
-import 'mock/mock_call.dart';
-import 'mock/mock_meetings.dart';
-import 'mock/mock_people.dart';
+import 'preview_chat_selection.dart';
 import 'preview_home_screen.dart';
 
 const previewHomePath = '/';
@@ -85,13 +76,12 @@ final previewRouterProvider = Provider<GoRouter>(
         path: '/notifications',
         builder: (context, state) => const NotificationsScreen(),
       ),
+      // Global Search (same as app_router.dart).
+      searchRoute(),
       // Phase 13 (same as app_router.dart).
       ...meetingRoutes(),
-      // Preview only: the call screen already joined (`call`), with the
-      // participants sheet open (`participants`), the host recording
-      // (`recording`), recording not set up (`record-unset`), the
-      // recorder laptop unreachable (`record-offline`), or a participant
-      // told the host is recording (`recorded`), on the fake room.
+      // Preview only: the call screen already joined (`call`), or with the
+      // participants sheet open (`participants`), on the fake room.
       GoRoute(
         path: '/preview/call/:meetingId/:stage',
         builder: (context, state) => _previewCall(
@@ -99,17 +89,12 @@ final previewRouterProvider = Provider<GoRouter>(
           state.pathParameters['stage']!,
         ),
       ),
-      // Preview only: a meeting record with the recorder laptop offline.
+      // Preview only: the Chats list in selection mode ("Delete chat"),
+      // and with ?confirm=1 its confirm dialog open.
       GoRoute(
-        path: '/preview/record-offline/:meetingId',
-        builder: (context, state) => ProviderScope(
-          overrides: [
-            recorderReachableProvider.overrideWith((ref) async => false),
-            recorderClientProvider.overrideWithValue(_offlineRecorder()),
-          ],
-          child: MeetingRecordScreen(
-            meetingId: state.pathParameters['meetingId']!,
-          ),
+        path: previewChatSelectPath,
+        builder: (context, state) => PreviewChatSelection(
+          confirm: state.uri.queryParameters['confirm'] == '1',
         ),
       ),
       // Chat v1 (same as app_router.dart).
@@ -260,61 +245,8 @@ List<GoRoute> _taskActivityRoutes() => [
   ),
 ];
 
-/// A recorder client whose laptop never answers.
-RecorderClient _offlineRecorder() => RecorderClient(
-  baseUri: Uri.parse(MockCall.config.recorderUrl),
-  client: OfflineHttpClient(),
-  idToken: () async => 'preview',
+Widget _previewCall(String meetingId, String stage) => MeetingCallScreen(
+  meetingId: meetingId,
+  autoJoin: true,
+  openParticipants: stage == 'participants',
 );
-
-Widget _previewCall(String meetingId, String stage) {
-  final screen = MeetingCallScreen(
-    meetingId: meetingId,
-    autoJoin: true,
-    openParticipants: stage == 'participants',
-    autoRecord: stage == 'recording',
-  );
-  return switch (stage) {
-    'record-unset' => ProviderScope(
-      overrides: [
-        meetingRecordingControllerFactoryProvider.overrideWithValue(
-          () => RecorderMeetingRecordingController(client: null),
-        ),
-      ],
-      child: screen,
-    ),
-    'record-offline' => ProviderScope(
-      overrides: [
-        meetingRecordingControllerFactoryProvider.overrideWithValue(
-          () => RecorderMeetingRecordingController(client: _offlineRecorder()),
-        ),
-      ],
-      child: screen,
-    ),
-    'recorded' => ProviderScope(
-      overrides: [
-        meetingRoomControllerFactoryProvider.overrideWithValue(
-          () => FakeMeetingRoomController(
-            others: MockCall.others,
-            signalsAfterConnect: [
-              CallSignal(
-                CallSignalType.recordingStarted,
-                from: MockMeetings.all
-                    .firstWhere((m) => m.id == meetingId)
-                    .organizerId,
-                data: {
-                  'by': MockPeople.all
-                      .firstWhere((u) => u.uid == MockPeople.tariq)
-                      .name,
-                  'elapsedSec': 95,
-                },
-              ),
-            ],
-          ),
-        ),
-      ],
-      child: screen,
-    ),
-    _ => screen,
-  };
-}

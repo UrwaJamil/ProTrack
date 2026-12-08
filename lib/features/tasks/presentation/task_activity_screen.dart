@@ -28,7 +28,15 @@ class TaskActivityScreen extends ConsumerWidget {
     final taskAsync = ref.watch(taskProvider(_key));
 
     final Widget body;
-    if (projectAsync.hasError || taskAsync.hasError) {
+    // The project was deleted (with all its tasks): a calm note first,
+    // even if the task / comment listeners fail once it's gone.
+    if (projectAsync.hasValue && projectAsync.value == null) {
+      body = const EmptyState(
+        icon: Icons.search_off,
+        title: 'Project deleted',
+        message: 'This project and its tasks are no longer available.',
+      );
+    } else if (projectAsync.hasError || taskAsync.hasError) {
       body = ErrorState(
         message:
             "We couldn't load this task. You may no longer have access "

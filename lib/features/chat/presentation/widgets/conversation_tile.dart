@@ -31,6 +31,10 @@ class ChatDivider extends StatelessWidget {
 /// (no card, no tint): avatar, name (bold, one line), preview below (one
 /// line), relative time top-right and the unread count below it. Unread
 /// rows have a bold name / preview and a highlighted time.
+///
+/// Selection (long-press, "Delete chat"): a selected row gets a soft
+/// accent highlight and a check badge on its avatar; screen readers hear
+/// "selected" / "not selected" while selecting.
 class ConversationTile extends StatelessWidget {
   const ConversationTile({
     super.key,
@@ -40,6 +44,9 @@ class ConversationTile extends StatelessWidget {
     required this.time,
     required this.unread,
     required this.onTap,
+    this.onLongPress,
+    this.selected = false,
+    this.selecting = false,
   });
 
   /// The avatar (a person's, or the group's), [chatAvatarSize] wide.
@@ -49,14 +56,22 @@ class ConversationTile extends StatelessWidget {
   final String time;
   final int unread;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  /// Ticked in the selection mode.
+  final bool selected;
+
+  /// The list is in selection mode (taps toggle instead of opening).
+  final bool selecting;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final bold = unread > 0;
-    return InkWell(
+    final row = InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: _sidePadding,
@@ -64,7 +79,28 @@ class ConversationTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            SizedBox.square(dimension: chatAvatarSize, child: leading),
+            SizedBox.square(
+              dimension: chatAvatarSize,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(child: leading),
+                  if (selected)
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      // Pops in when ticked.
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: 1),
+                        duration: const Duration(milliseconds: 150),
+                        builder: (_, scale, child) =>
+                            Transform.scale(scale: scale, child: child),
+                        child: const _CheckBadge(),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             const SizedBox(width: _gap),
             Expanded(
               child: Column(
@@ -124,6 +160,38 @@ class ConversationTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+    return Semantics(
+      selected: selecting ? selected : null,
+      // A soft accent wash on selected rows only; unselected rows stay flat
+      // on the page (no background of their own).
+      child: selected
+          ? Material(
+              color: colors.secondary.withValues(alpha: 0.14),
+              child: row,
+            )
+          : row,
+    );
+  }
+}
+
+/// The check on a selected row's avatar: an accent circle with a white
+/// check, ringed in the page color so it reads on any avatar.
+class _CheckBadge extends StatelessWidget {
+  const _CheckBadge() : super(key: const ValueKey('chat-selected-check'));
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondary,
+        shape: BoxShape.circle,
+        border: Border.all(color: theme.scaffoldBackgroundColor, width: 2),
+      ),
+      child: Icon(Icons.check, size: 14, color: theme.colorScheme.onSecondary),
     );
   }
 }

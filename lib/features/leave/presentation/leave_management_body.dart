@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/responsive.dart';
 import '../../../core/widgets/pill_toggle.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/data/app_user.dart';
@@ -49,43 +50,35 @@ class _LeaveManagementBodyState extends ConsumerState<LeaveManagementBody> {
         ref.watch(userProfilesProvider(profilesKey(people))).value ??
         const <String, AppUser>{};
 
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          children: [
-            _Header(pending: p.length),
-            const SizedBox(height: 12),
-            PillToggle<_Tab>(
-              value: _tab,
-              onChanged: (t) => setState(() => _tab = t),
-              segments: [
-                PillSegment(
-                  value: _Tab.pending,
-                  label: 'Pending (${p.length})',
-                ),
-                PillSegment(
-                  value: _Tab.history,
-                  label: 'History (${d.length})',
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            if (shown.isEmpty)
-              _Empty(tab: _tab)
-            else
-              for (final (i, LeaveRequest r) in shown.indexed) ...[
-                if (i > 0) const SizedBox(height: 10),
-                LeaveDecisionCard(
-                  key: ValueKey(r.id),
-                  request: r,
-                  profiles: profiles,
-                ),
-              ],
-          ],
-        ),
+    return CenteredContent(
+      child: ListView(
+        // Clip.none: the card shadows reach past the 16 px gutters.
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        children: [
+          _Header(pending: p.length),
+          const SizedBox(height: 12),
+          PillToggle<_Tab>(
+            value: _tab,
+            onChanged: (t) => setState(() => _tab = t),
+            segments: [
+              PillSegment(value: _Tab.pending, label: 'Pending (${p.length})'),
+              PillSegment(value: _Tab.history, label: 'History (${d.length})'),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (shown.isEmpty)
+            _Empty(tab: _tab)
+          else
+            for (final (i, LeaveRequest r) in shown.indexed) ...[
+              if (i > 0) const SizedBox(height: 12),
+              LeaveDecisionCard(
+                key: ValueKey(r.id),
+                request: r,
+                profiles: profiles,
+              ),
+            ],
+        ],
       ),
     );
   }
@@ -110,16 +103,18 @@ class _Header extends StatelessWidget {
           ),
         ),
         if (pending > 0)
+          // Amber, like the Pending status pills.
           Container(
+            key: const ValueKey('leave-pending-count'),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: theme.appColors.chipBackground,
+              color: theme.appColors.statusBlockedBackground,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
               '$pending Pending',
               style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.appColors.chipText,
+                color: theme.appColors.statusBlockedText,
                 fontWeight: FontWeight.w700,
               ),
             ),

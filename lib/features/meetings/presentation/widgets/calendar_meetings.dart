@@ -21,10 +21,7 @@ class CalendarDayMeetings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final meetings = ref.watch(meetingsByDayProvider)[day] ?? const [];
     if (meetings.isEmpty) return const SizedBox.shrink();
-    final names = {
-      for (final p in ref.watch(myProjectsProvider).value ?? const [])
-        p.id: p.name,
-    };
+    final names = ref.watch(projectNamesProvider);
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Column(
@@ -41,7 +38,7 @@ class CalendarDayMeetings extends ConsumerWidget {
             CalendarMeetingTile(
               key: ValueKey('meeting-${m.id}'),
               meeting: m,
-              projectName: names[m.projectId] ?? '',
+              projectName: projectLabel(names, m.projectId),
               onTap: () =>
                   context.push(meetingDetailPath(m.id, adminView: true)),
             ),

@@ -92,10 +92,13 @@ void main() {
     // Home's section heading is "Projects" for both roles now.
     expect(find.text('Projects'), findsOneWidget);
     expect(find.text('Admin View'), findsNothing);
+    // The friendly sticker-style empty state.
     expect(
-      find.text('Projects appear here once an Admin adds you to one.'),
+      find.byKey(const ValueKey('home-member-no-projects')),
       findsOneWidget,
     );
+    expect(find.text('No projects yet'), findsOneWidget);
+    expect(find.text('Your Admin will add you to one.'), findsOneWidget);
     expect(find.text('New Project'), findsNothing);
     expect(find.byKey(const ValueKey('home-create-box')), findsNothing);
     expect(find.byType(FloatingActionButton), findsNothing);

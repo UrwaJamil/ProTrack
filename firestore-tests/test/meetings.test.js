@@ -1,5 +1,5 @@
 // Phase 13: meetings/{mid} and the meeting_scheduled / meeting_updated /
-// meeting_cancelled notifications.
+// meeting_cancelled / meeting_started notifications.
 const {
   assertFails,
   assertSucceeds,
@@ -931,6 +931,163 @@ describe('meeting rules (Phase 13)', () => {
           startedAt: now(),
           updatedAt: now(),
         }),
+      );
+    });
+  });
+
+  // ------------------------------- meeting_started (host's first join)
+  describe('meeting_started notices', () => {
+    const noticeRef = (db, id) => db.doc(`notifications/${id}`);
+    const startedId = (mid, uid) => `meeting_started_${mid}_${uid}`;
+    const startedNotice = (recipient, mid = 'live', overrides = {}) =>
+      notice('meeting_started', recipient, mid, {
+        message: 'Lead started Sprint review',
+        detail: 'Tap to join now',
+        meetingTitle: 'Sprint review',
+        meetingStartAt: at(20, 15),
+        ...overrides,
+      });
+    /** The host's first join: startedAt + the notices, in one batch. */
+    const start = (uid, mid, notices, stamp = true) => {
+      const db = as(uid);
+      const batch = db.batch();
+      if (stamp) {
+        batch.update(db.doc(`meetings/${mid}`), {
+          startedAt: now(),
+          updatedAt: now(),
+        });
+      }
+      for (const [id, data] of notices) batch.set(noticeRef(db, id), data);
+      return batch.commit();
+    };
+
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore();
+        await db.doc('meetings/live').set(storedMeeting({ inApp: true }));
+        await db.doc('meetings/started').set(
+          storedMeeting({ inApp: true, startedAt: at(20, 15) }),
+        );
+        await db.doc('meetings/external').set(storedMeeting({ inApp: false }));
+      });
+    });
+
+    it('the host notifies each participant in the startedAt batch',
+      async () => {
+        await assertSucceeds(
+          start('lead', 'live', [
+            [startedId('live', 'm1'), startedNotice('m1')],
+            [startedId('live', 'm3'), startedNotice('m3')],
+          ]),
+        );
+        let got;
+        await env.withSecurityRulesDisabled(async (ctx) => {
+          got = (await ctx.firestore()
+            .doc(`notifications/${startedId('live', 'm1')}`).get()).data();
+        });
+        if (got?.type !== 'meeting_started') throw new Error('not stored');
+        // The recipient reads it.
+        await assertSucceeds(
+          noticeRef(as('m1'), startedId('live', 'm1')).get(),
+        );
+      });
+
+    it('rejects it without the startedAt write in the same batch',
+      async () => {
+        await assertFails(
+          start('lead', 'live', [
+            [startedId('live', 'm1'), startedNotice('m1')],
+          ], false),
+        );
+      });
+
+    it('rejects a participant creating it', async () => {
+      await assertFails(
+        noticeRef(as('m1'), startedId('live', 'm3')).set(
+          startedNotice('m3', 'live', { senderId: 'm1' }),
+        ),
+      );
+      // Not even alongside their own RSVP write.
+      const db = as('m1');
+      await assertFails(
+        db.batch()
+          .update(db.doc('meetings/live'), { 'rsvp.m1': 'yes', updatedAt: now() })
+          .set(noticeRef(db, startedId('live', 'm3')),
+            startedNotice('m3', 'live', { senderId: 'm1' }))
+          .commit(),
+      );
+    });
+
+    it('rejects a recipient who is not a participant', async () => {
+      // m2 is in the project but not invited.
+      await assertFails(
+        start('lead', 'live', [
+          [startedId('live', 'm2'), startedNotice('m2')],
+        ]),
+      );
+    });
+
+    it('rejects it for an external meeting', async () => {
+      await assertFails(
+        start('lead', 'external', [
+          [startedId('external', 'm1'), startedNotice('m1', 'external')],
+        ]),
+      );
+    });
+
+    it('rejects it once startedAt is already set', async () => {
+      await assertFails(
+        start('lead', 'started', [
+          [startedId('started', 'm1'), startedNotice('m1', 'started')],
+        ], false),
+      );
+      // A second "start" can't happen either: startedAt is fixed.
+      await assertFails(
+        start('lead', 'started', [
+          [startedId('started', 'm1'), startedNotice('m1', 'started')],
+        ]),
+      );
+    });
+
+    it('never notifies the organizer', async () => {
+      await assertFails(
+        start('lead', 'live', [
+          [startedId('live', 'lead'), startedNotice('lead')],
+        ]),
+      );
+    });
+
+    it('rejects a wrong id or a wrong snapshot', async () => {
+      for (const id of [
+        startedId('live', 'm3'), // another recipient's id
+        startedId('started', 'm1'), // another meeting's id
+        `meeting_scheduled_live_m1`,
+        'meeting_started_live_m1_x',
+      ]) {
+        await assertFails(start('lead', 'live', [[id, startedNotice('m1')]]));
+      }
+      await assertFails(
+        start('lead', 'live', [
+          [startedId('live', 'm1'),
+            startedNotice('m1', 'live', { meetingTitle: 'Other' })],
+        ]),
+      );
+      await assertFails(
+        start('lead', 'live', [
+          [startedId('live', 'm1'),
+            startedNotice('m1', 'live', { meetingStartAt: at(21, 9) })],
+        ]),
+      );
+    });
+
+    it('another Admin of the project cannot send it', async () => {
+      const db = as('lead2');
+      await assertFails(
+        db.batch()
+          .update(db.doc('meetings/live'), { startedAt: now(), updatedAt: now() })
+          .set(noticeRef(db, startedId('live', 'm1')),
+            startedNotice('m1', 'live', { senderId: 'lead2' }))
+          .commit(),
       );
     });
   });

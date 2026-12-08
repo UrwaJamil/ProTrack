@@ -4,8 +4,4 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Lets debug / profile builds reach the meeting recorder on the
-         host's laptop over plain http on the LAN (RECORDER_URL, see
-         server/recorder/README.md). Release builds keep cleartext off. -->
-    <application android:usesCleartextTraffic="true"/>
 </manifest>

@@ -13,6 +13,7 @@ import '../../tasks/presentation/task_paths.dart';
 import '../../tasks/presentation/widgets/task_status_badge.dart';
 import '../application/team_providers.dart';
 import 'widgets/add_to_project_sheet.dart';
+import '../../../core/widgets/shadow_card.dart';
 
 /// A team member's profile for the Admin (`/leader/team/:uid`, mock 04):
 /// avatar, name, email, role, On Leave, read-only skills, their tasks in
@@ -198,7 +199,7 @@ class _CurrentTasks extends ConsumerWidget {
           )
         else
           for (final t in tasks)
-            Card(
+            ShadowCard(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 title: Text(

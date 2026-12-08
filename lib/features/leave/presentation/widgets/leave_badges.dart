@@ -34,10 +34,11 @@ class LeaveStatusPill extends StatelessWidget {
     final c = theme.appColors;
     final error = theme.colorScheme.error;
     final (Color? bg, Color? border, Color fg) = switch (status) {
+      // Pending in the butter / amber family (the Home Leave colors).
       LeaveStatus.pending => (
-        c.statusInProgressBackground,
+        c.statusBlockedBackground,
         null,
-        c.statusInProgressText,
+        c.statusBlockedText,
       ),
       LeaveStatus.approved => (
         c.statusCompletedBackground,
@@ -74,3 +75,11 @@ class LeaveTypeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LabelPill(label: type.label);
 }
+
+/// The icon of a leave type (sick, casual, emergency, other).
+IconData leaveTypeIcon(LeaveType type) => switch (type) {
+  LeaveType.sick => Icons.medical_services_outlined,
+  LeaveType.casual => Icons.wb_sunny_outlined,
+  LeaveType.emergency => Icons.emergency_outlined,
+  LeaveType.other => Icons.event_note_outlined,
+};

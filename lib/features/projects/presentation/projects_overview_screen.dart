@@ -4,17 +4,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/responsive.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../home/presentation/widgets/home_boxes.dart';
+import '../../meetings/presentation/widgets/live_meeting_card.dart';
 import '../application/projects_providers.dart';
 import 'widgets/project_card_skeleton.dart';
 import 'widgets/project_list.dart';
 import 'widgets/projects_header.dart';
 
 /// Home, the first tab on both dashboards (`/leader/projects`,
-/// `/member/projects`), top to bottom: the Leave banner, (Admin) the
-/// Create box, the Projects section (heading + "N active", the Admin's
-/// All / My Projects toggle, the filter chips, the cards â FR-2.4) and the
-/// Completed projects box. One scroll view; the Create box replaces the
-/// old New Project button.
+/// `/member/projects`), top to bottom: the Live meeting card (only while
+/// a meeting of mine is live or starts within 10 minutes), the Leave
+/// banner, (Admin) the Create box, the Projects section (heading +
+/// "N active", the All / My Projects toggle, the filter chips, the cards,
+/// FR-2.4) and the Completed projects box. One scroll view; the Create box
+/// replaces the old New Project button. Members get no Create box.
 class ProjectsOverviewScreen extends ConsumerWidget {
   const ProjectsOverviewScreen({super.key, required this.adminView});
 
@@ -37,6 +39,7 @@ class ProjectsOverviewScreen extends ConsumerWidget {
         clipBehavior: Clip.none,
         padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, 32),
         children: [
+          LiveMeetingCard(adminView: adminView),
           LeaveBanner(adminView: adminView),
           const SizedBox(height: 14),
           if (adminView) ...[

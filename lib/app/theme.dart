@@ -12,7 +12,10 @@ class AppPalette {
   static const primaryDark = Color(0xFF5A7A9E);
   static const accentLight = Color(0xFF4A6B8A);
   static const accentDark = Color(0xFF8FB4D9);
-  static const backgroundLight = Color(0xFFF7F9FC);
+
+  /// The light page: a soft warm off-white (#F6F3EE) so white cards stand
+  /// out without the page looking grey (#EFEBE4 was too grey).
+  static const backgroundLight = Color(0xFFF6F3EE);
 
   /// Behind the logo mark in both modes (`AppColors.logoTile`).
   static const backgroundDark = Color(0xFF121826);
@@ -25,11 +28,16 @@ class AppPalette {
   static const borderDark = Color(0xFF2A3447);
   static const textPrimaryLight = Color(0xFF1A2433);
   static const textPrimaryDark = Color(0xFFF2F5F8);
-  static const textSecondaryLight = Color(0xFF64748B);
+
+  /// Muted text: 4.9:1 on the #F6F3EE page (#64748B was too light on a
+  /// warm page).
+  static const textSecondaryLight = Color(0xFF5B6B7D);
   static const textSecondaryDark = Color(0xFF9FB0C2);
   static const successLight = Color(0xFF16A34A);
   static const successDark = Color(0xFF4ADE80);
-  static const errorLight = Color(0xFFDC2626);
+
+  /// 5.3:1 on the #F6F3EE page.
+  static const errorLight = Color(0xFFC42020);
   static const errorDark = Color(0xFFF87171);
 
   // Not part of the brand palette: the one amber needed for "Fair"
@@ -53,11 +61,31 @@ class AppPalette {
   static const createBorderLight = Color(0xFF2FA37F);
   static const completedBorderLight = Color(0xFF3B8FC4);
 
-  /// Box shadows. Light: navy (#27374D) at 10 % and 6 %. Dark: black at
-  /// 45 % plus a faint glow of the box accent at 12 %.
-  static const boxShadowSoftLight = Color(0x1A27374D);
-  static const boxShadowTightLight = Color(0x0F27374D);
-  static const boxShadowDark = Color(0x73000000);
+  /// Elevation shadows ([AppShadows]). Card: light navy (#27374D) at 20 %
+  /// (blur 24, y 10) + 12 % (blur 6, y 2); dark black at 55 % (blur 24,
+  /// y 10) + 35 % (blur 6, y 2). Soft (toggle, chips): light navy at 15 %
+  /// (blur 12, y 4) + 8 % (blur 3, y 1); dark black at 45 % (blur 14,
+  /// y 5). The three dark Home boxes add a faint glow of their accent at
+  /// 12 %.
+  static const cardShadowLight = Color(0x3327374D);
+  static const cardShadowTightLight = Color(0x1F27374D);
+  static const cardShadowDark = Color(0x8C000000);
+  static const cardShadowTightDark = Color(0x59000000);
+  static const softShadowLight = Color(0x2627374D);
+  static const softShadowTightLight = Color(0x1427374D);
+  static const softShadowDark = Color(0x73000000);
+
+  /// Light only: the 1 px edge of white cards, the All / My toggle and
+  /// the unselected filter chips (navy at 12 %).
+  static const cardOutlineLight = Color(0x1F27374D);
+
+  /// The green "N active" chip (Home's Projects heading). Light: mint
+  /// fill, deep green bold text, a #2FA37F dot, #2FA37F border at 35 %.
+  static const activeChipTextLight = Color(0xFF157A5A);
+  static const activeChipBorderLight = Color(0x592FA37F);
+
+  /// Dark: the #12362B fill with mint text / dot, mint border at 35 %.
+  static const activeChipBorderDark = Color(0x594CD6A8);
   static const yellowGlow = Color(0x1FFFC93C);
   static const mintGlow = Color(0x1F4CD6A8);
   static const skyGlow = Color(0x1F5BB8F0);
@@ -79,7 +107,7 @@ class AppPalette {
   /// App bar bottom line / bottom nav top line: #93AFC6 at 28 %.
   static const chromeHairlineDark = Color(0x4793AFC6);
 
-  /// Small raised chips ("N active", due date).
+  /// The small raised due-date chip.
   static const raisedDark = Color(0xFF1B2A3D);
   static const chipTextDark = Color(0xFFC5D2DE);
   static const toggleSelectedDark = Color(0xFF1E3350);
@@ -100,6 +128,23 @@ class AppPalette {
   static const completedBorderDark = Color(0xB35BB8F0);
   static const completedSubtitleDark = Color(0xFF9CC3E6);
   static const onSkyDark = Color(0xFF06223A);
+
+  /// Leave stat cards (My leaves): the Home box families. Light numbers /
+  /// labels in a deep shade of each (all >= 4.5:1 on their tint); dark
+  /// borders are the accent at 60 %.
+  static const leaveUsedTextLight = Color(0xFF157A5A);
+  static const leaveRemainingTextLight = Color(0xFF1F5F8F);
+  static const leavePendingTextLight = Color(0xFF8A6A00);
+  static const mintBorder60 = Color(0x994CD6A8);
+  static const skyBorder60 = Color(0x995BB8F0);
+  static const yellowBorder60 = Color(0x99FFC93C);
+
+  /// Chat filter chips: dark borders (accent at 55 %) and the dark text on
+  /// the light theme's selected yellow chip.
+  static const mintBorder55 = Color(0x8C4CD6A8);
+  static const skyBorder55 = Color(0x8C5BB8F0);
+  static const yellowBorder55 = Color(0x8CFFC93C);
+  static const onYellowLight = Color(0xFF3A2D00);
 }
 
 /// The colors of one Home box (Leave, Create or Completed): background,
@@ -129,7 +174,7 @@ class HomeBoxColors {
   final Color title;
   final Color subtitle;
 
-  /// The box's filled button (Apply leave / + Create / View record) and
+  /// The box's filled button (Apply leave / + Create / View) and
   /// its text / icons.
   final Color button;
   final Color onButton;
@@ -177,12 +222,13 @@ class HomeColors extends ThemeExtension<HomeColors> {
     required this.completedAccent,
     required this.badge,
     required this.onBadge,
-    required this.cardShadow,
     required this.borderWidth,
+    required this.activeChipBackground,
+    required this.activeChipText,
+    required this.activeChipDot,
+    required this.activeChipBorder,
     this.stickerChip,
     this.cardBorder,
-    this.countChipBackground,
-    this.countChipForeground,
     this.toggleTrack,
     this.toggleBorder,
     this.toggleSelected,
@@ -226,15 +272,19 @@ class HomeColors extends ThemeExtension<HomeColors> {
   final Color badge;
   final Color onBadge;
 
-  /// The project cards' soft shadow.
-  final Color cardShadow;
-
   /// Width of the Home borders (dark: boxes, cards, the All / My toggle,
   /// chips, the due-date chip): 1 px in light, 1.2 px in dark so they
   /// stay visible on any device pixel ratio.
   final double borderWidth;
 
-  // ---- Dark-only (null in light mode) ----
+  /// The green "N active" chip next to the Projects heading: fill, bold
+  /// text, the small dot before the text, and its 1 px border.
+  final Color activeChipBackground;
+  final Color activeChipText;
+  final Color activeChipDot;
+  final Color activeChipBorder;
+
+  // ---- Mostly dark-only (null in light mode) ----
 
   /// A white rounded chip behind each box sticker.
   final Color? stickerChip;
@@ -242,12 +292,9 @@ class HomeColors extends ThemeExtension<HomeColors> {
   /// Project card 1 px border.
   final Color? cardBorder;
 
-  /// The "N active" chip.
-  final Color? countChipBackground;
-  final Color? countChipForeground;
-
   /// All / My Projects toggle: track, its border, the selected segment and
-  /// its text, unselected text.
+  /// its text, unselected text. Light sets the track (white), its border
+  /// (the card edge) and the unselected text; the rest is dark-only.
   final Color? toggleTrack;
   final Color? toggleBorder;
   final Color? toggleSelected;
@@ -255,7 +302,8 @@ class HomeColors extends ThemeExtension<HomeColors> {
   final Color? toggleUnselected;
 
   /// Filter chips: selected fill / text, unselected fill / border / text,
-  /// and the Overdue chip's red.
+  /// and the Overdue chip's red. Light sets the unselected fill (white)
+  /// and border (the card edge); the rest is dark-only.
   final Color? chipSelected;
   final Color? onChipSelected;
   final Color? chipBackground;
@@ -285,26 +333,8 @@ class HomeColors extends ThemeExtension<HomeColors> {
   /// The Home boxes' border width, the same in both themes.
   static const _boxBorderWidth = 1.2;
 
-  /// Light box shadow: two soft navy layers.
-  static const _lightBoxShadows = [
-    BoxShadow(
-      color: AppPalette.boxShadowSoftLight,
-      blurRadius: 16,
-      offset: Offset(0, 6),
-    ),
-    BoxShadow(
-      color: AppPalette.boxShadowTightLight,
-      blurRadius: 4,
-      offset: Offset(0, 1),
-    ),
-  ];
-
-  /// Dark box shadow (each box adds a faint glow of its accent).
-  static const _darkBoxShadow = BoxShadow(
-    color: AppPalette.boxShadowDark,
-    blurRadius: 20,
-    offset: Offset(0, 8),
-  );
+  /// Light box shadow: the card shadow ([AppShadows.light]).
+  static const _lightBoxShadows = AppShadows.lightCard;
 
   static const light = HomeColors(
     leave: HomeBoxColors(
@@ -346,8 +376,16 @@ class HomeColors extends ThemeExtension<HomeColors> {
     completedAccent: AppPalette.sky,
     badge: AppPalette.coral,
     onBadge: AppPalette.textPrimaryLight,
-    cardShadow: Color(0x1427374D), // primary navy at ~8%
     borderWidth: 1,
+    activeChipBackground: AppPalette.mintTint,
+    activeChipText: AppPalette.activeChipTextLight,
+    activeChipDot: AppPalette.createBorderLight,
+    activeChipBorder: AppPalette.activeChipBorderLight,
+    toggleTrack: AppPalette.surfaceLight,
+    toggleBorder: AppPalette.cardOutlineLight,
+    toggleUnselected: AppPalette.textSecondaryLight,
+    chipBackground: AppPalette.surfaceLight,
+    chipBorder: AppPalette.cardOutlineLight,
   );
 
   static const dark = HomeColors(
@@ -356,7 +394,7 @@ class HomeColors extends ThemeExtension<HomeColors> {
       border: AppPalette.leaveBorderDark,
       borderWidth: _boxBorderWidth,
       shadows: [
-        _darkBoxShadow,
+        ...AppShadows.darkCard,
         BoxShadow(
           color: AppPalette.yellowGlow,
           blurRadius: 18,
@@ -373,7 +411,7 @@ class HomeColors extends ThemeExtension<HomeColors> {
       border: AppPalette.createBorderDark,
       borderWidth: _boxBorderWidth,
       shadows: [
-        _darkBoxShadow,
+        ...AppShadows.darkCard,
         BoxShadow(
           color: AppPalette.mintGlow,
           blurRadius: 18,
@@ -390,7 +428,7 @@ class HomeColors extends ThemeExtension<HomeColors> {
       border: AppPalette.completedBorderDark,
       borderWidth: _boxBorderWidth,
       shadows: [
-        _darkBoxShadow,
+        ...AppShadows.darkCard,
         BoxShadow(
           color: AppPalette.skyGlow,
           blurRadius: 18,
@@ -411,12 +449,13 @@ class HomeColors extends ThemeExtension<HomeColors> {
     completedAccent: AppPalette.sky,
     badge: AppPalette.coralDark,
     onBadge: AppPalette.surfaceLight,
-    cardShadow: Color(0x52000000), // black at ~32%
     borderWidth: 1.2,
+    activeChipBackground: AppPalette.activePillDark,
+    activeChipText: AppPalette.mint,
+    activeChipDot: AppPalette.mint,
+    activeChipBorder: AppPalette.activeChipBorderDark,
     stickerChip: AppPalette.surfaceLight,
     cardBorder: AppPalette.hairlineDark,
-    countChipBackground: AppPalette.raisedDark,
-    countChipForeground: AppPalette.textSecondaryDark,
     toggleTrack: AppPalette.surfaceDark,
     toggleBorder: AppPalette.hairlineDark,
     toggleSelected: AppPalette.toggleSelectedDark,
@@ -453,12 +492,13 @@ class HomeColors extends ThemeExtension<HomeColors> {
     Color? completedAccent,
     Color? badge,
     Color? onBadge,
-    Color? cardShadow,
     double? borderWidth,
+    Color? activeChipBackground,
+    Color? activeChipText,
+    Color? activeChipDot,
+    Color? activeChipBorder,
     Color? stickerChip,
     Color? cardBorder,
-    Color? countChipBackground,
-    Color? countChipForeground,
     Color? toggleTrack,
     Color? toggleBorder,
     Color? toggleSelected,
@@ -492,12 +532,13 @@ class HomeColors extends ThemeExtension<HomeColors> {
     completedAccent: completedAccent ?? this.completedAccent,
     badge: badge ?? this.badge,
     onBadge: onBadge ?? this.onBadge,
-    cardShadow: cardShadow ?? this.cardShadow,
     borderWidth: borderWidth ?? this.borderWidth,
+    activeChipBackground: activeChipBackground ?? this.activeChipBackground,
+    activeChipText: activeChipText ?? this.activeChipText,
+    activeChipDot: activeChipDot ?? this.activeChipDot,
+    activeChipBorder: activeChipBorder ?? this.activeChipBorder,
     stickerChip: stickerChip ?? this.stickerChip,
     cardBorder: cardBorder ?? this.cardBorder,
-    countChipBackground: countChipBackground ?? this.countChipBackground,
-    countChipForeground: countChipForeground ?? this.countChipForeground,
     toggleTrack: toggleTrack ?? this.toggleTrack,
     toggleBorder: toggleBorder ?? this.toggleBorder,
     toggleSelected: toggleSelected ?? this.toggleSelected,
@@ -540,12 +581,13 @@ class HomeColors extends ThemeExtension<HomeColors> {
       completedAccent: l(completedAccent, other.completedAccent),
       badge: l(badge, other.badge),
       onBadge: l(onBadge, other.onBadge),
-      cardShadow: l(cardShadow, other.cardShadow),
       borderWidth: borderWidth + (other.borderWidth - borderWidth) * t,
+      activeChipBackground: l(activeChipBackground, other.activeChipBackground),
+      activeChipText: l(activeChipText, other.activeChipText),
+      activeChipDot: l(activeChipDot, other.activeChipDot),
+      activeChipBorder: l(activeChipBorder, other.activeChipBorder),
       stickerChip: n(stickerChip, other.stickerChip),
       cardBorder: n(cardBorder, other.cardBorder),
-      countChipBackground: n(countChipBackground, other.countChipBackground),
-      countChipForeground: n(countChipForeground, other.countChipForeground),
       toggleTrack: n(toggleTrack, other.toggleTrack),
       toggleBorder: n(toggleBorder, other.toggleBorder),
       toggleSelected: n(toggleSelected, other.toggleSelected),
@@ -1196,7 +1238,450 @@ class AppTheme {
       extensions: [
         appColors,
         brightness == Brightness.dark ? HomeColors.dark : HomeColors.light,
+        brightness == Brightness.dark ? AppShadows.dark : AppShadows.light,
+        brightness == Brightness.dark ? LeaveColors.dark : LeaveColors.light,
+        brightness == Brightness.dark ? SearchColors.dark : SearchColors.light,
+        brightness == Brightness.dark ? ChatColors.dark : ChatColors.light,
       ],
     );
   }
+}
+
+/// Elevation tokens (CLAUDE.md decision 10), the same on the Admin and
+/// Member dashboards:
+/// - [card]: project / meeting / task / summary / team cards, the Live
+///   meeting card and notification tiles ([ShadowCard]) and the Home
+///   boxes (dark boxes add a faint accent glow, in [HomeBoxColors]);
+/// - [soft]: the All / My Projects toggle and the filter chips;
+/// - [cardOutline]: light only, the 1 px subtle edge of white cards on the
+///   off-white page (null in dark, where cards keep their hairline).
+/// Flat lists (chat rows, Settings rows) never use them.
+///
+/// Access via `Theme.of(context).appShadows`.
+@immutable
+class AppShadows extends ThemeExtension<AppShadows> {
+  const AppShadows({required this.card, required this.soft, this.cardOutline});
+
+  final List<BoxShadow> card;
+  final List<BoxShadow> soft;
+  final Color? cardOutline;
+
+  static const lightCard = [
+    BoxShadow(
+      color: AppPalette.cardShadowLight,
+      blurRadius: 24,
+      offset: Offset(0, 10),
+    ),
+    BoxShadow(
+      color: AppPalette.cardShadowTightLight,
+      blurRadius: 6,
+      offset: Offset(0, 2),
+    ),
+  ];
+
+  static const darkCard = [
+    BoxShadow(
+      color: AppPalette.cardShadowDark,
+      blurRadius: 24,
+      offset: Offset(0, 10),
+    ),
+    BoxShadow(
+      color: AppPalette.cardShadowTightDark,
+      blurRadius: 6,
+      offset: Offset(0, 2),
+    ),
+  ];
+
+  static const light = AppShadows(
+    card: lightCard,
+    soft: [
+      BoxShadow(
+        color: AppPalette.softShadowLight,
+        blurRadius: 12,
+        offset: Offset(0, 4),
+      ),
+      BoxShadow(
+        color: AppPalette.softShadowTightLight,
+        blurRadius: 3,
+        offset: Offset(0, 1),
+      ),
+    ],
+    cardOutline: AppPalette.cardOutlineLight,
+  );
+
+  static const dark = AppShadows(
+    card: darkCard,
+    soft: [
+      BoxShadow(
+        color: AppPalette.softShadowDark,
+        blurRadius: 14,
+        offset: Offset(0, 5),
+      ),
+    ],
+  );
+
+  @override
+  AppShadows copyWith({
+    List<BoxShadow>? card,
+    List<BoxShadow>? soft,
+    Color? cardOutline,
+  }) => AppShadows(
+    card: card ?? this.card,
+    soft: soft ?? this.soft,
+    cardOutline: cardOutline ?? this.cardOutline,
+  );
+
+  @override
+  AppShadows lerp(ThemeExtension<AppShadows>? other, double t) {
+    if (other is! AppShadows) return this;
+    return AppShadows(
+      card: BoxShadow.lerpList(card, other.card, t) ?? const [],
+      soft: BoxShadow.lerpList(soft, other.soft, t) ?? const [],
+      cardOutline: _lerpNullable(cardOutline, other.cardOutline, t),
+    );
+  }
+}
+
+/// `Theme.of(context).appShadows` (the light / dark set by brightness if a
+/// theme lacks the extension, e.g. a bare `ThemeData` in a test).
+extension AppShadowsX on ThemeData {
+  AppShadows get appShadows =>
+      extension<AppShadows>() ??
+      (brightness == Brightness.dark ? AppShadows.dark : AppShadows.light);
+}
+
+/// One Leave stat card's colors (My leaves: Used / Remaining / Pending):
+/// tint, 1.2 px accent border, the big number (and icon), the label /
+/// caption.
+@immutable
+class LeaveStatColors {
+  const LeaveStatColors({
+    required this.background,
+    required this.border,
+    required this.value,
+    required this.label,
+  });
+
+  final Color background;
+  final Color border;
+  final Color value;
+  final Color label;
+
+  static LeaveStatColors lerp(LeaveStatColors a, LeaveStatColors b, double t) =>
+      LeaveStatColors(
+        background: Color.lerp(a.background, b.background, t)!,
+        border: Color.lerp(a.border, b.border, t)!,
+        value: Color.lerp(a.value, b.value, t)!,
+        label: Color.lerp(a.label, b.label, t)!,
+      );
+}
+
+/// Leave screens' colors, in the Home box families: Used = mint (the
+/// Create box), Remaining = sky (Completed), Pending = butter (Leave).
+/// The form's balance banner uses [remaining]. Status pills keep the
+/// shared status colors (Approved = success green, Pending = the amber
+/// warning, Rejected = error outline).
+///
+/// Access via `Theme.of(context).leaveColors`.
+@immutable
+class LeaveColors extends ThemeExtension<LeaveColors> {
+  const LeaveColors({
+    required this.used,
+    required this.remaining,
+    required this.pending,
+    this.borderWidth = 1.2,
+  });
+
+  final LeaveStatColors used;
+  final LeaveStatColors remaining;
+  final LeaveStatColors pending;
+  final double borderWidth;
+
+  static const light = LeaveColors(
+    used: LeaveStatColors(
+      background: AppPalette.mintTint,
+      border: AppPalette.createBorderLight,
+      value: AppPalette.leaveUsedTextLight,
+      label: AppPalette.leaveUsedTextLight,
+    ),
+    remaining: LeaveStatColors(
+      background: AppPalette.skyTint,
+      border: AppPalette.completedBorderLight,
+      value: AppPalette.leaveRemainingTextLight,
+      label: AppPalette.leaveRemainingTextLight,
+    ),
+    pending: LeaveStatColors(
+      background: AppPalette.yellowTint,
+      border: AppPalette.leaveBorderLight,
+      value: AppPalette.leavePendingTextLight,
+      label: AppPalette.leavePendingTextLight,
+    ),
+  );
+
+  static const dark = LeaveColors(
+    used: LeaveStatColors(
+      background: AppPalette.createBoxDark,
+      border: AppPalette.mintBorder60,
+      value: AppPalette.mint,
+      label: AppPalette.createSubtitleDark,
+    ),
+    remaining: LeaveStatColors(
+      background: AppPalette.completedBoxDark,
+      border: AppPalette.skyBorder60,
+      value: AppPalette.sky,
+      label: AppPalette.completedSubtitleDark,
+    ),
+    pending: LeaveStatColors(
+      background: AppPalette.leaveBoxDark,
+      border: AppPalette.yellowBorder60,
+      value: AppPalette.yellow,
+      label: AppPalette.leaveSubtitleDark,
+    ),
+  );
+
+  @override
+  LeaveColors copyWith({
+    LeaveStatColors? used,
+    LeaveStatColors? remaining,
+    LeaveStatColors? pending,
+    double? borderWidth,
+  }) => LeaveColors(
+    used: used ?? this.used,
+    remaining: remaining ?? this.remaining,
+    pending: pending ?? this.pending,
+    borderWidth: borderWidth ?? this.borderWidth,
+  );
+
+  @override
+  LeaveColors lerp(ThemeExtension<LeaveColors>? other, double t) {
+    if (other is! LeaveColors) return this;
+    return LeaveColors(
+      used: LeaveStatColors.lerp(used, other.used, t),
+      remaining: LeaveStatColors.lerp(remaining, other.remaining, t),
+      pending: LeaveStatColors.lerp(pending, other.pending, t),
+      borderWidth: borderWidth + (other.borderWidth - borderWidth) * t,
+    );
+  }
+}
+
+/// `Theme.of(context).leaveColors` (the light / dark set by brightness if
+/// a theme lacks the extension).
+extension LeaveColorsX on ThemeData {
+  LeaveColors get leaveColors =>
+      extension<LeaveColors>() ??
+      (brightness == Brightness.dark ? LeaveColors.dark : LeaveColors.light);
+}
+
+/// Global Search's section accents (icon in a tinted circle beside each
+/// section header): projects navy, tasks blue, people green, meetings
+/// yellow, chats coral; dark uses the lighter accents.
+///
+/// Access via `Theme.of(context).searchColors`.
+@immutable
+class SearchColors extends ThemeExtension<SearchColors> {
+  const SearchColors({
+    required this.projects,
+    required this.tasks,
+    required this.people,
+    required this.meetings,
+    required this.chats,
+    required this.highlight,
+  });
+
+  final Color projects;
+  final Color tasks;
+  final Color people;
+  final Color meetings;
+  final Color chats;
+
+  /// The matched part of a result title (bold, in this color).
+  final Color highlight;
+
+  static const light = SearchColors(
+    projects: AppPalette.primaryLight,
+    tasks: AppPalette.completedBorderLight,
+    people: AppPalette.createBorderLight,
+    meetings: AppPalette.leaveBorderLight,
+    chats: AppPalette.coral,
+    highlight: AppPalette.accentLight,
+  );
+
+  static const dark = SearchColors(
+    projects: AppPalette.secondaryUi,
+    tasks: AppPalette.sky,
+    people: AppPalette.mint,
+    meetings: AppPalette.yellow,
+    chats: AppPalette.coralDark,
+    highlight: AppPalette.accentDark,
+  );
+
+  @override
+  SearchColors copyWith({
+    Color? projects,
+    Color? tasks,
+    Color? people,
+    Color? meetings,
+    Color? chats,
+    Color? highlight,
+  }) => SearchColors(
+    projects: projects ?? this.projects,
+    tasks: tasks ?? this.tasks,
+    people: people ?? this.people,
+    meetings: meetings ?? this.meetings,
+    chats: chats ?? this.chats,
+    highlight: highlight ?? this.highlight,
+  );
+
+  @override
+  SearchColors lerp(ThemeExtension<SearchColors>? other, double t) {
+    if (other is! SearchColors) return this;
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
+    return SearchColors(
+      projects: l(projects, other.projects),
+      tasks: l(tasks, other.tasks),
+      people: l(people, other.people),
+      meetings: l(meetings, other.meetings),
+      chats: l(chats, other.chats),
+      highlight: l(highlight, other.highlight),
+    );
+  }
+}
+
+/// `Theme.of(context).searchColors` (the light / dark set by brightness if
+/// a theme lacks the extension).
+extension SearchColorsX on ThemeData {
+  SearchColors get searchColors =>
+      extension<SearchColors>() ??
+      (brightness == Brightness.dark ? SearchColors.dark : SearchColors.light);
+}
+
+/// One Chat filter chip's colors: unselected (pastel fill, 1.2 px accent
+/// border, accent text / icon) and selected (solid accent fill and its
+/// strong-contrast text).
+@immutable
+class ChatChipColors {
+  const ChatChipColors({
+    required this.background,
+    required this.border,
+    required this.foreground,
+    required this.selectedBackground,
+    required this.onSelected,
+  });
+
+  final Color background;
+  final Color border;
+  final Color foreground;
+  final Color selectedBackground;
+  final Color onSelected;
+
+  static ChatChipColors lerp(ChatChipColors a, ChatChipColors b, double t) {
+    Color l(Color x, Color y) => Color.lerp(x, y, t)!;
+    return ChatChipColors(
+      background: l(a.background, b.background),
+      border: l(a.border, b.border),
+      foreground: l(a.foreground, b.foreground),
+      selectedBackground: l(a.selectedBackground, b.selectedBackground),
+      onSelected: l(a.onSelected, b.onSelected),
+    );
+  }
+}
+
+/// The Chat tab's All / Unread / Groups chips, in the Home box families:
+/// All = sky, Unread = mint, Groups = butter.
+///
+/// Access via `Theme.of(context).chatColors`.
+@immutable
+class ChatColors extends ThemeExtension<ChatColors> {
+  const ChatColors({
+    required this.all,
+    required this.unread,
+    required this.groups,
+    this.chipBorderWidth = 1.2,
+  });
+
+  final ChatChipColors all;
+  final ChatChipColors unread;
+  final ChatChipColors groups;
+  final double chipBorderWidth;
+
+  static const light = ChatColors(
+    all: ChatChipColors(
+      background: AppPalette.skyTint,
+      border: AppPalette.completedBorderLight,
+      foreground: AppPalette.leaveRemainingTextLight,
+      selectedBackground: AppPalette.completedBorderLight,
+      onSelected: AppPalette.surfaceLight,
+    ),
+    unread: ChatChipColors(
+      background: AppPalette.mintTint,
+      border: AppPalette.createBorderLight,
+      foreground: AppPalette.leaveUsedTextLight,
+      selectedBackground: AppPalette.createBorderLight,
+      onSelected: AppPalette.surfaceLight,
+    ),
+    groups: ChatChipColors(
+      background: AppPalette.yellowTint,
+      border: AppPalette.leaveBorderLight,
+      foreground: AppPalette.leavePendingTextLight,
+      selectedBackground: AppPalette.yellow,
+      onSelected: AppPalette.onYellowLight,
+    ),
+  );
+
+  static const dark = ChatColors(
+    all: ChatChipColors(
+      background: AppPalette.completedBoxDark,
+      border: AppPalette.skyBorder55,
+      foreground: AppPalette.sky,
+      selectedBackground: AppPalette.sky,
+      onSelected: AppPalette.onSkyDark,
+    ),
+    unread: ChatChipColors(
+      background: AppPalette.createBoxDark,
+      border: AppPalette.mintBorder55,
+      foreground: AppPalette.mint,
+      selectedBackground: AppPalette.mint,
+      onSelected: AppPalette.onMintDark,
+    ),
+    groups: ChatChipColors(
+      background: AppPalette.leaveBoxDark,
+      border: AppPalette.yellowBorder55,
+      foreground: AppPalette.yellow,
+      selectedBackground: AppPalette.yellow,
+      onSelected: AppPalette.onYellowDark,
+    ),
+  );
+
+  @override
+  ChatColors copyWith({
+    ChatChipColors? all,
+    ChatChipColors? unread,
+    ChatChipColors? groups,
+    double? chipBorderWidth,
+  }) => ChatColors(
+    all: all ?? this.all,
+    unread: unread ?? this.unread,
+    groups: groups ?? this.groups,
+    chipBorderWidth: chipBorderWidth ?? this.chipBorderWidth,
+  );
+
+  @override
+  ChatColors lerp(ThemeExtension<ChatColors>? other, double t) {
+    if (other is! ChatColors) return this;
+    return ChatColors(
+      all: ChatChipColors.lerp(all, other.all, t),
+      unread: ChatChipColors.lerp(unread, other.unread, t),
+      groups: ChatChipColors.lerp(groups, other.groups, t),
+      chipBorderWidth:
+          chipBorderWidth + (other.chipBorderWidth - chipBorderWidth) * t,
+    );
+  }
+}
+
+/// `Theme.of(context).chatColors` (the light / dark set by brightness if a
+/// theme lacks the extension).
+extension ChatColorsX on ThemeData {
+  ChatColors get chatColors =>
+      extension<ChatColors>() ??
+      (brightness == Brightness.dark ? ChatColors.dark : ChatColors.light);
 }

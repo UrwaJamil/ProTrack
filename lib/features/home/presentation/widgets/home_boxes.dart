@@ -172,7 +172,9 @@ class CreateProjectBox extends StatelessWidget {
   }
 }
 
-const _viewRecordPadding = EdgeInsets.fromLTRB(12, 8, 6, 8);
+/// The compact "View" button: 16 px of side padding in all (10 left, 6
+/// right beside the chevron), so the title gets the room.
+const _viewPadding = EdgeInsets.fromLTRB(10, 8, 6, 8);
 
 /// "Completed projects" → the read-only Completed projects screen.
 class CompletedProjectsBox extends ConsumerWidget {
@@ -194,25 +196,41 @@ class CompletedProjectsBox extends ConsumerWidget {
       ),
       title: 'Completed projects',
       subtitle: completedBoxSubtitle(count),
+      // The short button always stays beside the text (the title wraps to
+      // two lines instead when it's tight).
+      keepTrailingInline: true,
       trailingWidth: homeButtonWidth(
         context,
-        label: 'View record',
+        label: 'View',
         trailingIcon: true,
-        padding: _viewRecordPadding,
+        padding: _viewPadding,
       ),
-      trailing: FilledButton(
-        key: const ValueKey('home-view-record'),
-        style: homeFilledStyle(home.completed, padding: _viewRecordPadding),
-        onPressed: () =>
-            context.push(completedProjectsPath(adminView: adminView)),
-        child: const HomeButtonLabel(
-          label: 'View record',
-          trailingIcon: Icons.chevron_right,
+      trailing: Tooltip(
+        message: viewCompletedLabel,
+        excludeFromSemantics: true,
+        child: FilledButton(
+          key: const ValueKey('home-view-record'),
+          style: homeFilledStyle(home.completed, padding: _viewPadding),
+          onPressed: () =>
+              context.push(completedProjectsPath(adminView: adminView)),
+          // Screen readers hear the full action, not just "View".
+          child: Semantics(
+            label: viewCompletedLabel,
+            child: const ExcludeSemantics(
+              child: HomeButtonLabel(
+                label: 'View',
+                trailingIcon: Icons.chevron_right,
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 }
+
+/// The Completed box button's tooltip and screen-reader label.
+const viewCompletedLabel = 'View completed projects';
 
 /// The Completed box's subtitle, with the number of projects the Completed
 /// projects screen lists ([completedRecordCountProvider]).

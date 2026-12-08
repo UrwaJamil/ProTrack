@@ -4,6 +4,7 @@ import '../../../../app/theme.dart';
 import '../../../../core/widgets/status_pill.dart';
 import '../../../tasks/presentation/widgets/task_status_badge.dart';
 import '../../application/calendar_providers.dart';
+import '../../../../core/widgets/shadow_card.dart';
 
 /// One row of "Tasks on selected day" (mock 04): a status icon tile,
 /// the title, "Project • Assignee", and the status pill (or Overdue).
@@ -30,7 +31,7 @@ class CalendarTaskTile extends StatelessWidget {
         ? (colors.error.withValues(alpha: 0.12), colors.error)
         : taskStatusColors(theme.appColors, task.status);
 
-    return Card(
+    return ShadowCard(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(

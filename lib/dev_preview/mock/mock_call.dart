@@ -29,16 +29,7 @@ abstract final class MockCall {
     url: 'wss://preview.invalid',
     apiKey: 'preview-key',
     apiSecret: 'preview-secret',
-    // The in-memory recorder (PreviewRecorderServer) answers here.
-    recorderUrl: 'http://recorder.preview.invalid:8082',
   );
-
-  /// The preview's (fake) Firebase ID token for [uid].
-  static String idTokenFor(String uid) => 'preview-id-$uid';
-
-  /// The uid behind a preview ID token (null = not one of ours).
-  static String? uidOfToken(String token) =>
-      token.startsWith('preview-id-') ? token.substring(11) : null;
 }
 
 /// Hands out a fixed token; the fake room ignores it.

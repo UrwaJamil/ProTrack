@@ -75,6 +75,15 @@ service cloud.firestore {
           && resource.data.members.get(request.auth.uid, '') == 'leader';
       }
 
+      // An Admin account (users/{uid}.defaultRole == 'leader', from the
+      // users doc, never the request). One cached get per request, so a
+      // 400-delete batch still makes only this one users lookup.
+      function isAdminAccount() {
+        return signedIn()
+          && get(/databases/$(database)/documents/users/$(request.auth.uid))
+            .data.get('defaultRole', '') == 'leader';
+      }
+
       // Shape shared by create and update.
       function validProject(d) {
         return d.keys().hasOnly(['name', 'description', 'startDate',
@@ -95,7 +104,11 @@ service cloud.firestore {
           && d.members.values().toSet().hasOnly(['leader', 'member']);
       }
 
-      allow read: if isProjectMember();
+      // Members read. A missing project may be fetched by anyone signed
+      // in (it only reveals that it doesn't exist), so open screens see
+      // a deleted project as gone instead of a permission error.
+      allow get: if isProjectMember() || (signedIn() && resource == null);
+      allow list: if isProjectMember();
 
       // Only users whose default role is Admin may create projects, and
       // only with themselves as the sole member and Admin.
@@ -148,7 +161,11 @@ service cloud.firestore {
           == 'leader'
         && request.resource.data.updatedAt == request.time;
 
-      allow delete: if isProjectLeader();
+      // Delete (any status, tasks or not): a project leader with an Admin
+      // account. The app first deletes every task and its comments /
+      // history (rules can't cascade, and Firestore never deletes
+      // subcollections with their parent), then this doc last.
+      allow delete: if isProjectLeader() && isAdminAccount();
 
       // Tasks (CLAUDE.md decision 3, Phase 3). Project members read every
       // task; project Admins create, edit, reassign and delete; an
@@ -172,6 +189,16 @@ service cloud.firestore {
 
         function projectActive() {
           return project().status == 'active';
+        }
+
+        // Project delete cascade: the project's leader with an Admin
+        // account may delete its tasks / comments / history in any project
+        // state. Only two documents are read (the project and my users
+        // doc), each cached once per request, so a batch of 400 deletes
+        // stays far below the access-call limit. The path pins everything
+        // to this project.
+        function cascadeDelete() {
+          return isLeader() && isAdminAccount();
         }
 
         function validStatus(s) {
@@ -236,7 +263,7 @@ service cloud.firestore {
 
         allow update: if leaderUpdate() || assigneeUpdate();
 
-        allow delete: if isLeader() && projectActive();
+        allow delete: if isLeader() && (projectActive() || cascadeDelete());
 
         // Comments (Phase 4, CLAUDE.md decision 5). Project members read
         // and post while the project is active; the author may change only
@@ -263,12 +290,14 @@ service cloud.firestore {
             && validText(request.resource.data.text)
             && request.resource.data.editedAt == request.time;
 
-          allow delete: if projectActive()
-            && (isLeader()
-              || (isMember() && resource.data.authorId == request.auth.uid));
+          allow delete: if (projectActive()
+              && (isLeader()
+                || (isMember() && resource.data.authorId == request.auth.uid)))
+            || cascadeDelete();
         }
 
-        // History (Phase 4): create-only, never edited or deleted. An
+        // History (Phase 4): create-only, never edited; deleted only by the
+        // project delete cascade (the project's Admin). An
         // entry names its writer (`who == uid`), so nobody can log an
         // action as someone else.
         // * A project Admin or the task's assignee writes any action but
@@ -321,7 +350,9 @@ service cloud.firestore {
             && (assigneeOrLeaderEntry(request.resource.data)
               || helperAccepts(request.resource.data));
 
-          allow update, delete: if false;
+          allow update: if false;
+          // Only for the project delete cascade (see cascadeDelete).
+          allow delete: if cascadeDelete();
         }
       }
     }
@@ -357,21 +388,21 @@ service cloud.firestore {
           && d.type in ['help_accepted', 'help_requested',
             'leave_approved', 'leave_rejected', 'leave_requested',
             'comment_added', 'task_blocked', 'meeting_scheduled',
-            'meeting_updated', 'meeting_cancelled']
+            'meeting_updated', 'meeting_cancelled', 'meeting_started']
           && (!('leaveId' in d)
             || d.type in ['leave_approved', 'leave_rejected',
               'leave_requested'])
           && (!('commentId' in d) || d.type == 'comment_added')
           && (!('meetingId' in d) || d.type in ['meeting_scheduled',
-            'meeting_updated', 'meeting_cancelled'])
+            'meeting_updated', 'meeting_cancelled', 'meeting_started'])
           // Meeting snapshot (renders after the meeting is deleted).
           && (!('meetingTitle' in d)
             || (d.type in ['meeting_scheduled', 'meeting_updated',
-                'meeting_cancelled']
+                'meeting_cancelled', 'meeting_started']
               && d.meetingTitle is string && d.meetingTitle.size() <= 100))
           && (!('meetingStartAt' in d)
             || (d.type in ['meeting_scheduled', 'meeting_updated',
-                'meeting_cancelled']
+                'meeting_cancelled', 'meeting_started']
               && d.meetingStartAt is timestamp))
           && (!('detail' in d)
             || (d.detail is string && d.detail.size() <= 200))
@@ -503,6 +534,9 @@ service cloud.firestore {
       //   the batch, so this checks the pre-delete doc (get) and that it
       //   no longer exists afterwards (!existsAfter); the notice must carry
       //   the meeting's title and original start (it renders without it).
+      // - meeting_started_<mid>_<uid>: the write in which the host first
+      //   joins an in-app meeting, i.e. sets startedAt for the first time
+      //   (before: inApp, no startedAt; after: startedAt == now).
       // The organizer is never a recipient.
       function meetingNotice(d) {
         let path = /databases/$(database)/documents/meetings/$(d.meetingId);
@@ -511,7 +545,27 @@ service cloud.firestore {
           && d.userId != request.auth.uid
           && (d.type == 'meeting_cancelled'
             ? meetingCancelledNotice(d, path)
-            : meetingChangeNotice(d, path));
+            : d.type == 'meeting_started'
+              ? meetingStartedNotice(d, path)
+              : meetingChangeNotice(d, path));
+      }
+
+      function meetingStartedNotice(d, path) {
+        let before = get(path).data;
+        let after = getAfter(path).data;
+        return exists(path)
+          && existsAfter(path)
+          && before.organizerId == request.auth.uid
+          && after.organizerId == request.auth.uid
+          && before.get('inApp', false) == true
+          && !('startedAt' in before)
+          && after.get('startedAt', null) == request.time
+          && after.projectId == d.projectId
+          && d.userId in after.participantIds
+          && d.meetingTitle == after.title
+          && d.meetingStartAt == after.startAt
+          && notificationId == 'meeting_started_' + d.meetingId + '_'
+            + d.userId;
       }
 
       function meetingChangeNotice(d, path) {
@@ -562,7 +616,7 @@ service cloud.firestore {
         && (request.resource.data.type != 'leave_requested'
           || leaveRequested(request.resource.data))
         && (!(request.resource.data.type in ['meeting_scheduled',
-            'meeting_updated', 'meeting_cancelled'])
+            'meeting_updated', 'meeting_cancelled', 'meeting_started'])
           || meetingNotice(request.resource.data));
 
       allow update: if signedIn()
@@ -1008,6 +1062,54 @@ service cloud.firestore {
           && after.unreadCounts[request.auth.uid] == 0;
       }
 
+      // "Delete chat" (for me only). clearedAt {uid: timestamp} is never
+      // part of create; each member writes only their own key, = now.
+      // Hiding older messages is the app's view rule, not a security
+      // boundary: members can still read every message.
+      function myClearedAtNow(before, after) {
+        return after.clearedAt is map
+          && after.clearedAt.diff(before.get('clearedAt', {})).affectedKeys()
+            .hasOnly([request.auth.uid])
+          && after.clearedAt[request.auth.uid] == request.time;
+      }
+
+      // DM / self chat: my clearedAt (now) and my own unread count (0)
+      // only.
+      function clearUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return after.diff(before).affectedKeys()
+            .hasOnly(['clearedAt', 'unreadCounts'])
+          && myClearedAtNow(before, after)
+          && after.unreadCounts.diff(before.unreadCounts).affectedKeys()
+            .hasOnly([request.auth.uid])
+          && after.unreadCounts[request.auth.uid] == 0;
+      }
+
+      // Group: my clearedAt (now) and my own readCount = the current
+      // messageCount (unread 0) only.
+      function groupClearUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return after.diff(before).affectedKeys()
+            .hasOnly(['clearedAt', 'readCount'])
+          && myClearedAtNow(before, after)
+          && after.readCount.diff(before.readCount).affectedKeys()
+            .hasOnly([request.auth.uid])
+          && after.readCount[request.auth.uid] == before.messageCount;
+      }
+
+      // Undo of "Delete chat" (any kind): removes only my own clearedAt
+      // key; nothing else changes.
+      function restoreUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return after.diff(before).affectedKeys().hasOnly(['clearedAt'])
+          && before.get('clearedAt', {}).diff(after.get('clearedAt', {}))
+            .affectedKeys().hasOnly([request.auth.uid])
+          && !(request.auth.uid in after.get('clearedAt', {}));
+      }
+
       // A missing DM may be fetched by either of its two people (the
       // conversation screen watches it before the first message).
       allow get: if signedIn()
@@ -1025,10 +1127,13 @@ service cloud.firestore {
       allow update: if signedIn()
         && request.auth.uid in resource.data.memberIds
         && (resource.data.type == 'group'
-          ? (groupSendUpdate() || groupReadUpdate())
+          ? (groupSendUpdate() || groupReadUpdate() || groupClearUpdate()
+            || restoreUpdate())
           : (resource.data.memberIds.size() == 1
-            ? (selfSendUpdate() || readUpdate())
-            : (sendUpdate() || readUpdate())));
+            ? (selfSendUpdate() || readUpdate() || clearUpdate()
+              || restoreUpdate())
+            : (sendUpdate() || readUpdate() || clearUpdate()
+              || restoreUpdate())));
       allow delete: if false;
 
       match /messages/{mid} {
@@ -1049,73 +1154,6 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 2000
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
-      }
-    }
-
-    // Meeting records (transcript + notes), private to the Admin who
-    // hosts the meeting: meetingRecords/{meetingId}. Kept out of the
-    // meeting doc, which participants can read. Only an Admin
-    // (users/{uid}.defaultRole == 'leader') may touch one. An EXISTING
-    // record is authorized by its own organizerId (so the host can still
-    // read / edit / delete it after the meeting doc was deleted); only
-    // creating one (and fetching a missing one) looks the meeting up:
-    // its organizer must be me, and it must have ended (cancelled meetings
-    // are deleted, so they get no record).
-    match /meetingRecords/{meetingId} {
-      function meeting() {
-        return get(/databases/$(database)/documents/meetings/$(meetingId)).data;
-      }
-
-      function isAdminUser() {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid))
-          .data.defaultRole == 'leader';
-      }
-
-      function validRecord(d) {
-        // Exact keys. Records written by the removed live transcription
-        // may still hold `source` / `languages`: the app deletes both in
-        // its next update, which this whitelist then accepts.
-        return d.keys().hasOnly(['meetingId', 'organizerId', 'transcript',
-            'notes', 'createdAt', 'updatedAt'])
-          && d.keys().hasAll(['meetingId', 'organizerId', 'transcript',
-            'notes', 'createdAt', 'updatedAt'])
-          && d.meetingId == meetingId
-          && d.organizerId == request.auth.uid
-          && d.transcript is string && d.transcript.size() <= 200000
-          && d.notes is string && d.notes.size() <= 2000
-          && d.updatedAt == request.time;
-      }
-
-      // A missing record may be fetched by the meeting's host (the screen
-      // watches it before anything is saved).
-      allow get: if signedIn() && isAdminUser()
-        && (resource == null
-          ? meeting().organizerId == request.auth.uid
-          : resource.data.organizerId == request.auth.uid);
-      allow list: if signedIn() && isAdminUser()
-        && resource.data.organizerId == request.auth.uid;
-      allow create: if signedIn() && isAdminUser()
-        && meeting().organizerId == request.auth.uid
-        && validRecord(request.resource.data)
-        && request.resource.data.createdAt == request.time
-        // Only once the meeting has ended (cancelled meetings are deleted,
-        // so they get no record).
-        && meeting().endAt <= request.time;
-      allow update: if signedIn() && isAdminUser()
-        && resource.data.organizerId == request.auth.uid
-        && validRecord(request.resource.data)
-        && request.resource.data.createdAt == resource.data.createdAt;
-      allow delete: if signedIn() && isAdminUser()
-        && resource.data.organizerId == request.auth.uid;
-
-      // Audio recordings' metadata, written ONLY by the recorder service
-      // on the host's laptop (firebase-admin bypasses these rules). The
-      // host Admin reads them by their own organizerId (not via the
-      // meeting doc, which may be deleted). No client write of any kind.
-      match /recordings/{recordingId} {
-        allow get, list: if signedIn() && isAdminUser()
-          && resource.data.organizerId == request.auth.uid;
-        allow create, update, delete: if false;
       }
     }
 

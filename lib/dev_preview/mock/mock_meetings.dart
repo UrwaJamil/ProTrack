@@ -18,6 +18,13 @@ abstract final class MockMeetings {
   /// Join / Start meeting button is open, and the call previews use it.
   static const huddle = 'mtg7huddle';
 
+  /// In-app meeting the host (Tariq) already started at 9:46: "Live now"
+  /// on Home's Live meeting card and the Meet tab, with a
+  /// `meeting_started` notice for Ayesha.
+  static const clientDemo = 'mtg8demo';
+
+  static Meeting byId(String id) => all.firstWhere((m) => m.id == id);
+
   static final all = [
     _meeting(
       standup,
@@ -90,6 +97,17 @@ abstract final class MockMeetings {
       rsvp: {MockPeople.ayesha: Rsvp.yes},
       inApp: true,
     ),
+    _meeting(
+      clientDemo,
+      'Client demo',
+      MockProjects.mobileApp,
+      DateTime(2026, 11, 9, 9, 45),
+      participants: [MockPeople.ayesha, MockPeople.hamza],
+      rsvp: {MockPeople.ayesha: Rsvp.yes, MockPeople.hamza: Rsvp.yes},
+      inApp: true,
+      startedAt: DateTime(2026, 11, 9, 9, 46),
+      agenda: 'Walk the client through the new login flow.',
+    ),
   ];
 
   static Meeting _meeting(
@@ -106,6 +124,7 @@ abstract final class MockMeetings {
     String? link,
     String? location,
     bool inApp = false,
+    DateTime? startedAt,
   }) => Meeting(
     id: id,
     title: title,
@@ -122,5 +141,6 @@ abstract final class MockMeetings {
     scheduleVersion: 0,
     createdAt: DateTime(2026, 11, 1),
     inApp: inApp,
+    startedAt: startedAt,
   );
 }

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/speed_dial_fab.dart';
-import '../../calendar/application/calendar_providers.dart';
+import '../../auth/application/session_role_provider.dart';
 import '../../projects/application/projects_providers.dart';
 import '../application/meeting_call_providers.dart';
 import '../data/livekit_config.dart';
@@ -15,10 +15,12 @@ import 'meetings_screen.dart';
 
 /// The Meet tab on both dashboards (`/leader/meet`, `/member/meet`): the
 /// Meetings list (Upcoming / Past) under the shell's app bar, with a
-/// "Meetings" heading instead of a second app bar. Admins who lead an
-/// active project get one "New" button that opens a speed-dial with
-/// "Start instant meeting" (an in-app call right now) and "Schedule
-/// meeting". Details, the form and notification links keep using
+/// "Meetings" heading instead of a second app bar. Every Admin account
+/// (`users/{uid}.defaultRole == "leader"`) gets one "New" button, on both
+/// tabs and with an empty list, that opens a speed-dial with "Start
+/// instant meeting" (an in-app call right now) and "Schedule meeting".
+/// Both screens explain it when there's no active project to pick
+/// ("No projects you lead"), so the button never depends on the projects. Details, the form and notification links keep using
 /// `/…/meetings/…` routes.
 ///
 /// On load it also deletes, silently and best effort, my own meetings
@@ -61,9 +63,10 @@ class _MeetTabScreenState extends ConsumerState<MeetTabScreen> {
   Widget build(BuildContext context) {
     final adminView = !GoRouterState.of(context).matchedLocation
         .startsWith('/member');
-    final canSchedule =
-        adminView &&
-        (ref.watch(ledProjectsProvider).value?.isNotEmpty ?? false);
+    // The Admin role only. It used to also require an active project I
+    // lead, so an Admin whose projects were all completed / archived /
+    // deleted lost the button entirely.
+    final canSchedule = adminView && ref.watch(isAdminSessionProvider);
 
     return Scaffold(
       floatingActionButton: canSchedule

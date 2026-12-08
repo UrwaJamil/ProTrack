@@ -46,20 +46,34 @@ class ChatRepository {
         return data == null ? null : Conversation.fromMap(doc.id, data);
       });
 
-  /// The newest [limit] messages, newest first.
-  Stream<List<ChatMessage>> watchMessages(String cid, {required int limit}) =>
-      _conversations
-          .doc(cid)
-          .collection('messages')
-          .orderBy('createdAt', descending: true)
-          .limit(limit)
-          .snapshots()
-          .map(
-            (snap) => [
-              for (final doc in snap.docs)
-                ChatMessage.fromMap(doc.id, doc.data()),
-            ],
-          );
+  /// The newest [limit] messages, newest first; with [after], only those
+  /// sent after it (my "Delete chat" cut-off). The filter is on the field
+  /// the query is ordered by, so no composite index is needed.
+  Stream<List<ChatMessage>> watchMessages(
+    String cid, {
+    required int limit,
+    DateTime? after,
+  }) {
+    Query<Map<String, dynamic>> query = _conversations
+        .doc(cid)
+        .collection('messages');
+    if (after != null) {
+      query = query.where(
+        'createdAt',
+        isGreaterThan: Timestamp.fromDate(after),
+      );
+    }
+    return query
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
+        .snapshots()
+        .map(
+          (snap) => [
+            for (final doc in snap.docs)
+              ChatMessage.fromMap(doc.id, doc.data()),
+          ],
+        );
+  }
 
   /// Sends [text] (already normalized and valid) from [me] to [other]. One
   /// transaction: the first message creates the conversation with it;
@@ -139,6 +153,47 @@ class ChatRepository {
       tx.set(messageRef, writes.message);
       tx.update(groupRef, writes.group);
     });
+  }
+
+  /// "Delete chat" for [me] only, on every conversation in [cids] (DMs,
+  /// my self chat, groups): my own `clearedAt` = server time and my
+  /// unread reset (DM: my count 0; group: my readCount = messageCount,
+  /// read in the same transaction). Chunks of [clearChunkSize] per
+  /// transaction; a missing conversation is skipped. No message is
+  /// deleted and nobody else's copy changes.
+  Future<void> clearChats(List<String> cids, String me) async {
+    final unique = cids.toSet().toList();
+    for (var i = 0; i < unique.length; i += clearChunkSize) {
+      final chunk = unique.skip(i).take(clearChunkSize).toList();
+      await _firestore.runTransaction((tx) async {
+        final refs = [for (final cid in chunk) _conversations.doc(cid)];
+        final snaps = [for (final ref in refs) await tx.get(ref)];
+        for (final snap in snaps) {
+          final data = snap.data();
+          if (data == null) continue;
+          tx.update(
+            snap.reference,
+            clearUpdateFor(data, me: me, now: FieldValue.serverTimestamp()),
+          );
+        }
+      });
+    }
+  }
+
+  /// Undo of [clearChats]: removes only my own `clearedAt` key on each
+  /// (one batch per chunk). My unread stays 0.
+  Future<void> restoreChats(List<String> cids, String me) async {
+    final unique = cids.toSet().toList();
+    for (var i = 0; i < unique.length; i += clearChunkSize) {
+      final batch = _firestore.batch();
+      for (final cid in unique.skip(i).take(clearChunkSize)) {
+        batch.update(
+          _conversations.doc(cid),
+          restoreChatUpdate(me: me, delete: FieldValue.delete()),
+        );
+      }
+      await batch.commit();
+    }
   }
 
   /// Marks group [cid] read for [me]: my readCount = the current count,

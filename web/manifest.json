@@ -1,11 +1,11 @@
 {
-    "name": "team_project_manager",
-    "short_name": "team_project_manager",
+    "name": "ProTrack",
+    "short_name": "ProTrack",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#27374D",
+    "theme_color": "#27374D",
+    "description": "ProTrack - team project management",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

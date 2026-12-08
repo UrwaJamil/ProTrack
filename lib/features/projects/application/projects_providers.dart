@@ -18,6 +18,25 @@ final currentUidProvider = Provider<String?>(
 /// "Now", overridable in tests so overdue/days-left are deterministic.
 final todayProvider = Provider<DateTime>((ref) => DateTime.now());
 
+/// Shown where something refers to a project I can no longer read: it
+/// was deleted (an Admin may delete any project) or I was removed.
+const unavailableProjectName = 'Project unavailable';
+
+/// Names of the projects I can read, by id; `null` while loading or on
+/// error (so nothing is labelled "unavailable" by mistake).
+final projectNamesProvider = Provider<Map<String, String>?>((ref) {
+  final projects = ref.watch(myProjectsProvider).value;
+  if (projects == null) return null;
+  return {for (final p in projects) p.id: p.name};
+});
+
+/// The name for [projectId]: '' while names load or with no project id,
+/// [unavailableProjectName] when it isn't one of my projects any more.
+String projectLabel(Map<String, String>? names, String projectId) {
+  if (names == null || projectId.isEmpty) return '';
+  return names[projectId] ?? unavailableProjectName;
+}
+
 /// Every project the signed-in user belongs to, newest first (FR-2.4).
 final myProjectsProvider = StreamProvider<List<Project>>((ref) {
   final uid = ref.watch(currentUidProvider);

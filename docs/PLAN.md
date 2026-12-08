@@ -543,13 +543,17 @@ Bugs found in files that existed before the add-only rule. They aren't fixed her
 **Decisions (made while implementing, per the brief)**
 - **Home** keeps the route paths `/leader/projects`, `/member/projects` and the class `ProjectsOverviewScreen`; tab label "Home", house icon. One scroll view: Leave banner → (Admin) Create box → Projects section → Completed box. The tab no longer has its own Scaffold / FAB (the Create box replaces "New Project").
 - **Projects section:** heading "Projects" for both roles (Members used to see "My Projects"), an "N active" chip (non-archived, not overdue = the Active chip's count), "Admin View" for Admins; the All / My Projects toggle and the All / Active / Overdue / Archived chips unchanged (same providers, same behavior). Cards: surface, 20 px radius, a soft theme shadow; the status badge + PRJ code now wrap instead of overflowing at large text.
-- **Completed projects:** *(superseded 2026-12-05 by "Mark as completed / Reopen project" below: there is now a `completed` status, and the screen lists Completed + All tasks done + Archived.)* There is no separate completed status (projects are `active` / `archived`; progress comes from tasks). "View record" opens a read-only screen (`/…/projects/completed`) with **Finished** (not archived, every task completed, progress 100) and **Archived**, newest deadline first, as the same cards with only "View details" (→ project detail). The main list is unchanged.
+- **Completed projects:** *(superseded 2026-12-05 by "Mark as completed / Reopen project" below: there is now a `completed` status, and the screen lists Completed + All tasks done + Archived.)* There is no separate completed status (projects are `active` / `archived`; progress comes from tasks). "View record" (now "View") opens a read-only screen (`/…/projects/completed`) with **Finished** (not archived, every task completed, progress 100) and **Archived**, newest deadline first, as the same cards with only "View details" (→ project detail). The main list is unchanged.
 - **Leave:** no longer a tab for either role. Same paths as pushed routes (`/leader/leave` "Leave requests", `/member/leave` "My leaves", `/member/leave/new` and `/member/leave/:id`), so notification links (which `push`) keep working. **Admins can now apply for leave too**: "Apply leave" opens the same form at `/leader/leave/new` (Admins are kept out of `/member/*`); approvers are, as before, the leaders of their projects (an Admin who is the only leader of all their projects sees "No approver available"). An Admin's own requests aren't listed anywhere yet (Admins had no Request Leave screen before) — a known gap.
 - **Meet tab:** `/leader/meet`, `/member/meet` (`MeetTabScreen`: "Meetings" heading + the existing `MeetingsListBody`; "Schedule meeting" for Admins leading an active project, as on the Meetings list). Detail, form and notification links stay at `/…/meetings/…`. `NextMeetingCard` was removed (Calendar and My Tasks no longer show it; Calendar keeps meeting markers and the day's meetings).
 - **Colors:** new `HomeColors` theme extension (box tints light / dark, accents, coral badge with dark text — white on coral is under 3:1 — card shadow); raw values in `AppPalette`. The light page / surface colors were **not** changed.
 - **Dark Home design (2026-11-30, the approved Stitch design; replaces the earlier dark-accent and "identical in both themes" box passes):** light stays pastel (navy text / buttons; secondary button white with a navy border). Dark: page `#0E1826`, surfaces `#131F30`, text `#F2F5F8` / `#9FB0C2`, app bar and bottom bar on the page color with white 8 % hairlines (app-wide; `backgroundDark` `#121826` stays for the logo tile); boxes = dark tint + 1 px accent border + near-white title + accent-tinted subtitle + solid accent button with dark text (Leave `#2B2112` / `#8A6A20` / `#D9C79A`, yellow + `#1A1405`; Create `#11271F` / `#2E6B4F` / `#9FD9C2`, mint + `#06261B`; Completed `#12243A` / `#2D5A8C` / `#9CC3E6`, sky + `#06223A`); secondary transparent with a 1.5 px yellow border and `#FFE9A8` text; badge `#FF6B5B` + white bold (2.80:1, as specified); stickers on a white 64 px / radius-16 chip; "N active" chip `#1B2A3D` / `#9FB0C2`; All / My toggle track `#131F30` + .18 border, selected `#1E3350` + white; filter chips selected `#93AFC6` + `#0E1826`, unselected `#131F30` / .25 border / `#C5D2DE`, Overdue `#FF6B5B`; cards `#131F30` + .18 border, Active pill `#12362B` / `#4CD6A8`, progress `#22314A` / mint, due-date chip `#1B2A3D` / `#C5D2DE`, vertical three-dot `#9FB0C2`; nav pill `#1F3047` with white icon / label, unselected `#7F92A6`, Chat dot `#FF6B5B`. In both themes: filter labels "All (2)" / "Active (2)" / "Overdue (0)" / "Archived" (no count bubble; screen readers still hear "Archived, N"), and "Admin View" at the far right of the heading row. All via `HomeColors` (`HomeBoxColors` per box; Projects-area tokens null in light). Tests: `test/home/home_screen_test.dart` ("Home theme tokens").
 - **Dark borders, stronger (2026-12-02):** the borders above were too faint on devices. Now cards, the All / My toggle, all chips and the due-date chip (which gained a border) use `#93AFC6` at 35 %; the app bar bottom line and the bottom nav top line use `#93AFC6` at 28 %; the box borders are their accent at 70 % (yellow / mint / sky, so all three read equally). Every Home border is `HomeColors.borderWidth` wide (1.2 px dark, 1 px light; light unchanged) and is drawn on the outermost box (BoxDecoration) or the Material's shape side (painted over the content, outside the clip), so nothing covers it. Tests: "dark borders".
 - **Responsive Home (2026-12-02):** breakpoints defined once in `lib/core/responsive.dart` (`LayoutSize`: compact ≤ 360, medium < 700, wide ≥ 700, expanded ≥ 1000; `ContentWidth.single` 720 / `.grid` 1120; `CenteredContent`; gutters 16 phone / 24 wide). Home: centered at 720 (2-column card grid up to 1120 at ≥ 1000 px, boxes full width); Leave buttons **always** side by side at equal width in one row (10 px gap, min height 44; a follow-up removed the short-lived stacked fallback: labels stay on one line and scale down slightly with `FittedBox` instead); Create / Completed button under the text (full width) when the title wouldn't fit in two lines beside it; dark sticker chip 56 px on compact; the card's "Progress" label ellipsizes before the percentage could overflow (it did at 320 px × 1.5). Also centered with the shared helper: Completed projects (720, wide gutters) and the Chat list (720, was 640); Profile header: 72 px avatar on compact, email up to 2 lines, pencil always on screen. The side rail / bottom nav switch is unchanged (700 px). Tests: "responsive Home" (320 / 360 / 411 / 800 / 1200 px × 1.0 / 1.5 × light / dark × Admin / Member = 40 no-overflow runs, one-row equal-width Leave buttons at 320 / 360 / 411 / 800 px × 1.0 / 1.3, grid at 1200 px) and "Profile header at 320 px".
+- **Leave screens restyle (2026-12-08):** the dark line on top of My leaves' "Remaining" card was the old `highlight` stripe (a 3 px `colorScheme.primary` `Container` above the content in `_Tile`); removed, all three cards are now built identically. New `LeaveColors` theme extension (`used` mint / `remaining` sky / `pending` butter `LeaveStatColors`; light `#D8F5EA`+`#2FA37F`+`#157A5A`, `#DCEFFC`+`#3B8FC4`+`#1F5F8F`, `#FFF3C4`+`#D9A81E`+`#8A6A00`; dark `#11271F`+mint 60 %+`#4CD6A8`/`#9FD9C2`, `#12243A`+sky 60 %+`#5BB8F0`/`#9CC3E6`, `#2B2112`+yellow 60 %+`#FFC93C`/`#D9C79A`). `LeaveStatCard`: 20 px radius, 1.2 px border, card shadow, icon (event_available / hourglass / schedule), label, big bold number (FittedBox, `formatDays`, so 0.5 shows), "days" or "of N days" under Remaining (sum of the Casual + Sick + Emergency allowances); equal width / height (`IntrinsicHeight`), 12 px gaps. My leaves: full-width primary "Request Leave" (50 px, 14 px radius, icon); "My requests" with an "N total" `LabelPill`; request cards as `ShadowCard` with the Home card shape (type icon + chip, colored status pill, dates, working days, one-line italic reason; tap → detail unchanged); empty state = the `leave.png` `StickerImage` (96 px, pastel fallback) + "No leave requests yet" / "Requests you send show up here with their status."; `CenteredContent` (720), 16 px gutters, 40 px bottom, `Clip.none`. Status pills: Pending moved from the blue in-progress colors to the amber `statusBlocked*` (Approved green, Rejected red outline unchanged). Request Leave form: the balance banner uses the Remaining (sky) colors with its border; content width 640 → 720. Admin Leave requests: decision cards → `ShadowCard` (Home card shape), "N Pending" chip amber, width 640 → 720, `Clip.none`. Behavior unchanged; no rules / data change. Tests: new `test/leave/leave_ui_test.dart` (13: identical card structure with no stripe, equal sizes and gaps, green / blue / yellow tokens light + dark, numbers / labels / 0.5 / "of 21 days", status pill colors, one-line reasons, button shape, 720 centering, sticker empty state + fallback, 320 px × 1.3 light / dark for My leaves and Admin management); existing leave tests unchanged and passing. `flutter analyze` no issues; `flutter test` 990 passing, 2 skipped (pre-existing).
+- **Light theme balance + green "N active" chip (2026-12-08, third pass), supersedes the light values in the next two bullets:** light page `#EFEBE4` (too grey) → soft warm off-white `#F6F3EE`; light `card` navy 20 % blur 24 y 10 + 12 % blur 6 y 2; light `soft` navy 15 % blur 12 y 4 + 8 % blur 3 y 1; light card edge navy 12 %. The light All / My toggle track and the unselected filter chips are now white (`HomeColors.light` `toggleTrack` / `chipBackground`) with the 12 % edge (`toggleBorder` / `chipBorder`) and the soft shadow; unselected toggle text `#5B6B7D`. New `HomeColors.activeChip*` tokens (both themes; `countChip*` removed): light mint `#D8F5EA` fill, bold `#157A5A` text (4.6:1), `#2FA37F` dot, `#2FA37F` 35 % border; dark `#12362B` / `#4CD6A8` text + dot (7.2:1) / `#4CD6A8` 35 % border. `LabelPill` gained optional `dot` and `border`; the chip stays 24 px high; "Admin View" unchanged. The chip only appears in Home's Projects heading (`ProjectsHeader`, Admin and Member; the Completed projects screen has no such chip). Contrast on `#F6F3EE`: muted 4.9, error 5.3, primary text 14.1, navy 10.9, accent 5.0 (all also ≥ 4.5 on white). Pastel boxes, app bar (navy) and bottom bar are unchanged and still read on the lighter page. Dark unchanged. Tests: updated token / box-shadow / edge values; new "light toggle / chips and the green N active chip" group (white toggle + chips with the edge, active chip fill / text / dot / border / height light + dark, light contrast); the 320 px × 1.3 no-overflow tests kept. `flutter analyze` no issues; `flutter test` 977 passing, 2 skipped (pre-existing).
+- **Stronger light shadows (2026-12-08, second pass), supersedes the light values in the next bullet:** light page `backgroundLight` `#F7F9FC` → warm `#EFEBE4` (also `surfaceContainer`: toggle / role-toggle track); light `card` navy 26 % blur 28 y 12 + 16 % blur 8 y 3; light `soft` navy 20 % blur 14 y 5 + 10 % blur 3 y 1 (now on unselected chips only; the selected chip keeps its fill); light card edge navy 14 % (was 8 %). Contrast on the new page: light `textSecondary` `#64748B` → `#5B6B7D` (4.0 → 4.6:1) and `error` `#DC2626` → `#C42020` (4.1 → 4.9:1); primary text 13.2:1, navy 10.2:1, accent 4.7:1. Dark unchanged. Verified painting: every token sits on the outermost box (HomeBox `Container`, ProjectCard outer `DecoratedBox` above an elevation-0 `Material`, `ShadowCard` outer `ShapeDecoration` with the clip only on the inner transparent `Material`, PillToggle track, chip `DecoratedBox`); no clipping ancestor (Home list and chip row `Clip.none`). Needed fixing: project detail's task loading / message cards (still plain `Card` → `ShadowCard`), the chip row (8 → 12 px vertical), the notification list top padding (12 → 16). Found by the new tests: `TaskCard` overflowed at 358 px ("Unassigned" footer) and at 320 px × 1.3 (pill row) → footer texts shrink with ellipsis, the badges / priority row is a `Wrap`, and `StatusPill` scales its content down as a last resort. Tests: token values incl. background, chip shadows (unselected only), chip row padding, Completed projects cards, task + summary cards, 320 px × 1.3 light / dark. `flutter analyze` no issues; `flutter test` 973 passing, 2 skipped (pre-existing).
+- **Visible shadows (2026-12-08), supersedes the shadow values below:** new `AppShadows` theme extension (`card` light navy 16 % blur 22 y 8 + 10 % blur 6 y 2, dark black 55 % blur 24 y 10 + 35 % blur 6 y 2; `soft` light navy 12 % blur 12 y 4, dark black 45 % blur 14 y 5; `cardOutline` light-only navy 8 % 1 px). Home boxes use `card` (dark boxes keep the accent glow); project cards use `card` + the light edge (`HomeColors.cardShadow` removed); the All / My Projects toggle (`PillToggle.shadows`) and filter chips use `soft`; the chip row got 8 px vertical padding and `Clip.none`. New `ShadowCard` (outer `ShapeDecoration` shadow, edge as foreground decoration, inner transparent `Material` clips the content) replaces `Card` in meeting cards, the Live meeting card, notification tiles, task cards, My Tasks, calendar task tiles, project summary / members cards, Team rows and the Member profile task cards. Chat rows and Settings rows stay flat. Tests: `test/core/shadow_card_test.dart` (tokens on `ShadowCard`, meeting / notification cards, chat + Settings rows without shadow, 320 px × 1.3), `home_screen_test` "elevation tokens" (project card, toggle, chips light / dark, chip row padding, 320 px × 1.3 Admin + Member) and updated box-shadow / light-border expectations. Results: `flutter analyze` no issues; `flutter test` 969 passing, 2 skipped (pre-existing).
 - **Home box borders + shadows (2026-12-02):** light boxes get a visible 1.2 px border in a deeper shade of their own color (Leave `#D9A81E`, Create `#2FA37F`, Completed `#3B8FC4`; backgrounds, text and buttons unchanged); all three boxes get shadows in both themes via `HomeBoxColors.shadows` on the outermost `BoxDecoration` (20 px radius): light two navy layers (`#27374D` 10 % blur 16 y 6, 6 % blur 4 y 1), dark black 45 % (blur 20, y 8) plus a 12 % glow of the box accent (blur 18, y 4). Dark borders are unchanged. The Home `ListView` uses `Clip.none` so the shadows (wider than the 16 px phone gutter) aren't cut at its edges; the app bar and bottom nav still paint above scrolled content. Tokens: `HomeBoxColors.border` / `borderWidth` / `shadows`, raw values in `AppPalette` (`*BorderLight`, `boxShadow*`, `*Glow`). Tests: "box borders and shadows".
 - **Stickers:** `assets/leave.png`, `assets/newProject.png`, `assets/completeProject.png` (your files, unchanged), registered one by one in `pubspec.yaml` (no folder entry, so `Logo.png` isn't listed twice); shown only through `StickerImage` (falls back to a pastel circle + icon).
 - **Narrow screens:** box buttons are capped (118 px) so labels wrap to two lines; verified at 360 px with text scale 1.3 in light and dark for both roles.
@@ -571,26 +575,25 @@ Bugs found in files that existed before the add-only rule. They aren't fixed her
 
 **Decided (2026-11-28)**
 - **Layout (Instagram-settings style)** below the unchanged profile header: section headers (`labelSmall`, `onSurfaceVariant`), flat rows (`SettingsRow`: outlined icon, title, optional subtitle, chevron; 16 px padding, ≥ 56 px; no card / background), `onSurface` alpha 0.12 dividers only between sections, Sign out as a red text row at the bottom (the same confirm dialog, now `confirmAndSignOut`, shared with `SignOutButton`).
-- **Visibility (stored role, `isAdminSessionProvider`):** Admin — Appearance, Team members, Meeting records, Analytics & reports, Monthly leave, Change password, Sign out. Member — Appearance, Monthly leave (own), Change password, Sign out.
+- **Visibility (stored role, `isAdminSessionProvider`):** Admin — Appearance, Team members, Analytics & reports, Monthly leave, Change password, Sign out. Member — Appearance, Monthly leave (own), Change password, Sign out.
 - **Team members:** a new all-users list (`/leader/settings/team`) on the existing users directory (paged 30 by name, name / email search; no new query), sorted **by name** (paging makes "Admins first" unreliable); each row: avatar, name, stored-role `RolePill`, `OnLeaveBadge` from `onLeaveTodayProvider`; tap → Member Profile. The old project-team page `/leader/team` keeps its route but is **not linked** (decided).
 - **Monthly leave:** working days as the app counts them (Mon–Fri minus holidays; half day 0.5), each request clipped to the month. **Admin = the requests they're an approver on** (`approverLeaveRequestsProvider`; the leave rules let an Admin read nothing more — no rules change); Member = their own.
 - **Change password:** `AuthRepository.changePassword` (re-authenticate with `EmailAuthProvider.credential`, then `updatePassword`) and `hasPasswordProvider`; the register password policy; errors mapped (wrong / invalid current → under Current; weak → under New; recent login, network, too many → under the form); only the code is logged.
-- **Meeting records v1:** paste / type transcript (≤ 50,000) + notes (≤ 2,000) by the host Admin, for ended or cancelled meetings; private in `meetingRecords/{meetingId}`. Automatic transcription later needs an audio source (Meet / Zoom APIs or a bot), Cloud Functions on Blaze, a paid speech-to-text API, audio storage, consent and retention. File import (.txt / .vtt) would need `file_picker` (not added). Meeting detail gets a "Meeting record" shortcut for the host Admin once the meeting is over.
+- **Meeting records:** built here, later removed with the recording feature (see "Meeting recording removed").
 
-**Rules (new `meetingRecords` block; approved text with condition 1 — the emulator accepted it unchanged):** existing records authorize by their own `organizerId == me && isAdminUser()` for get / update / delete (no meeting lookup, so they survive the meeting's deletion); only create (and get of a missing record) uses `meeting()`: `organizerId == me` and (`endAt <= request.time` or cancelled). Field whitelist, `meetingId` == doc id, `organizerId == me`, sizes, `updatedAt == request.time`, `createdAt` fixed; `list` only with `organizerId == me`.
+**Rules:** a `meetingRecords` block was added here (removed 2026-12-08 with the recording feature).
 
 **Notes (2026-11-28)**
-- New: `profile/presentation/` `settings_paths.dart`, `settings_routes.dart`, `appearance_screen.dart`, `change_password_screen.dart`, widgets `settings_list.dart`, `settings_row.dart`; `auth/application/session_role_provider.dart`; `leave/application/monthly_leave.dart`, `leave/presentation/monthly_leave_screen.dart`; `team/presentation/all_members_screen.dart`; `meetings/data/meeting_record.dart`, `meeting_record_repository.dart`, `meetings/application/meeting_records_providers.dart`, `meetings/presentation/meeting_records_screen.dart`, `meeting_record_screen.dart`; preview `fakes/preview_meeting_record_repository.dart`, `mock/mock_meeting_records.dart` (Tariq's past "Sprint retro" has a transcript; he also hosts upcoming meetings and the cancelled "Design sync"; `mock_meetings.dart` unchanged); rules tests `meeting_records.test.js` (10); tests `test/settings/` — `settings_logic_test.dart` (15), `settings_screens_test.dart` (15), `meeting_records_test.dart` (9).
-- Changed: `firestore.rules` (new block only), `profile_screen.dart` (settings area → `SettingsList`), `profile_settings_section.dart` (**removed**, replaced by `SettingsList`), `sign_out_button.dart` (`confirmAndSignOut`), `auth_repository.dart`, `password_policy.dart` (comment), `meeting_detail_screen.dart` (shortcut), `app_router.dart` + `preview_router.dart` (`...settingsRoutes()`), preview `preview_auth_repository.dart` (current password "Secret123!"), `preview_overrides.dart`, `preview_catalog.dart` (Admin: Appearance, Team members (all), Meeting records, Meeting record, Monthly leave, Change password; Member: Appearance, Monthly leave, Change password); test support `fake_auth.dart` (`hasPasswordProvider`, `changePassword`, `currentPassword`, `changePasswordErrorCode`); `navigation_test.dart` (settings routes per role).
+- New: `profile/presentation/` `settings_paths.dart`, `settings_routes.dart`, `appearance_screen.dart`, `change_password_screen.dart`, widgets `settings_list.dart`, `settings_row.dart`; `auth/application/session_role_provider.dart`; `leave/application/monthly_leave.dart`, `leave/presentation/monthly_leave_screen.dart`; `team/presentation/all_members_screen.dart`; tests `test/settings/` — `settings_logic_test.dart`, `settings_screens_test.dart`. (The Meeting records files added here were removed on 2026-12-08.)
+- Changed: `profile_screen.dart` (settings area → `SettingsList`), `profile_settings_section.dart` (**removed**, replaced by `SettingsList`), `sign_out_button.dart` (`confirmAndSignOut`), `auth_repository.dart`, `password_policy.dart` (comment), `app_router.dart` + `preview_router.dart` (`...settingsRoutes()`), preview `preview_auth_repository.dart` (current password "Secret123!"), `preview_overrides.dart`, `preview_catalog.dart` (Admin: Appearance, Team members (all), Monthly leave, Change password; Member: Appearance, Monthly leave, Change password); test support `fake_auth.dart` (`hasPasswordProvider`, `changePassword`, `currentPassword`, `changePasswordErrorCode`); `navigation_test.dart` (settings routes per role).
 - Fixed while testing: the Settings list read `hasPasswordProvider` once (`ref.read`), so if it built before the session restored, Change password stayed disabled; it now rebuilds when the signed-in user changes.
 - **Existing tests adjusted:** `test/admin_navigation_test.dart` (the Profile "Team members" tests used the removed `ProfileSettingsSection`: now `SettingsList`, the row opens the all-users list; a new test keeps the old `/leader/team` page covered) and `test/profile/profile_screen_test.dart` (one assertion: the "Theme" row is now "Appearance").
-- Tests: results of the 2026-11-28 run in this repo: `flutter analyze` 0 issues; `flutter test` 618 passed, 2 skipped (the known Project Detail preview issue + the on-demand screenshot script), 0 failed (568 before; 50 new incl. 9 preview smoke entries); rules tests (`npm test`, Java 21) 247 passing, 0 failing (237 before; 10 new incl. the host reading / editing / deleting a record after the meeting doc was deleted while another Admin and a Member still can't). Emulator only.
+- Tests: results of the 2026-11-28 run in this repo: `flutter analyze` 0 issues; `flutter test` 618 passed, 2 skipped (the known Project Detail preview issue + the on-demand screenshot script), 0 failed (568 before; 50 new incl. 9 preview smoke entries); rules tests (`npm test`, Java 21) 247 passing, 0 failing (237 before). Emulator only.
 - **Deploy (you run it):** `firebase deploy --only firestore:rules` (no index change).
 
 **Known limitations**
 - An Admin's Monthly leave covers only the requests they're an approver on (the leave rules), not everyone's leave.
 - Team members is sorted by name (not Admins first) because of paging.
-- Meeting transcripts are entered by hand (no audio, no automatic transcription, no file import); text only.
 - Change password isn't available for Google-only accounts (shown disabled with the reason).
 - The old `/leader/team` page is unlinked (route kept).
 
@@ -603,7 +606,7 @@ Bugs found in files that existed before the add-only rule. They aren't fixed her
 | Team members (all users, pills, On leave, search) | Done |
 | Monthly leave (Admin / Member, month switch, per person) | Done |
 | Change password | Done |
-| Meeting records (list, record screen, detail shortcut) + rules + tests | Done |
+| Meeting records | Removed 2026-12-08 (with recording) |
 | Dev preview entries (both roles) | Done |
 | Deploy rules | **You** (`firebase deploy --only firestore:rules`) |
 
@@ -696,7 +699,6 @@ Meetings could only be scheduled, with an optional external link. Now a meeting 
   - "Ask to mute" sends `mute-request` to one person.
   - Clients obey only messages from the organizer; it's a request, and a modified client could ignore it.
   - The host's first join stamps `startedAt`.
-  - The meeting-record shortcut on ended meetings is unchanged.
 - **Screen awake:** no plugin. `ScreenAwake` uses a `protrack/screen_awake` method channel (`MainActivity`, `FLAG_KEEP_SCREEN_ON`) on Android and `navigator.wakeLock` on web via `dart:js_interop`. Failures are ignored.
 - **Android:**
   - Manifest permissions: INTERNET, CAMERA, RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, ACCESS / CHANGE_NETWORK_STATE, BLUETOOTH (≤ 30), BLUETOOTH_ADMIN (≤ 30), BLUETOOTH_CONNECT.
@@ -727,7 +729,7 @@ Meetings could only be scheduled, with an optional external link. Now a meeting 
 - **Known limits:**
   - Host moderation is client-side.
   - Screen share is web only.
-  - Record button: records the call's audio through the free recorder on the host's laptop (see "Audio recording of in-app meetings" below).
+  - No recording (removed 2026-12-08, see "Meeting recording removed").
   - The dev token provider is for development only.
 
 ## Meetings: cancel = delete + "New" speed-dial (spec given 2026-12-02; implemented directly)
@@ -737,7 +739,7 @@ Meetings could only be scheduled, with an optional external link. Now a meeting 
   - **What it does:** `MeetingRepository.cancel` deletes `meetings/{mid}` and, in the same transaction, writes one `meeting_cancelled_<mid>_<uid>` per participant, never the organizer. The payloads come from `meetingCancelWrites`.
   - **Self-contained notices:** they carry `meetingTitle` and `meetingStartAt` (all meeting notices now do), so they render without the meeting.
   - After success the detail screen closes, with the SnackBar "“Title” was deleted. Participants were notified."
-- **Nothing "Cancelled" in the UI:** `MeetingCancelledPill`, the strike-through, the "Meeting cancelled" join hint, the "This meeting was cancelled." note and the records "Cancelled" badge are gone. Records can be added only to ended meetings (app + rules).
+- **Nothing "Cancelled" in the UI:** `MeetingCancelledPill`, the strike-through, the "Meeting cancelled" join hint, the "This meeting was cancelled." note are gone.
 - **Old data:**
   - Docs saved as `status: cancelled` are filtered in one place: `visibleMeetings` / `visibleMeeting` in `meetings_providers.dart`, used by `myMeetingsProvider` and `meetingProvider`. Lists, calendar markers, detail, records, call and next-meeting all read through those.
   - `Meeting` still parses the status.
@@ -754,12 +756,10 @@ Meetings could only be scheduled, with an optional external link. Now a meeting 
     - checks the pre-delete doc via `get()`: organizer, project, recipient in `participantIds`, `meetingTitle == title`, `meetingStartAt == startAt`;
     - plus `!existsAfter(meeting)` and the fixed id.
   - The whitelist gains `meetingTitle` / `meetingStartAt`, allowed on meeting types only.
-  - Meeting-record create drops the cancelled branch.
   - Tests in `meetings.test.js`:
     - the date fixtures are now next year;
     - the cancel cases were rewritten as delete batches;
     - a new "cancel = delete" group: upcoming delete + notices accepted; participant / other Admin refused; started / ongoing / past / host-joined refused; non-participant and organizer notices refused; notice without the delete refused; bad snapshot or id refused.
-  - `meeting_records.test.js`: a cancelled meeting no longer gets a record.
 - **"New" speed-dial (Meet tab, Admins leading an active project; Members get nothing):**
   - `SpeedDialFab` in `core/widgets/speed_dial_fab.dart` replaces the two stacked FABs.
   - Behaviour:
@@ -777,119 +777,12 @@ Meetings could only be scheduled, with an optional external link. Now a meeting 
     - old docs hidden + clean-up; deep link to a deleted meeting;
     - cancelled notice tap; scheduled notice for a deleted meeting;
     - speed-dial open / close (x, scrim, back), both options, Members, no overflow.
-  - Adjusted existing tests, all because cancelled meetings are now hidden, deleted, or have no record or link target:
+  - Adjusted existing tests, all because cancelled meetings are now hidden, deleted, or have no link target:
     - list counts / pills;
     - the organizer cancel test;
     - the Meet tab tests (they open the speed-dial now);
     - the fake repository cancel tests (now with a fixed clock);
     - the notification-target test;
-    - the meeting-records list / cancelled-record tests;
-    - `canAddRecord`.
-
-## Live transcription removed → Record placeholder (spec given 2026-12-06; implemented directly, no plan step)
-
-Live transcription was removed (accuracy too low); audio recording is planned next.
-
-- **Removed:**
-  - The engine, flow and UI: `meeting_transcription.dart`, `transcription_engine.dart`, `speech_to_text_engine.dart`, `transcript.dart`, `call_transcription.dart`, `transcribed_live_badge.dart`, `FakeTranscriptionEngine`, and their 2 test files.
-  - The `speech_to_text` dependency and the Android `<queries>` RecognitionService entry. `RECORD_AUDIO` stays (the call's microphone).
-  - The transcription call signals, the `CallSignal.data` payload and the transcript topic. Only `meetingEnded` / `muteRequest` remain.
-  - In Meeting records: the live badge, languages, "Updates live", the drift banner and line parsing. Type / paste / edit / copy / delete stay.
-  - There was no `server/transcriber/` or `TRANSCRIBER_URL` to remove. `server/livekit-token` is kept.
-- **Record button (host only):**
-  - `fiber_manual_record` icon, key `call-record`.
-  - A tap opens "Recording is coming soon": "Audio recording of meetings will be added in a future update. Nothing is being recorded now." with one OK button.
-  - There is no recording state, indicator or permission.
-  - Structure: `MeetingRecordingController` (`start` / `stop` / `state` / `isAvailable`), `NoopMeetingRecordingController` (not available, always idle) and `meetingRecordingControllerFactoryProvider`. The call screen goes through the provider, so a real recorder can replace the no-op later without UI changes.
-- **Rules (`meetingRecords`):**
-  - The key whitelist is exactly `meetingId`, `organizerId`, `transcript`, `notes`, `createdAt`, `updatedAt`, so `source` / `languages` are refused.
-  - Create is allowed only after the meeting has ended. The in-app pre-start window is gone.
-  - Legacy records may still hold `source` / `languages`. `MeetingRecordRepository.save` deletes both with `FieldValue.delete()` in every update, so those records stay editable.
-- **Tests:**
-  - Rules: the "live transcription" block was replaced by 4 cases (no record before an in-app meeting ends; source / languages refused; legacy record editable only when both fields are deleted; participants / other Admins refused). `npm test`: 285 passing.
-  - Flutter: a new `meeting_record_button_test.dart` with 9 cases (host only; dialog with no controller calls and no room calls; no-op default; an available controller gets start / stop; no overflow at 320 px × 1.3 light / dark; no transcription entries in the preview catalog). Settings / records tests were adjusted. `flutter analyze`: clean. `flutter test`: 851 passing.
-- **Deploy:** `firebase deploy --only firestore:rules`.
-
-## Audio recording of in-app meetings (spec given 2026-12-06; implemented directly, no plan step)
-
-Replaces the Record placeholder. Free tools only: no paid API, hosting or storage, no card.
-
-- **Recorder service (`server/recorder/`, Node, runs on the host's laptop):**
-  - **Stack:** Express 5 + `firebase-admin` + `livekit-server-sdk` + `@livekit/rtc-node` + `ffmpeg-static` (bundled binary) + `cors`.
-  - **Auth:** every endpoint but `/health` verifies the Firebase ID token.
-    - Start / stop: only the meeting's organizer who is an Admin (`users/{uid}.defaultRole == 'leader'`). Start also needs an in-app meeting inside its window (10 min before `startAt` → `endAt` + 30 min).
-    - File / delete: only an Admin who is the recording doc's own `organizerId`.
-  - **Endpoints:**
-    - `POST /recording/start`: idempotent, one per meeting; `MAX_JOBS` (2) → 429.
-    - `POST /recording/stop`.
-    - `GET /recordings/:mid/:rid/file`: `audio/ogg`, Range via `sendFile`, `?download=1`.
-    - `DELETE /recordings/:mid/:rid`: 409 while recording.
-    - `GET /health`.
-    - CORS only for `ALLOWED_ORIGINS`.
-  - **Job:**
-    - Joins the room (name = meeting id) as the hidden, subscribe-only `recorder-bot` (10-min token from the server's own `.env`).
-    - Subscribes to every remote audio track (`AudioStream` at 48 kHz mono).
-    - Mixes them in `mixer.js`: sum + int16 clamp, silence fill, a wall-clock pump every 20 ms with a 200 ms playout delay, at most 1 s buffered per track.
-    - Pipes the mix into ffmpeg: Opus/Ogg, 32 kbps, voip → `recordings/<mid>/<rid>.ogg` (~14 MB/h).
-  - **Auto-stop:**
-    - `MAX_MINUTES` (180);
-    - meeting end + 30 min;
-    - 2 min without humans;
-    - room closed;
-    - SIGINT / SIGTERM (finalized).
-    - A journal (`recordings/.active.json`) marks interrupted jobs Failed / `interrupted` on the next start.
-  - **Metadata (firebase-admin):** `meetingRecords/{mid}/recordings/{rid}` = `{organizerId, meetingId, status recording|ready|failed, startedAt, endedAt, durationSec, sizeBytes, fileName, format 'ogg-opus', errorCode?}`.
-  - **Logs:** ids and error codes only.
-  - **Env:** `LIVEKIT_URL` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`, `GOOGLE_APPLICATION_CREDENTIALS`, `PORT` 8082, `MAX_JOBS`, `MAX_MINUTES`, `RECORDINGS_DIR`, `ALLOWED_ORIGINS`.
-  - **Docs:** README (laptop setup, service-account JSON, LAN IP, disk, why not free hosting) and `.env.example`.
-  - **.gitignore:** adds `server/**/recordings/` and `*.ogg` (`.env`, `node_modules`, service-account JSON were already ignored).
-- **Rules:** `meetingRecords/{mid}/recordings/{rid}`:
-  - `get` / `list` only for an Admin with `resource.data.organizerId == me` (not via the meeting doc, so it survives its deletion);
-  - `create` / `update` / `delete`: `false`;
-  - nothing else changed;
-  - no new index (the app filters `organizerId ==` and sorts locally).
-- **App:**
-  - **Config:** `RECORDER_URL` in `LiveKitConfig` (`recorderUri`, `isRecorderConfigured`) and `livekit.local.example.json`.
-  - **Android:** debug / profile manifests allow cleartext (LAN http); release unchanged.
-  - **Controller:** `MeetingRecordingController` now has states idle / starting / recording / stopping / error, plus `startedAt`, `recordingId`, `error`, and `stop()` returns the id. `RecorderMeetingRecordingController` replaces `NoopMeetingRecordingController` (removed), through `RecorderClient` (an `http.Client`, overridable via `recorderHttpClientProvider`; error kinds: not set up / not reachable / not allowed / too many / still recording / not found / failed).
-  - **Signals:** `CallSignal` carries `data` again, and each type has a topic. `recordingStarted` / `recordingStopped` travel on topic `recording`; the LiveKit controller decodes both topics.
-  - **Call (host):**
-    - Record asks first ("Start recording this meeting? Everyone in the call will be notified."); the button turns red ("Stop recording") while recording.
-    - The host sends `recording-started` to all, and re-sends it to anyone who joins later.
-    - A banner, plus the chip with a timer for everyone.
-    - Stop → "Recording saved to Meeting records" + Open.
-    - "End meeting for everyone" stops automatically; "Leave meeting" asks "Stop recording and leave?".
-    - Errors show a SnackBar with Retry.
-    - Without `RECORDER_URL`: "Recording service is not set up" + Setup steps.
-  - **Call (participants):** the chip + timer, a banner, and the notice "<Host> started recording this meeting's audio." (OK / Leave meeting). Only signals from the organizer count.
-  - **Meeting records:**
-    - The record screen gets a **Recordings** section: a live stream, newest first; date / time, duration, size, Recording… / Ready / Failed.
-    - Play: authenticated download with progress, then the player sheet (play / pause, seek, 1x / 1.5x / 2x).
-    - Download: Downloads / documents folder on Android, browser download on web.
-    - Delete: confirm, then the recorder's `DELETE`.
-    - The "not set up" / "Connect to the laptop that runs the recorder on the same network." notices keep the metadata listed.
-    - The records list shows "N recordings" badges (one small live query per visible row).
-- **New dependencies:**
-  - `audioplayers` ^6.8.1 (MIT): playback with speed.
-  - `path_provider` ^2.1.6: the save folder.
-  - `http` was already there. Web download uses `dart:js_interop` (no package).
-- **New files:**
-  - `meetings/data/`: `recorder_client.dart`, `meeting_recording.dart`, `meeting_recording_repository.dart`, `recording_player.dart`, `recording_file_saver.dart` (+ `_io` / `_web`).
-  - `meetings/presentation/widgets/`: `call_recording.dart`, `recordings_section.dart`, `recording_player_sheet.dart`.
-  - Preview: `fakes/preview_meeting_recording_repository.dart`, `fakes/preview_recorder_server.dart` (the recorder as an in-memory `http.Client` + `OfflineHttpClient`, `PreviewRecordingPlayer`, `PreviewRecordingFileSaver`).
-- **Dev preview:**
-  - Mock recordings on "Sprint retro": ready 12:30 / 5.8 MB, failed, recording.
-  - Catalog: "Call: recording (host)", "Call: Record not set up", "Call: recorder offline", "Call: host is recording (Member)", "Meeting record: recorder offline", and the existing "Meeting record" now shows the Recordings section.
-- **Tests:**
-  - **Node** (`server/recorder`, `npm test`, node:test): 38 passing. Covers the mixer, auth with mocked firebase-admin, job limits / auto-stop / idempotency, metadata + journal, the HTTP API incl. Range / CORS / delete, and a real ffmpeg Ogg/Opus encode.
-  - **Rules:** `meeting_recordings.test.js` (9). `npm test`: 294 passing.
-  - **Flutter:** `meeting_record_button_test.dart` rewritten (21) and new `meeting_recordings_test.dart` (27). `flutter analyze`: clean. `flutter test`: 918 passing.
-- **Known limits:**
-  - The recorder must run on a laptop that stays on, on the same network as the phones; no free host can keep the files.
-  - Release Android builds need cleartext enabled (or https) to reach it.
-  - Playback downloads the whole file first.
-  - Safari can't play Ogg/Opus (use Download).
-  - Participants can't opt out individually; they can leave.
 
 ## Mark as completed / Reopen project (spec given 2026-12-05; implemented directly, no plan step)
 
@@ -1013,7 +906,7 @@ The chips: **All** = the main Home list (Active + Overdue), **Active** = "N acti
   - Admin and Member widget cases: chip counts + "N active" + the Completed box; the Archived chip lists both archived ones; the Completed screen shows the completed ones and no archived or completed + archived one; only-archived → empty Completed screen and no count;
   - Admin "My Projects" chip counts.
 - Adjusted:
-  - `home_screen_test` (a completed fixture; the View record test now expects only completed; a `splitProjects` unit test; the dark box subtitle is now "1 project");
+  - `home_screen_test` (a completed fixture; the "View" (then "View record") test now expects only completed; a `splitProjects` unit test; the dark box subtitle is now "1 project");
   - `project_completion_test` (Completed box counts no longer include the archived project; the Completed screen shows no "Archived" section);
   - `completed_progress_test` (uses `splitProjects`).
 - `flutter analyze`: no issues. `flutter test`: 866 passing, 2 skipped (pre-existing).
@@ -1028,6 +921,291 @@ The chips: **All** = the main Home list (Active + Overdue), **Active** = "N acti
   - `home_screen_test` chip-label test now expects "Archived (1)".
   - `project_split_test` gained 8 cases: "Archived (0)" and "Archived (2)" for Admin and Member (All / Active unchanged); the count follows the All / My Projects toggle; live update on archive / restore; no overflow at 320 px × 1.3, light and dark (the row scrolls to the chip, which fits on screen).
 - `flutter analyze`: no issues. `flutter test`: 874 passing, 2 skipped (pre-existing).
+
+## Member dashboard parity + meeting_started (spec given 2026-12-07; implemented directly, no plan step)
+
+- **Audit (as a Member, dev preview + widget tests) — found and fixed:**
+  - Nav: tabs, indexes (Home 0, My Tasks 1, Chat 2, Meet 3, Profile 4), icons, avatar → `/member/profile`, redirects from `/leader/*` were already right; **added** the Meet tab dot (both roles) via `navDotIndexesProvider` (`lib/navigation/nav_dots.dart`), which also owns the Chat dot now.
+  - Home: Members had **no All / My Projects toggle** → added (Member "My Projects" = projects with a task assigned to me, from `assignedTasksProvider`; `applyMemberScope`). Plain-icon empty state → sticker-style "No projects yet / Your Admin will add you to one.". A garbled character in `projects_overview_screen.dart`'s doc comment fixed. No Create box (already so); Completed box (already completed-only).
+  - Meet tab: no FAB for Members (already); **added** the "Live now" pill and quick Accept / Decline on cards (`RsvpQuickActions`).
+  - Detail: **added** the organizer's avatar, Admin / Member pills (role in the meeting's project) on participants, and the agenda when present. No organizer actions for Members (already).
+  - Call: host-only controls were already host-only; **added** the lobby note and the "Waiting for the host to start" chip for participants who join before the host ("Waiting for others to join" is kept for the host / once the host is in).
+  - Notifications: meeting tiles' subtitle is now the meeting title + start; the empty-state text mentions meetings.
+  - Profile / Settings (Member: Appearance, Monthly leave, Change password, Sign out) and Chat (chips, "+", groups, no 3-dot for Members) were already right; tests now pin the exact Member rows.
+- **Live meeting card** (`LiveMeetingCard`, `live_meetings.dart`): live = `startedAt` set and now ≤ `endAt` + 30 min; about to start = from 10 min before `startAt` until `endAt`, host not in ("Starts in N min" / "Starting now"). Live first, then by start; "+N more" → Meet tab. One-minute tick (`meetingMinuteTickProvider`). The pulse stops when the platform asks for reduced motion (tests use that so `pumpAndSettle` settles: `pumpMeetings(reduceMotion: true)`).
+- **`meeting_started`:** `NotificationType.meetingStarted`; payload builder `meetingStartedNotices` (`meeting_payloads.dart`); written in `MeetingRepository.markStarted(mid, hostName:)`'s transaction (and the preview fake). Tile icon `Icons.video_call`, subtitle "Tap to join now". Tap: `meetingStartedTarget` → `/meeting/:mid/call` if the join window is open, else the detail (the meeting is read once from the repository; `Stream.first` was avoided because it waits on the cancel, which never completes under fake async).
+- **Rules:** `meeting_started` in the notification type / `meetingId` / snapshot whitelists; `meetingStartedNotice` (organizer before and after, `before.inApp`, no `startedAt` before, `getAfter` `startedAt == request.time`, recipient a participant, snapshot = the meeting's, fixed id). 9 new emulator tests (accepted; without the `startedAt` write, by a participant, wrong recipient, external meeting, already started, organizer notified, wrong id / snapshot, another Admin).
+- **Dev preview:** `MockMeetings.clientDemo` (in-app, started by Tariq at 9:46 → "Live now"), Ayesha's `meeting_started` / `meeting_scheduled` / `meeting_cancelled` notices, new Member entries (live meeting detail, lobby with the host not started) and updated notes.
+- **Tests:** `test/meetings/member_meetings_test.dart` (34: live logic, payload + ids, `markStarted` batch, tap targets, nav dots, Home card appear / disappear / "+1 more" / Admin Start / Rejoin, Meet tab FAB / pills / window / RSVP, detail, call waiting / no host controls / host ended / host start notifies, all four notice tiles + navigation, 320 px × 1.3 light / dark); `navigation_test` (+2: Member bar parity, redirects); `admin_navigation_test` (Member settings rows). Three existing assertions updated to the new behavior (Member toggle, empty-state text, waiting-for-host chip).
+- **Not included:** push notifications (need a server); notifications stay in-app (bell, center, tab dots, Live meeting card).
+- Results: `flutter analyze` no issues; `flutter test` 956 passing, 2 skipped (pre-existing); `npm test` (firestore-tests) 303 passing. Deploy the rules: `firebase deploy --only firestore:rules`.
+
+## Global Search (spec given 2026-12-08; implemented directly, no plan step)
+
+**What:** the app bar magnifier (both dashboards and the dev preview) opens `/search` (top-level route, both roles, `CustomTransitionPage` fade; the "Search arrives in a later phase" snackbar is gone). Back (arrow or system) pops to the tab you came from, its state intact (tabs are an `indexedStack`).
+
+**Design: client-side, no backend change.** Search runs over what the app already loads through the same providers as the rest of the UI, so it only ever sees what the rules let this user read; a Member can't find a project / task of a project they aren't in. **No Firestore rules or index changes were needed**: every read is an existing query (`myProjectsProvider`, `projectTasksProvider` via `teamTasksProvider`, `myMeetingsProvider`, `myConversationsProvider`, `userProfilesProvider` `whereIn` lookups, and the New chat directory search: `users` ordered by `name` / `emailLower`, prefix, `limit 30`).
+
+- **Files:** `features/search/application/` — `search_text.dart` (normalizer with an index map, `matchRank`, `highlightRanges`), `search_engine.dart` (kinds, filters, presets, `rankCandidates` / `compareHits`, `groupResults` with the 5-per-section cap and people cap 30, `addRecentSearch`), `search_candidates.dart` (rows from projects / tasks / meetings / chats / people, preset predicates), `search_providers.dart` (`searchRequestProvider`, `peopleDirectoryProvider` (2+ chars, no retry, 15 s timeout), `searchResultsProvider`, `retrySearchSource`), `recent_searches.dart` (`RecentSearchStore` + shared_preferences, per uid). `presentation/` — `search_paths.dart` (`searchPath`, `searchRoute()`, `?q=` starts with a query), `search_screen.dart`, `widgets/search_empty_view.dart`, `search_results_view.dart` (`searchResultPath`), `search_result_rows.dart`, `search_highlight.dart`. Shared: `core/widgets/home_filter_chip.dart` (the Home chip, extracted from `ProjectFilterChips`, which now uses it). Theme: `SearchColors`.
+- **Matching:** case-insensitive, trimmed, Latin accents and Urdu / Arabic harakat + tatweel ignored, Arabic yeh / kaf folded to the Urdu forms; every query word must match a field (substring). **Ranking:** title prefix, title word prefix, title substring, other field; then newest (projects / tasks: created, meetings: start, chats: last message), then title, then id (stable for any input order). Highlights map back to the original text (accents / diacritics included).
+- **Rows** (flat, like the chat rows): Project (status pill incl. Overdue, PRJ code, progress via `ref.projectProgress`), Task (project name, status, "Due …" or Overdue, assignee avatars), Person (photo, name / "(You)", email, Admin / Member pill, On leave; Admins get a chat icon), Meeting (when · project, Live now / Starting soon / In ProTrack), Chat (avatar / group, preview, relative time, unread badge).
+- **Quick searches:** Overdue tasks (`isTaskOverdue`), Meetings today (`isMeetingToday`), My projects (every project I belong to, archived excluded).
+- **States:** a spinner only while a source loads and nothing is found yet; each failed source shows "Couldn't search …" + Retry (others still show; no auto-retry); "No results for '…'" with a hint.
+- **Known limits:** message history isn't searched (not indexed; only each chat's last-message preview); people beyond the known ones come from the directory's prefix query (name / email start, 30 each), so a match in the middle of someone's name is only found if they are already known; tasks of completed / archived projects aren't searched (`teamTasksProvider` covers live projects); everything is in memory, which is fine at this app's scale.
+- **Also fixed:** the app bar title ("ProTrack" beside the logo) overflowed by 93 px at 320 px × 1.3 (found by the new layout tests); it now scales down instead.
+- **Dev preview:** "Search (empty)" and "Search (results)" (`/search?q=design`) for Admin and Member; the smoke test compares paths without the query.
+- **Tests:** `test/search/search_logic_test.dart` (18: normalizer incl. Urdu, `matchRank`, highlights, ranking order / determinism, grouping caps, recent searches per user / max 8 / dedupe / remove / clear) and `search_screen_test.dart` (17, on the dev preview app: the icon opens Search for both roles (focused, back returns), sections with counts and highlighted titles, chips + Show all, no results, a source error + Retry, a Member can't find Cloud Migration / its task while the Admin can, every result type's route for Admin and Member (people: profile vs chat; chat icon Admin only), recents saved and re-run and cleared, a quick search, 320 px × 1.3 light / dark × both roles, 720 px centering). Results: `flutter analyze` no issues; `flutter test` 1029 passing, 2 skipped (pre-existing).
+
+## App icon and name (2026-12-08)
+
+The icon shown outside the app (Android launcher, web favicon / PWA icons) is now the ProTrack "P" mark, and the app is named **ProTrack** on Android and the web.
+
+- **Source:** `assets/Logo.png` is 1536×1024 (not square), transparent, with the mark at x 492–1050 / y 147–682 above a faint embedded wordmark that is unreadable at icon size. It is **not modified**; `AppLogo` keeps using it.
+- **Derived files**, made by `tool/generate_app_icon.dart` (a local Dart script using the existing `image` package; no online tools):
+  - `assets/icon/icon.png`: 1024×1024, opaque navy `#27374D` with the mark centred at 66 % of the canvas, which stays inside the 80 % maskable safe zone. Used for the legacy launcher icon and the web icons.
+  - `assets/icon/icon_foreground.png`: 1024×1024, transparent, with the mark at 60 %. Used as the Android adaptive-icon foreground.
+- **Background color: navy `#27374D`.** The mark is light blue-grey with dark inner shapes, so it reads clearly on navy and matches the app's chrome. On the off-white `#F6F3EE` the light P would wash out.
+- **Generator:** `flutter_launcher_icons` ^0.14.4 (dev dependency; free, open source), configured in `pubspec.yaml`: `android: true`, `ios: false`, `min_sdk_android: 21`, adaptive background `#27374D` with the foreground above, and web `generate: true` with background / theme `#27374D`. The tool's default 16 % foreground inset is turned off (`adaptive_icon_foreground_inset: 0`) because the foreground already has its padding.
+- **Generated files:**
+  - `android/app/src/main/res/mipmap-*/ic_launcher.png` and `drawable-*/ic_launcher_foreground.png`;
+  - `mipmap-anydpi-v26/ic_launcher.xml` and `values/colors.xml` (`ic_launcher_background`);
+  - `web/favicon.png` and `web/icons/Icon-{192,512}.png` plus their maskable versions.
+- **Names and metadata:**
+  - `AndroidManifest.xml`: `android:label="ProTrack"` (it already uses `@mipmap/ic_launcher`);
+  - `web/index.html`: title, apple-mobile-web-app-title, a "ProTrack - team project management" description and `theme-color`;
+  - `web/manifest.json`: name / short_name "ProTrack", the same description, `#27374D` colors.
+- **To regenerate:**
+  1. If `Logo.png` changes, update the mark bounds in `tool/generate_app_icon.dart`, then run `dart run tool/generate_app_icon.dart`.
+  2. Run `dart run flutter_launcher_icons`.
+- iOS isn't set up (not a target yet).
+
+## Fix: Meet tab "New" button missing for Admins (2026-12-08)
+
+- **Cause:** `MeetTabScreen` built the speed-dial only when `ledProjectsProvider` (active projects I lead) was non-empty. An Admin whose projects were all completed, archived or deleted (common since "Mark as completed" and project delete) lost the button on both tabs. The layout was fine: the Meet tab's own Scaffold sits above the shell's NavigationBar, with no `extendBody` and the list padded 104 px at the bottom.
+- **Fix:** the button now depends on the Admin role only (`adminView && isAdminSessionProvider`). Instant meeting and Schedule meeting already show "No projects you lead" when there is no active project to pick. Members still get no button.
+- **Tests:**
+  - `test/meetings/meet_new_button_test.dart` (8), inside the real `AdaptiveShell`:
+    - Upcoming, Past and the empty state;
+    - an Admin with only completed / archived projects;
+    - both options open;
+    - a Member sees nothing;
+    - the button is above the NavigationBar, bottom-right;
+    - the list bottom padding is at least the button height + 16;
+    - 320 px × 1.3 in light and dark.
+  - The meetings test harness now sets `isAdminSessionProvider` for `admin` / `admin2`.
+  - The old "no Schedule without an active project" test now expects the button.
+
+## Meeting recording removed (2026-12-08)
+
+The meeting recording feature was removed completely. It needed a recorder service running on the host's own laptop (same network as the phones, laptop kept on), which isn't suitable for a shared APK. Calls are not recorded. Transcription (live, and the typed / pasted transcript + notes) had already been removed earlier for accuracy reasons; the earlier "Record placeholder", "Audio recording of in-app meetings" and "Meeting records simplified" sections are gone with it.
+
+**Kept, unchanged:** in-app LiveKit meetings (instant and scheduled meetings, lobby, join, mic / camera / switch camera / screen share, participants sheet, Ask to mute, End meeting for everyone, waiting for the host), the Meet tab with Upcoming / Past and the "New" speed-dial, meeting notifications (incl. `meeting_started`), the Live meeting card and tab dot, `server/livekit-token/`, and the `RECORD_AUDIO` (microphone) permission.
+
+**Removed**
+- **Call screen:** the host's Record button (`call-record`), the "Recording" chip + timer, the banner, the participants' notice, the start / stop / "Stop recording and leave?" dialogs and "Recording service is not set up" + Setup steps. `CallControls` lost `onRecord` / `recording` / `recordingBusy`; `CallSignalType` lost `recordingStarted` / `recordingStopped` and the `recording` topic (only topic `protrack` remains); `MeetingCallScreen` lost `autoRecord`.
+- **Meeting records:** Profile → Settings "Meeting records" row, the routes `/leader/meeting-records[/:meetingId]` (`meetingRecordsPath` / `meetingRecordPath`), the list and record screens, the recordings section, the player sheet, and the meeting detail's "Meeting record" shortcut.
+- **Code (`lib/features/meetings/`):** `application/meeting_records_providers.dart`; `data/meeting_recording.dart`, `meeting_recording_controller.dart`, `meeting_recording_repository.dart`, `recorder_client.dart`, `recording_file_saver*.dart` (3), `recording_player.dart`; `presentation/meeting_record_screen.dart`, `meeting_records_screen.dart`, `widgets/call_recording.dart`, `recording_player_sheet.dart`, `recordings_section.dart`; the recorder providers in `meeting_call_providers.dart`; `RECORDER_URL` / `recorderUri` / `isRecorderConfigured` in `LiveKitConfig`.
+- **Dev preview:** `fakes/preview_meeting_recording_repository.dart`, `fakes/preview_recorder_server.dart`, `mock/mock_meeting_records.dart`, the recorder overrides, the Meeting records / recording catalog entries and preview routes.
+- **Packages:** `audioplayers`, `path_provider` (`flutter pub get` run). `http` stays (the token server client).
+- **Backend:** the whole `server/recorder/` folder (including its local `.env` and service-account key file). `.gitignore` no longer lists `recordings/` / `*.ogg` (the `.env` / service-account ignore lines stay). `RECORDER_URL` removed from `livekit.local.example.json`. The debug / profile `AndroidManifest.xml` cleartext entries (added only for the LAN recorder) are gone.
+- **Firestore:** the `meetingRecords/{meetingId}` block and its `recordings` subcollection rules (incl. `isAdminUser`). Old documents are now denied by the catch-all rule. No index was recording-only. Deleted `firestore-tests/test/meeting_records.test.js` and `meeting_recordings.test.js`.
+- **Tests:** deleted `meeting_record_button_test.dart`, `meeting_recordings_test.dart`, `test/settings/meeting_records_test.dart`; the meeting test harness lost its recorder / recordings / player parameters; the settings list, navigation and settings-logic tests no longer expect Meeting records. New: the host's call has no Record button, chip or recording text (`meeting_call_screens_test.dart`), and the Admin settings list has no Meeting records row (`admin_navigation_test.dart`).
+
+**Deploy (you run it):** `firebase deploy --only firestore:rules`. Remove `RECORDER_URL` from your own `livekit.local.json` if it's there.
+
+## Project delete: any project, with all its tasks (2026-12-08)
+
+An Admin can now delete any project they lead at any time, in any state (active, overdue, completed, archived), even with open tasks.
+
+**Why it failed before (root causes)**
+1. **UI:** `ProjectDangerZone` checked `hasTasks` first and showed "Can't delete this project". It was also the only entry point, on the edit form, which completed and archived projects can't open.
+2. **Repository:** `ProjectRepository.delete` threw `ProjectHasTasksException` when tasks existed.
+3. **Rules:** task delete required an active project, comment delete too, and history delete was `false`. So even a manual cascade was refused for completed/archived projects and for any history. A `get` of a deleted project was a permission error, not "missing".
+4. **Fakes:** the preview and test fakes copied the has-tasks refusal.
+
+**Behaviour now**
+- **Who:** a `leader` of that project whose account is an Admin (`users/{uid}.defaultRole == "leader"`), in the UI (`canDeleteProject` = `ProjectPermissions.canDelete` && `isAdminSessionProvider`) and in the rules (`isAdminAccount()`). Members never see it. A Member account that leads a project doesn't see it either, and its delete is refused.
+- **Where:**
+  - the Home card "..." menu, under every chip: active, overdue, archived;
+  - the Completed projects screen cards (even though they're otherwise read-only);
+  - the project detail "..." menu;
+  - the edit form's danger zone.
+  Each entry is a red "Delete project", shown last.
+- **Dialog** (`DeleteProjectDialog`, `delete_project_dialog.dart`):
+  - "Delete project?", the project name, then "This will permanently delete the project and its 12 tasks (5 not completed). This cannot be undone." The counts come live from `projectTasksProvider`. The text adapts: singular for one task, "all completed" when nothing is open, no task clause for 0, and "and all its tasks" while loading.
+  - Buttons: Cancel and a red Delete (`colorScheme.error` / `onError`).
+  - While deleting: a progress bar (batches done / total) and "Deleting…". Both buttons are disabled and back / outside taps are blocked, so a second tap can't start a second delete.
+  - On failure: the reason in red inside the dialog, and Delete works again (retry).
+  - On success: the dialog closes with '"Name" deleted'. The detail screen and the edit form go to Home.
+- **Cascade** (`project_delete.dart`, `cascadeDeleteProject`, used by `ProjectRepository.delete`):
+  - It reads the task ids, then each task's `comments` and `history`, 10 tasks at a time.
+  - It commits batches of at most 400 deletes in this order: every comment and history doc, then the tasks, then the project doc alone, last.
+  - A failure part-way leaves the project in place (still listed, still deletable). Repeating re-reads what's left and finishes. The error then adds "Some tasks were already removed; tap Delete again to finish."
+- **Errors** (`projectDeleteErrorMessage`):
+  - permission → "You don't have permission to delete this project. Only its Admin can."
+  - offline / timeout → "No connection to the server…"
+  - not-found → "already deleted"
+  - otherwise "Couldn't delete the project. Please try again."
+  Never silent, never an endless spinner.
+
+**Related data (decisions)**
+- **Meetings: kept** (the safest choice; nothing is lost). Meeting cards, calendar tiles and the detail show the project as **"Project unavailable"** (`projectLabel` / `unavailableProjectName`, only once the project list has loaded). The organizer can still cancel an upcoming one: `MeetingRepository.cancel` reads the project in the transaction and, if it's gone, deletes the meeting **without** notices (the notice rules need the project). RSVP and edit of such a meeting are refused by the rules (they check the project), shown by the existing error snackbars. Joining an in-app call still works.
+- **Notifications:** a notice of a deleted project shows "Project unavailable" as its subtitle. Opening it shows the screens' "Project not found" / "Project deleted" states.
+- **Open screens of other users:**
+  - Home and Member Home: the project leaves the live `memberIds` query, and chips, "N active" and the Completed box update.
+  - My Tasks: drops tasks of unknown projects (`myTasksProvider`).
+  - Project detail: "Project not found".
+  - Task detail and task activity: a calm "Project deleted" before any error, so no red error and no spinner. To make this possible, a `get` of a missing project is now allowed to any signed-in user (like meetings), so listeners see "missing" instead of permission-denied.
+- **Chat and leave:** neither of them read the project, so nothing breaks. Leave decisions through a deleted project are no longer possible (another project the approver leads still works). Chat groups aren't tied to projects.
+
+**Rules** (`firestore.rules`)
+- `projects`: `allow get: if isProjectMember() || (signedIn() && resource == null)`; `allow delete: if isProjectLeader() && isAdminAccount()`.
+- `tasks`: delete `isLeader() && (projectActive() || cascadeDelete())`. `cascadeDelete()` = `isLeader() && isAdminAccount()`.
+- `comments`: delete also allowed via `cascadeDelete()`.
+- `history`: `update: false`, `delete: cascadeDelete()`.
+- Each batch reads only the project and my users doc (cached), so 400-delete batches fit the access-call limit.
+- Nothing else changed: leave and chat rules are untouched, and a project leader on a Member account can still delete a task of an active project as before.
+
+**Tests**
+- `firestore-tests/test/project_delete.test.js`, with 140 tasks plus their comments and history:
+  - full 400-op batches, then the project doc;
+  - a retry after a partial delete;
+  - archived and completed projects;
+  - refusals: a Member-account leader (cascade and project), Members, non-members, signed out;
+  - a mixed batch touching another project fails;
+  - history stays immutable;
+  - a deleted project reads as missing.
+- `test/projects/project_delete_test.dart` (23):
+  - plan order and 400-chunking;
+  - retry after a partial failure, `deletedSome`;
+  - error mapping and dialog text;
+  - Home / Archived / Completed entry points;
+  - Admin-only visibility (Member, Member-account leader, Admin as a project Member);
+  - progress and double-tap block, error + retry;
+  - no overflow at 320 px × 1.3 in light and dark, with error colors from the theme;
+  - the preview fake (cascade, permission-denied);
+  - `projectLabel`;
+  - the task detail's "Project deleted".
+- `project_form_test.dart`: the has-tasks test was replaced.
+
+**Preview:** `PreviewProjectRepository.delete` runs the same `cascadeDeleteProject` through a preview store. It removes tasks (`PreviewTaskRepository.removeTask`) and their comments and history (`PreviewTaskActivityRepository.removeChild`), and refuses like the rules (permission-denied unless the signed-in user leads the project with an Admin account). The preview meeting fake's cancel skips notices for a deleted project. The dialog opens from the preview Home / detail menus.
+
+**Deploy:** `firebase deploy --only firestore:rules`.
+
+## Chat: "Delete chat" for me only (2026-12-08)
+
+WhatsApp-style "delete chat for me": deleting removes the chat from **my** list and hides **my** view of its history. The other person (or the group's members) keep their copy, and no message document is deleted. A newer message (theirs or mine) brings the chat back, showing only messages newer than my deletion. Works for 1:1 chats, the self chat and groups, and resets my unread count to 0.
+
+**Data model:** `conversations/{cid}.clearedAt` — an optional map `{uid: Timestamp}`, each member writing only their own key.
+- **Hidden:** while `lastMessageAt <= clearedAt[me]`.
+- **Messages shown:** only those with `createdAt > clearedAt[me]`, via `where('createdAt', isGreaterThan:)` on the field the query is already ordered by. **No composite index needed**, so `firestore.indexes.json` is unchanged.
+
+**Rules (`firestore.rules`):** the member-only `update` gains three branches; nothing else is relaxed.
+- `clearUpdate` (DM and self chat):
+  - only `clearedAt` and `unreadCounts` change;
+  - `clearedAt`: only my own key, `== request.time`;
+  - `unreadCounts`: only my own key, set to 0.
+- `groupClearUpdate` (group):
+  - only `clearedAt` and `readCount` change;
+  - my `clearedAt == request.time`;
+  - my `readCount == before.messageCount`, so my unread becomes 0.
+- `restoreUpdate` (Undo, every kind): only `clearedAt` changes, and only my own key, which is removed.
+- **Unchanged:**
+  - `clearedAt` isn't in any create whitelist, so a new chat can't carry it;
+  - send and read updates are untouched and still pass when `clearedAt` is on the doc, because `diff()` only sees the keys that changed;
+  - messages stay immutable;
+  - conversation delete stays `false`.
+
+**Undo: implemented.** It's safe to allow because it can only remove my own key, which only changes my own view. Undo doesn't restore my old unread count; it stays 0.
+
+**App:**
+- **Payloads (pure, unit-tested):** `clearChatUpdate`, `groupClearChatUpdate`, `restoreChatUpdate` and `clearUpdateFor` in `chat_payloads.dart`.
+- **`ChatRepository.clearChats(cids, me)`:** one transaction per chunk of up to 20 chats (`clearChunkSize`). A group's `messageCount` is read inside the transaction. Missing chats are skipped. The clear rules make no access calls, so the 20-call budget is never reached.
+- **`restoreChats`:** batches that delete my own `clearedAt` key.
+- **Model:** `Conversation.clearedAt`; a `null` value means the server timestamp is still pending, which already hides the chat. Helpers: `isHiddenFor`, `isClearPendingFor` and `visibleConversations`.
+- **Providers:** `myConversationsProvider` filters out hidden chats in one place, so the list, the Unread / Groups chips and counts, the Chat tab dot and the Search "Chats" section all ignore deleted chats. `chatMessagesProvider` applies the cut-off (and shows nothing while it's pending).
+- **UI:**
+  - long-press a row for selection mode (`chatSelectionProvider`): the header shows close (x), "N selected" and a red trash;
+  - taps toggle rows; selected rows get a `secondary` 14 % wash and a check badge on the avatar, with `Semantics(selected:)`;
+  - the chips still filter and the selection is kept across them; the "+" hides; back leaves the selection;
+  - each conversation's app bar has a 3-dot "Delete chat" (`ChatMenu`), which returns to the list after deleting;
+  - **dialog:** "Delete N chat(s)?" and "Messages are removed from your list only. The other person keeps their copy." Groups say "The other members keep their copy."; the self chat alone gets just the first sentence. Buttons: Cancel and a red Delete;
+  - then "Chat deleted" / "N chats deleted" with Undo; a failure shows "Couldn't delete. Try again.";
+  - reopening a deleted DM from New chat shows "Say hello" until a new message arrives.
+- **Dev preview:**
+  - the fake mirrors the rules, including refusals and `clearError`;
+  - mock Tariq ↔ Zain is deleted by Tariq (hidden from him; Zain keeps it);
+  - new catalog entries "Chat: selecting" and "Chat: delete confirm" (`/preview/chat-select[?confirm=1]`).
+
+**Limitations:**
+- No "Delete for everyone".
+- History older than my deletion stays hidden from me for good (unless I tap Undo straight away).
+- The other side keeps every message.
+- Hiding is a **view rule, not a security boundary**: members can still read every message of a conversation they're in.
+- Leaving a group or removing members is still out of scope.
+
+**Tests:**
+- `test/chat/chat_clear_test.dart` (20): payloads, visibility (`lastMessageAt` vs `clearedAt`, pending, reappears, history cut-off), the fake's refusals and Undo, and the provider / unread-dot / filter / Search exclusion.
+- `test/chat/chat_delete_screens_test.dart` (19):
+  - long-press, multi-select, back, chips;
+  - Cancel / Delete / Undo / failure, group and self text, reappearing;
+  - the conversation 3-dot (1:1 and group), "Say hello" after a deletion;
+  - Member parity, and no overflow at 320 px × 1.3 in light / dark.
+- `search_screen_test`: deleted chats aren't found.
+- `firestore-tests/test/chat_clear.test.js` (25):
+  - accepted: a member clears DM / self / group, several in one batch;
+  - refused: someone else's key, a time other than `request.time`, extra fields, a wrong unread / readCount value, the wrong shape for the kind, a non-member, signed out, `clearedAt` on create;
+  - Undo: own key only;
+  - sending and reading still work after a clear;
+  - delete and message edits are still refused.
+
+**Deploy:** rules only — `firebase deploy --only firestore:rules`.
+
+**Manual check:** with two accounts, A deletes a DM; B still sees it. B sends a message: it reappears for A with only the new message. Also try a group and the self chat, and Undo.
+
+## Home: Completed box button "View" (2026-12-08)
+
+The Completed projects box's button reads **"View"** (chevron kept) instead of "View record", on both dashboards, light and dark.
+
+- **Smaller button:** 16 px of side padding in all (10 left, 6 right beside the chevron), min height 44. Same tokens and shadow (navy fill in light, sky in dark, `HomeColors.completed`).
+- **More room for the title:** at normal phone widths "Completed projects" now fits on one line.
+- **Always on the title's row:** new `HomeBox.keepTrailingInline`. The button stays beside the text at every width, the title wraps to two lines when tight, and if one word alone can't fit (tiny screens, large text) the title scales down slightly instead of being cut. The Create box is unchanged: its button still moves under the text when the title can't fit in two lines.
+- **Accessibility:** a tooltip plus a screen-reader label, both "View completed projects".
+- **Unchanged:** the widget key stays `home-view-record` (internal), so links and tests keep working.
+- **Tests (`home_screen_test`):**
+  - label, chevron, tooltip and semantics;
+  - 16 px padding, height ≥ 44, and width = label + chevron + padding;
+  - the title stays on one line when there's room;
+  - at 320 px × 1.3 in light / dark, for Admin and Member: no overflow, and the button stays on the title row inside the box;
+  - the 320 px × 1.5 test now expects only the Create button below its text.
+- **Manual check:** Home on a phone, both themes and roles. The button reads "View", and a screen reader announces "View completed projects".
+
+## Chat tab: colored filter chips (2026-12-08)
+
+The All / Unread / Groups chips on the Chat tab are now colored in the Home box families, through a new theme extension.
+
+- **Tokens:** `ChatColors` in `lib/app/theme.dart` (`theme.chatColors`, raw values in `AppPalette`). Each chip is a `ChatChipColors` (`background`, `border`, `foreground`, `selectedBackground`, `onSelected`), with `chipBorderWidth` 1.2. New palette entries: `skyBorder55`, `mintBorder55`, `yellowBorder55` (`0x8C…`) and `onYellowLight` `#3A2D00`.
+
+| Chip | Theme | Unselected (fill / border / text) | Selected (fill + text) |
+|---|---|---|---|
+| All (sky) | light | `#DCEFFC` / `#3B8FC4` / `#1F5F8F` | `#3B8FC4` + white |
+| All (sky) | dark | `#12243A` / sky 55 % / `#5BB8F0` | `#5BB8F0` + `#06223A` |
+| Unread (mint) | light | `#D8F5EA` / `#2FA37F` / `#157A5A` | `#2FA37F` + white |
+| Unread (mint) | dark | `#11271F` / mint 55 % / `#4CD6A8` | `#4CD6A8` + `#06261B` |
+| Groups (butter) | light | `#FFF3C4` / `#D9A81E` / `#8A6A00` | `#FFC93C` + `#3A2D00` |
+| Groups (butter) | dark | `#2B2112` / yellow 55 % / `#FFC93C` | `#FFC93C` + `#1A1405` |
+
+- **Widget:** `ChatFilterChip` (`features/chat/presentation/widgets/chat_filter_chip.dart`).
+  - A pill (min height 36, 12 px side padding) with the icon (`chat_bubble_outline` / `mark_chat_unread_outlined` / `groups_outlined`) and a bold label.
+  - When selected it gets the `AppShadows.soft` shadow and a small check that grows in before the icon (160 ms).
+- **Counts:** "Unread (n)" / "Groups (n)" use the same `filterConversations` the list uses. Each count is hidden at 0 and while loading; All shows no count.
+- **List (`chats_list_body.dart`):** the chips sit in a horizontally scrolling row (8 px gaps, padding 16 / 8 / 16 / 10, `Clip.none` so the shadow isn't cut).
+- **Unchanged:** single-select behavior and filtering. Admin and Member see the same chips.
+- **Contrast caveat:** white on the light selected sky (`#3B8FC4`, ~3.6:1) and mint (`#2FA37F`, ~3.2:1) is below 4.5:1 for small text. The labels are bold, but darker fills (e.g. `#1F5F8F` / `#157A5A`) would pass if wanted. Every other pair is ≥ 4.5:1.
+- **Tests:**
+  - New `test/chat/chat_filter_chips_test.dart` (15): the tokens (light and dark), per-chip decoration / text / icon / check while selected and unselected in both themes, icons / shape / gaps, counts (shown, hidden at 0, following reads), filtering, and no overflow at 320 px × 1.3 for light / dark × Admin / Member.
+  - `chat_groups_screens_test.dart` now finds the chips by key (`chat-filter-<name>`) and scrolls them into view before tapping, since labels carry counts.
+- **Manual check:** the Chat tab in light and dark, both roles. Tap each chip; the counts change as chats are read.
 
 ## Profile: mock vs. current (your decision; nothing changes until you say so)
 

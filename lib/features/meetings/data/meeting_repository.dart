@@ -190,7 +190,14 @@ class MeetingRepository {
       organizerName: organizerName,
       detail: detail,
     );
+    // The meeting's project may have been deleted (an Admin can delete
+    // any project): notices need it (the rules check both people are in
+    // it), so the meeting is then deleted without them.
+    final project = await tx.get(
+      _firestore.collection('projects').doc(current.projectId),
+    );
     tx.delete(ref);
+    if (!project.exists) return;
     for (final e in writes.notices.entries) {
       tx.set(_notice(e.key), {
         ...e.value,
@@ -229,7 +236,12 @@ class MeetingRepository {
   /// The host's first join of an in-app meeting: sets `startedAt` once
   /// (organizer only, in the rules). Does nothing if it's already set, or
   /// the meeting is gone, cancelled or not in-app.
-  Future<void> markStarted(String meetingId) =>
+  ///
+  /// In the same transaction, each participant but the organizer gets a
+  /// `meeting_started` notice ("`<host>` started `<title>`", fixed id
+  /// `meeting_started_<mid>_<uid>`); the rules accept it only in this
+  /// write.
+  Future<void> markStarted(String meetingId, {required String hostName}) =>
       _firestore.runTransaction((tx) async {
         final ref = _meetings.doc(meetingId);
         final current = _tryParse(await tx.get(ref));
@@ -243,6 +255,15 @@ class MeetingRepository {
           'startedAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
+        for (final e in meetingStartedNotices(
+          current,
+          hostName: hostName,
+        ).entries) {
+          tx.set(_notice(e.key), {
+            ...e.value,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
       });
 
   /// A participant's own reply: only `rsvp.<uid>` (and `updatedAt`)

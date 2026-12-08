@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:team_project_manager/app/theme.dart';
+import 'package:team_project_manager/features/auth/application/session_role_provider.dart';
 import 'package:team_project_manager/features/projects/application/projects_providers.dart';
 import 'package:team_project_manager/features/projects/data/project.dart';
 import 'package:team_project_manager/features/projects/data/project_repository.dart';
@@ -55,6 +56,7 @@ Future<GoRouter> _pumpForm(
         projectRepositoryProvider.overrideWithValue(repo),
         taskRepositoryProvider.overrideWithValue(FakeTaskRepository()),
         currentUidProvider.overrideWithValue(uid),
+        isAdminSessionProvider.overrideWithValue(true),
       ],
       child: MaterialApp.router(
         theme: AppTheme.lightTheme,
@@ -165,20 +167,7 @@ void main() {
     expect(repo.calls, ['setStatus:active']);
   });
 
-  testWidgets('delete is refused while the project has tasks', (tester) async {
-    final repo = FakeProjectRepository([testProject(id: 'abcd1234')])
-      ..withTasks.add('abcd1234');
-    await _pumpForm(
-      tester,
-      repo: repo,
-      location: '/leader/projects/abcd1234/edit',
-    );
-    await _tapVisible(tester, find.text('Delete Project'));
-    expect(find.text("Can't delete this project"), findsOneWidget);
-    expect(repo.calls, isNot(contains('delete')));
-  });
-
-  testWidgets('delete asks for confirmation naming the project and members', (
+  testWidgets('delete asks for confirmation naming the project and tasks', (
     tester,
   ) async {
     final repo = FakeProjectRepository([testProject(id: 'abcd1234')]);
@@ -189,8 +178,9 @@ void main() {
     );
     await _tapVisible(tester, find.text('Delete Project'));
 
-    expect(find.text('Delete "Mobile App Redesign"?'), findsOneWidget);
-    expect(find.textContaining('removes access for 1 member'), findsOneWidget);
+    expect(find.text('Delete project?'), findsOneWidget);
+    expect(find.text('Mobile App Redesign'), findsWidgets);
+    expect(find.textContaining('This cannot be undone.'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
     await tester.pumpAndSettle();

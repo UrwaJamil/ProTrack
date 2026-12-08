@@ -51,22 +51,14 @@ enum CallSignalType {
   meetingEnded('meeting-ended'),
 
   /// The host asks one participant to mute (they mute themselves).
-  muteRequest('mute-request'),
+  muteRequest('mute-request');
 
-  /// The host started the audio recording (topic [recordingSignalTopic];
-  /// data: `by` = host name, `elapsedSec` = seconds already recorded).
-  /// Re-sent to people who join later.
-  recordingStarted('recording-started', topic: recordingSignalTopic),
-
-  /// The host stopped the audio recording.
-  recordingStopped('recording-stopped', topic: recordingSignalTopic);
-
-  const CallSignalType(this.value, {this.topic = callSignalTopic});
+  const CallSignalType(this.value);
 
   final String value;
 
   /// The LiveKit data topic this signal travels on.
-  final String topic;
+  String get topic => callSignalTopic;
 
   static CallSignalType? tryParse(Object? value) {
     for (final t in values) {
@@ -79,11 +71,8 @@ enum CallSignalType {
 /// The data-message topic for [CallSignalType]s.
 const callSignalTopic = 'protrack';
 
-/// The data-message topic for the recording signals.
-const recordingSignalTopic = 'recording';
-
 /// Every topic a [CallSignal] may arrive on.
-const callSignalTopics = {callSignalTopic, recordingSignalTopic};
+const callSignalTopics = {callSignalTopic};
 
 /// A received [CallSignalType] and who sent it (their identity / uid).
 /// Only the organizer's meeting-ended / mute signals are obeyed.
@@ -94,7 +83,7 @@ class CallSignal {
   final CallSignalType type;
   final String from;
 
-  /// Small JSON payload (recording signals only; empty otherwise).
+  /// Small optional JSON payload (empty for today's signals).
   final Map<String, Object?> data;
 
   List<int> encode() => utf8.encode(

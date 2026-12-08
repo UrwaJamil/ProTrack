@@ -1,8 +1,11 @@
 import '../../core/utils/date_format.dart';
 import '../../features/leave/data/leave_repository.dart';
+import '../../features/meetings/application/meeting_timing.dart';
+import '../../features/meetings/data/meeting_payloads.dart';
 import '../../features/notifications/data/notification_payloads.dart';
 import '../../features/tasks/data/task_activity_repository.dart';
 import 'mock_leave.dart';
+import 'mock_meetings.dart';
 import 'mock_people.dart';
 import 'mock_projects.dart';
 import 'mock_tasks.dart';
@@ -94,6 +97,45 @@ abstract final class MockNotifications {
         taskId: 'tok8tokens',
       ),
       const Duration(days: 1, hours: 1),
+      read: true,
+    ),
+    // Ayesha's meeting notices: the host started an in-app call (opens the
+    // lobby), a scheduled one (opens the detail) and a cancelled one (the
+    // meeting is gone; a short message).
+    ...meetingStartedNotices(
+      MockMeetings.byId(MockMeetings.clientDemo),
+      hostName: 'Tariq Khan',
+    ).map((id, data) => MapEntry(id, _at(data, const Duration(minutes: 14)))),
+    meetingScheduledNotificationId(
+      MockMeetings.sprintReview,
+      MockPeople.ayesha,
+    ): _at(
+      meetingNotification(
+        type: meetingScheduledType,
+        recipient: MockPeople.ayesha,
+        organizerUid: MockPeople.tariq,
+        organizerName: 'Tariq Khan',
+        meetingTitle: 'Sprint review',
+        projectId: MockProjects.mobileApp,
+        meetingId: MockMeetings.sprintReview,
+        detail: formatMeetingStart(DateTime(2026, 11, 9, 15)),
+        meetingStartAt: DateTime(2026, 11, 9, 15),
+      ),
+      const Duration(hours: 5),
+    ),
+    meetingCancelledNotificationId('mtg0planning', MockPeople.ayesha): _at(
+      meetingNotification(
+        type: meetingCancelledType,
+        recipient: MockPeople.ayesha,
+        organizerUid: MockPeople.tariq,
+        organizerName: 'Tariq Khan',
+        meetingTitle: 'Roadmap planning',
+        projectId: MockProjects.mobileApp,
+        meetingId: 'mtg0planning',
+        detail: formatMeetingStart(DateTime(2026, 11, 10, 11)),
+        meetingStartAt: DateTime(2026, 11, 10, 11),
+      ),
+      const Duration(hours: 6),
       read: true,
     ),
     leaveNotificationId('ayesha-sick'): _at(

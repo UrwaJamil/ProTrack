@@ -203,7 +203,10 @@ void main() {
       expect(find.byKey(const ValueKey('home-create-box')), findsNothing);
       expect(find.text('Approve requests'), findsNothing);
       expect(find.text('My leaves'), findsOneWidget);
-      expect(find.text('All Projects'), findsNothing); // Admin-only toggle
+      // Same All / My Projects toggle as the Admin's (Member: mine = with
+      // a task assigned to me).
+      expect(find.text('All Projects'), findsOneWidget);
+      expect(find.text('Admin View'), findsNothing);
       expect(_chip('All', 3), findsOneWidget);
       expect(
         _top(tester, find.text('Projects')),
@@ -338,7 +341,7 @@ void main() {
   });
 
   testWidgets(
-    'View record opens Completed projects: only completed ones (no archived, '
+    '"View" opens Completed projects: only completed ones (no archived, '
     'no all-tasks-done active ones), read-only cards that open the project',
     (tester) async {
       await _pump(tester);
@@ -480,7 +483,7 @@ void main() {
       for (final (key, label) in [
         ('home-apply-leave', 'Apply leave'),
         ('home-create-project', 'Create'),
-        ('home-view-record', 'View record'),
+        ('home-view-record', 'View'),
       ]) {
         expect(styleOf(tester, key).backgroundColor!.resolve({}), navy);
         expect(labelColor(tester, key, label), white, reason: key);
@@ -559,7 +562,7 @@ void main() {
         ),
         (
           'home-view-record',
-          'View record',
+          'View',
           const Color(0xFF5BB8F0),
           const Color(0xFF06223A),
         ),
@@ -705,8 +708,8 @@ void main() {
       const l = HomeColors.light;
       expect([
         // (The box borders exist in light too, by design.)
-        l.stickerChip, l.cardBorder, l.countChipBackground,
-        l.toggleTrack, l.toggleSelected, l.chipSelected, l.chipBackground,
+        l.stickerChip, l.cardBorder, l.toggleSelected, l.onToggleSelected,
+        l.chipSelected, l.onChipSelected, l.chipForeground,
         l.chipDanger, l.activePillBackground, l.progressTrack,
         l.dueChipBackground, l.cardMenu, l.navTopBorder, l.navDot,
       ], everyElement(isNull));
@@ -738,7 +741,7 @@ void main() {
         'toggle unselected': (h.toggleUnselected!, h.toggleTrack!),
         'active pill': (h.activePillForeground!, h.activePillBackground!),
         'due chip': (h.dueChipForeground!, h.dueChipBackground!),
-        'count chip': (h.countChipForeground!, h.countChipBackground!),
+        'active chip': (h.activeChipText, h.activeChipBackground),
       };
       for (final MapEntry(key: name, value: (fg, bg)) in pairs.entries) {
         expect(ratio(fg, bg), greaterThanOrEqualTo(4.5), reason: name);
@@ -843,9 +846,7 @@ void main() {
       }
     });
 
-    testWidgets('light keeps its borders (none on boxes / cards)', (
-      tester,
-    ) async {
+    testWidgets('light: cards get the 1 px navy-14 % edge', (tester) async {
       await _pump(tester);
       final shapes = tester
           .widgetList<Material>(find.byType(Material))
@@ -855,7 +856,13 @@ void main() {
             (s) =>
                 s.borderRadius == const BorderRadius.all(Radius.circular(20)),
           );
-      expect(shapes.every((s) => s.side == BorderSide.none), isTrue);
+      expect(shapes, isNotEmpty);
+      expect(
+        shapes.every(
+          (s) => s.side == const BorderSide(color: Color(0x1F27374D)),
+        ),
+        isTrue,
+      );
     });
   });
 
@@ -875,8 +882,8 @@ void main() {
 
     const keys = ['home-leave-banner', 'home-create-box', 'home-completed-box'];
 
-    testWidgets('light: deep-shade 1.2 px borders and two soft navy shadow '
-        'layers on each box', (tester) async {
+    testWidgets('light: deep-shade 1.2 px borders and the two-layer navy '
+        'card shadow on each box', (tester) async {
       await _pump(tester);
       for (final (key, border) in [
         ('home-leave-banner', const Color(0xFFD9A81E)),
@@ -888,21 +895,21 @@ void main() {
         expect(d.borderRadius, BorderRadius.circular(20), reason: key);
         expect(d.boxShadow, const [
           BoxShadow(
-            color: Color(0x1A27374D),
-            blurRadius: 16,
-            offset: Offset(0, 6),
+            color: Color(0x3327374D), // navy 20 %
+            blurRadius: 24,
+            offset: Offset(0, 10),
           ),
           BoxShadow(
-            color: Color(0x0F27374D),
-            blurRadius: 4,
-            offset: Offset(0, 1),
+            color: Color(0x1F27374D), // navy 12 %
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
         ], reason: key);
       }
     });
 
-    testWidgets('dark: black shadow plus a faint glow of each box accent; '
-        'borders unchanged', (tester) async {
+    testWidgets('dark: the two-layer black card shadow plus a faint glow of '
+        'each box accent; borders unchanged', (tester) async {
       await _pump(tester, theme: AppTheme.darkTheme);
       for (final (key, glow, border) in [
         ('home-leave-banner', const Color(0x1FFFC93C), const Color(0xB3FFC93C)),
@@ -917,9 +924,14 @@ void main() {
         expect(d.border, Border.all(color: border, width: 1.2), reason: key);
         expect(d.boxShadow, [
           const BoxShadow(
-            color: Color(0x73000000),
-            blurRadius: 20,
-            offset: Offset(0, 8),
+            color: Color(0x8C000000), // black 55 %
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+          const BoxShadow(
+            color: Color(0x59000000), // black 35 %
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
           BoxShadow(color: glow, blurRadius: 18, offset: const Offset(0, 4)),
         ], reason: key);
@@ -966,6 +978,93 @@ void main() {
     }
   });
 
+  group('Completed box "View" button', () {
+    testWidgets('label "View" + chevron, full label for screen readers '
+        'and the tooltip', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester);
+      final button = find.byKey(const ValueKey('home-view-record'));
+      expect(
+        find.descendant(of: button, matching: find.text('View')),
+        findsOneWidget,
+      );
+      expect(find.text('View record'), findsNothing);
+      expect(
+        find.descendant(of: button, matching: find.byIcon(Icons.chevron_right)),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('View completed projects'), findsOneWidget);
+      expect(
+        tester.getSemantics(button),
+        matchesSemantics(
+          label: 'View completed projects',
+          isButton: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('compact: 16 px side padding, min height 44; the title '
+        'gets the freed room and stays on one line', (tester) async {
+      // 800 px: wide enough for the title on one line even in the test
+      // font (every glyph is a full square).
+      await _pump(tester, size: const Size(800, 2600));
+      final button = find.byKey(const ValueKey('home-view-record'));
+      final style = tester.widget<FilledButton>(button).style!;
+      final padding = style.padding!.resolve({})! as EdgeInsets;
+      expect(padding.horizontal, 16);
+      expect(style.minimumSize!.resolve({})!.height, 44);
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+      // Just "View" + 2 px + the 18 px chevron + 16 px padding.
+      final label = tester.getSize(
+        find.descendant(of: button, matching: find.text('View')),
+      );
+      expect(tester.getSize(button).width, closeTo(label.width + 36, 1));
+      final title = find.text('Completed projects');
+      final line = tester.getSize(find.text('Start something new')).height;
+      expect(tester.getSize(title).height, closeTo(line, 1));
+      _expectViewBeside(tester);
+    });
+
+    for (final dark in [false, true]) {
+      for (final admin in [true, false]) {
+        testWidgets('320 px x1.3 ${dark ? 'dark' : 'light'} '
+            '${admin ? 'Admin' : 'Member'}: no overflow, "View" stays on '
+            'the title row', (tester) async {
+          await _pump(
+            tester,
+            admin: admin,
+            size: const Size(320, 5200),
+            textScale: 1.3,
+            theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+          );
+          expect(tester.takeException(), isNull);
+          _expectViewBeside(tester);
+          final button = find.byKey(const ValueKey('home-view-record'));
+          final box = tester.getRect(
+            find.byKey(const ValueKey('home-completed-box')),
+          );
+          expect(tester.getRect(button).right, lessThanOrEqualTo(box.right));
+          expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+          // The title wraps to at most two lines, never cut.
+          final title = tester.widget<Text>(
+            find.descendant(
+              of: find.byKey(const ValueKey('home-completed-box')),
+              matching: find.byKey(const ValueKey('home-box-title')),
+            ),
+          );
+          expect(title.data, 'Completed projects');
+          expect(title.maxLines, 2);
+        });
+      }
+    }
+  });
+
   group('responsive Home', () {
     for (final width in [320.0, 360.0, 411.0, 800.0, 1200.0]) {
       for (final scale in [1.0, 1.5]) {
@@ -994,7 +1093,9 @@ void main() {
     }
 
     testWidgets('320 px at x1.5: the Leave buttons stay side by side; the '
-        'Create / Completed buttons move under the text', (tester) async {
+        'Create button moves under the text, "View" stays beside it', (
+      tester,
+    ) async {
       await _pump(
         tester,
         size: const Size(320, 5200),
@@ -1025,8 +1126,9 @@ void main() {
       expect(badge.center.dy, closeTo(approve.top, 12));
       expect(
         find.byKey(const ValueKey('home-box-action-below')),
-        findsNWidgets(2),
+        findsOneWidget,
       );
+      _expectViewBeside(tester);
       // The dark sticker chip shrinks to 56 px on compact phones.
       expect(
         tester.getSize(find.byKey(const ValueKey('home-sticker-chip')).first),
@@ -1204,4 +1306,301 @@ void main() {
       }
     });
   });
+  group('elevation tokens (AppShadows)', () {
+    const lightCard = [
+      BoxShadow(
+        color: Color(0x3327374D),
+        blurRadius: 24,
+        offset: Offset(0, 10),
+      ),
+      BoxShadow(color: Color(0x1F27374D), blurRadius: 6, offset: Offset(0, 2)),
+    ];
+    const darkCard = [
+      BoxShadow(
+        color: Color(0x8C000000),
+        blurRadius: 24,
+        offset: Offset(0, 10),
+      ),
+      BoxShadow(color: Color(0x59000000), blurRadius: 6, offset: Offset(0, 2)),
+    ];
+    const lightSoft = [
+      BoxShadow(color: Color(0x2627374D), blurRadius: 12, offset: Offset(0, 4)),
+      BoxShadow(color: Color(0x1427374D), blurRadius: 3, offset: Offset(0, 1)),
+    ];
+    const darkSoft = [
+      BoxShadow(color: Color(0x73000000), blurRadius: 14, offset: Offset(0, 5)),
+    ];
+
+    test('token values', () {
+      expect(AppShadows.light.card, lightCard);
+      expect(AppShadows.dark.card, darkCard);
+      expect(AppShadows.light.soft, lightSoft);
+      expect(AppShadows.dark.soft, darkSoft);
+      expect(AppShadows.light.cardOutline, const Color(0x1F27374D));
+      // The light page: soft warm #F6F3EE (white cards stand out on it).
+      expect(AppPalette.backgroundLight, const Color(0xFFF6F3EE));
+      expect(
+        AppTheme.lightTheme.scaffoldBackgroundColor,
+        const Color(0xFFF6F3EE),
+      );
+      expect(AppTheme.lightTheme.colorScheme.surface, const Color(0xFFFFFFFF));
+      // Dark is unchanged.
+      expect(
+        AppTheme.darkTheme.scaffoldBackgroundColor,
+        isNot(const Color(0xFFF6F3EE)),
+      );
+      expect(AppShadows.dark.cardOutline, isNull);
+      expect(AppTheme.lightTheme.appShadows, AppShadows.light);
+      expect(AppTheme.darkTheme.appShadows, AppShadows.dark);
+    });
+
+    for (final dark in [false, true]) {
+      final mode = dark ? 'dark' : 'light';
+      testWidgets('$mode: project card, toggle and chips carry the tokens on '
+          'their outermost box', (tester) async {
+        await _pump(
+          tester,
+          theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+        );
+        final cards = find.byKey(const ValueKey('project-card-shadow'));
+        expect(cards, findsWidgets);
+        for (final e in cards.evaluate()) {
+          final d = (e.widget as DecoratedBox).decoration as BoxDecoration;
+          expect(d.boxShadow, dark ? darkCard : lightCard);
+          expect(d.borderRadius, const BorderRadius.all(Radius.circular(20)));
+        }
+        final toggle =
+            tester
+                    .widget<Container>(
+                      find
+                          .descendant(
+                            of: find.byKey(const ValueKey('home-scope-toggle')),
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration;
+        expect(toggle.boxShadow, dark ? darkSoft : lightSoft);
+        BoxDecoration chipBox(String label) =>
+            tester
+                    .widget<DecoratedBox>(
+                      find
+                          .ancestor(
+                            of: find.text(label),
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .last,
+                    )
+                    .decoration
+                as BoxDecoration;
+        // Unselected chips are lifted; the selected one keeps its fill.
+        for (final label in ['Active (2)', 'Overdue (1)', 'Archived (1)']) {
+          expect(
+            chipBox(label).boxShadow,
+            dark ? darkSoft : lightSoft,
+            reason: label,
+          );
+        }
+        expect(chipBox('All (3)').boxShadow, isNull);
+        // The chip row leaves room for the shadows and doesn't clip them.
+        final row = tester.widget<SingleChildScrollView>(
+          find.byKey(const ValueKey('project-filter-chips')),
+        );
+        expect(row.padding, const EdgeInsets.symmetric(vertical: 12));
+        expect(row.clipBehavior, Clip.none);
+      });
+
+      testWidgets('$mode: no overflow at 320 px, text x1.3 (Admin and '
+          'Member)', (tester) async {
+        for (final admin in [true, false]) {
+          await _pump(
+            tester,
+            admin: admin,
+            size: const Size(320, 3200),
+            textScale: 1.3,
+            theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+          );
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
+  });
+
+  group('light toggle / chips and the green "N active" chip', () {
+    double ratio(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      final (hi, lo) = la > lb ? (la, lb) : (lb, la);
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    testWidgets('light: white toggle track and unselected chips with the '
+        '1 px card edge; unselected toggle text #5B6B7D', (tester) async {
+      await _pump(tester);
+      final toggle =
+          tester
+                  .widget<Container>(
+                    find
+                        .descendant(
+                          of: find.byKey(const ValueKey('home-scope-toggle')),
+                          matching: find.byType(Container),
+                        )
+                        .first,
+                  )
+                  .decoration!
+              as BoxDecoration;
+      expect(toggle.color, const Color(0xFFFFFFFF));
+      expect(toggle.border, Border.all(color: const Color(0x1F27374D)));
+      expect(
+        tester.widget<Text>(find.text('My Projects')).style!.color,
+        const Color(0xFF5B6B7D),
+      );
+
+      Material chip(String text) => tester.widget<Material>(
+        find
+            .ancestor(of: find.text(text), matching: find.byType(Material))
+            .first,
+      );
+      for (final label in ['Active (2)', 'Archived (1)']) {
+        final m = chip(label);
+        expect(m.color, const Color(0xFFFFFFFF), reason: label);
+        expect(
+          (m.shape! as RoundedRectangleBorder).side,
+          const BorderSide(color: Color(0x1F27374D)),
+          reason: label,
+        );
+      }
+      // The selected chip keeps its navy fill.
+      expect(chip('All (3)').color, AppPalette.primaryLight);
+    });
+
+    for (final dark in [false, true]) {
+      final mode = dark ? 'dark' : 'light';
+      testWidgets('$mode: "N active" chip is green with a dot and border', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+        );
+        final (bg, text, dot, border) = dark
+            ? (
+                const Color(0xFF12362B),
+                const Color(0xFF4CD6A8),
+                const Color(0xFF4CD6A8),
+                const Color(0x594CD6A8),
+              )
+            : (
+                const Color(0xFFD8F5EA),
+                const Color(0xFF157A5A),
+                const Color(0xFF2FA37F),
+                const Color(0x592FA37F),
+              );
+        final pill = find.byKey(const ValueKey('projects-active-count'));
+        final box =
+            tester
+                    .widget<Container>(
+                      find
+                          .descendant(
+                            of: pill,
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration;
+        expect(box.color, bg);
+        expect(box.border, Border.all(color: border));
+        expect(box.borderRadius, BorderRadius.circular(999));
+        final label = tester.widget<Text>(
+          find.descendant(of: pill, matching: find.text('2 active')),
+        );
+        expect(label.style!.color, text);
+        expect(label.style!.fontWeight, FontWeight.w700);
+        final dotBox =
+            tester
+                    .widget<Container>(
+                      find.descendant(
+                        of: pill,
+                        matching: find.byKey(const ValueKey('label-pill-dot')),
+                      ),
+                    )
+                    .decoration!
+                as BoxDecoration;
+        expect(dotBox.color, dot);
+        expect(dotBox.shape, BoxShape.circle);
+        // Same pill height as before.
+        expect(tester.getSize(pill).height, 24);
+        expect(ratio(text, bg), greaterThanOrEqualTo(4.5));
+        // "Admin View" keeps its neutral style (no dot, no border).
+        final admin = find.byKey(const ValueKey('projects-admin-view'));
+        expect(
+          find.descendant(
+            of: admin,
+            matching: find.byKey(const ValueKey('label-pill-dot')),
+          ),
+          findsNothing,
+        );
+      });
+    }
+
+    test('light text contrast on the #F6F3EE page and white surfaces', () {
+      const page = Color(0xFFF6F3EE);
+      for (final (name, fg) in [
+        ('primary text', AppPalette.textPrimaryLight),
+        ('muted text', AppPalette.textSecondaryLight),
+        ('error', AppPalette.errorLight),
+        ('navy', AppPalette.primaryLight),
+        ('accent link', AppPalette.accentLight),
+      ]) {
+        expect(ratio(fg, page), greaterThanOrEqualTo(4.5), reason: name);
+        expect(
+          ratio(fg, AppPalette.surfaceLight),
+          greaterThanOrEqualTo(4.5),
+          reason: '$name on white',
+        );
+      }
+    });
+  });
+  for (final dark in [false, true]) {
+    testWidgets('${dark ? 'dark' : 'light'}: Completed projects cards use '
+        'the same card token', (tester) async {
+      await _pump(
+        tester,
+        theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('home-view-record')),
+      );
+      await tester.tap(find.byKey(const ValueKey('home-view-record')));
+      await tester.pumpAndSettle();
+      final cards = find.byKey(const ValueKey('project-card-shadow'));
+      expect(cards, findsWidgets);
+      for (final e in cards.evaluate()) {
+        expect(
+          ((e.widget as DecoratedBox).decoration as BoxDecoration).boxShadow,
+          dark ? AppShadows.dark.card : AppShadows.light.card,
+        );
+      }
+    });
+  }
+}
+
+/// The Completed box's "View" button sits on the title's row, right of the
+/// text, never moved under it.
+void _expectViewBeside(WidgetTester tester) {
+  final box = find.byKey(const ValueKey('home-completed-box'));
+  expect(
+    find.descendant(
+      of: box,
+      matching: find.byKey(const ValueKey('home-box-action-below')),
+    ),
+    findsNothing,
+  );
+  final button = tester.getRect(find.byKey(const ValueKey('home-view-record')));
+  final title = tester.getRect(
+    find.descendant(of: box, matching: find.text('Completed projects')),
+  );
+  expect(button.left, greaterThan(title.right));
+  expect(button.top, lessThan(title.bottom + 24));
 }

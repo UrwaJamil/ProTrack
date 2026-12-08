@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../../leave/presentation/widgets/leave_badges.dart';
 import '../../application/team_providers.dart';
+import '../../../../core/widgets/shadow_card.dart';
 
 /// One Team row (mock 04): avatar, name, role, On Leave badge and
 /// "n active tasks".
@@ -17,7 +18,7 @@ class TeamMemberRow extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final n = member.activeTasks;
-    return Card(
+    return ShadowCard(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(

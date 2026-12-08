@@ -267,17 +267,17 @@ void main() {
         ],
       );
       await expectLater(
-        repo.markStarted('mt1'),
+        repo.markStarted('mt1', hostName: 'Ada Admin'),
         throwsA(isA<PreviewPermissionDenied>()),
       );
       me = 'admin';
-      await repo.markStarted('mt1');
+      await repo.markStarted('mt1', hostName: 'Ada Admin');
       final first = repo.meetings['mt1']!.startedAt;
       expect(first, isNotNull);
-      await repo.markStarted('mt1');
+      await repo.markStarted('mt1', hostName: 'Ada Admin');
       expect(repo.meetings['mt1']!.startedAt, first);
       // External meetings are never "started".
-      await repo.markStarted('ext');
+      await repo.markStarted('ext', hostName: 'Ada Admin');
       expect(repo.meetings['ext']!.startedAt, isNull);
     });
   });

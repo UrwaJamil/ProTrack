@@ -28,6 +28,7 @@ class HomeBox extends StatelessWidget {
     required this.subtitle,
     this.trailing,
     this.trailingWidth = 0,
+    this.keepTrailingInline = false,
     this.bottom,
   });
 
@@ -37,6 +38,11 @@ class HomeBox extends StatelessWidget {
   final String subtitle;
   final Widget? trailing;
   final double trailingWidth;
+
+  /// Keep [trailing] beside the text at every width (a short button); the
+  /// title wraps to two lines, scaling down slightly only if a single word
+  /// still can't fit.
+  final bool keepTrailingInline;
   final Widget? bottom;
 
   /// The title needs at least this much room beside the button.
@@ -71,6 +77,7 @@ class HomeBox extends StatelessWidget {
             final action = trailing;
             final inline =
                 action == null ||
+                keepTrailingInline ||
                 _fitsBeside(
                   context,
                   titleStyle,
@@ -83,12 +90,15 @@ class HomeBox extends StatelessWidget {
             final text = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: titleStyle,
-                ),
+                if (keepTrailingInline)
+                  _WrappingTitle(title: title, style: titleStyle)
+                else
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: titleStyle,
+                  ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
@@ -147,6 +157,69 @@ class HomeBox extends StatelessWidget {
         .fold<double>(0, (a, b) => a > b ? a : b);
     return longestWord <= width && measure(title) <= width * 1.8;
   }
+}
+
+/// A title that wraps to at most two lines; if its longest word alone is
+/// wider than the room (tiny screens, large text), the whole title scales
+/// down just enough instead of breaking or cutting that word.
+class _WrappingTitle extends StatelessWidget {
+  const _WrappingTitle({required this.title, required this.style});
+
+  final String title;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final longest = title
+            .split(' ')
+            .map(
+              (w) => (TextPainter(
+                text: TextSpan(text: w, style: style),
+                textDirection: Directionality.of(context),
+                textScaler: scaler,
+                maxLines: 1,
+              )..layout()).width,
+            )
+            .fold<double>(0, (a, b) => a > b ? a : b);
+        final factor = longest <= constraints.maxWidth || longest == 0
+            ? 1.0
+            : constraints.maxWidth / longest;
+        return Text(
+          title,
+          key: const ValueKey('home-box-title'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+          textScaler: factor == 1.0 ? scaler : _ScaledBy(scaler, factor * 0.98),
+        );
+      },
+    );
+  }
+}
+
+/// [base] followed by a fixed shrink factor.
+class _ScaledBy extends TextScaler {
+  const _ScaledBy(this.base, this.factor);
+
+  final TextScaler base;
+  final double factor;
+
+  @override
+  double scale(double fontSize) => base.scale(fontSize) * factor;
+
+  @override
+  // ignore: deprecated_member_use
+  double get textScaleFactor => base.textScaleFactor * factor;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _ScaledBy && other.base == base && other.factor == factor;
+
+  @override
+  int get hashCode => Object.hash(base, factor);
 }
 
 /// The sticker: straight on the box in light mode; in dark mode on a white
@@ -256,7 +329,7 @@ double homeButtonWidth(
       .ceilToDouble();
 }
 
-/// A box's filled action (Apply leave, + Create, View record) in that
+/// A box's filled action (Apply leave, + Create, View) in that
 /// box's `button` / `onButton` colors, ripple and focus included.
 ButtonStyle homeFilledStyle(HomeBoxColors box, {EdgeInsets? padding}) =>
     homeButtonStyle(padding: padding).merge(

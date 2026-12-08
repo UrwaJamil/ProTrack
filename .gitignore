@@ -73,12 +73,5 @@ server/**/.env.*
 !server/**/.env.example
 server/**/*service-account*.json
 server/**/*serviceAccount*.json
-
-# Meeting recorder (server/recorder): audio recordings stay on the host laptop.
-server/**/recordings/
-*.ogg
-
-server/**/recordings/
-server/**/*.ogg
 server/**/*adminsdk*.json
 server/**/serviceAccount*.json

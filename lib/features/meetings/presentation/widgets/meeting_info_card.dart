@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/widgets/user_avatar.dart';
 import '../../application/meeting_timing.dart';
 import '../../data/meeting.dart';
 
-/// Start date and time, project, organizer, and either "Video call in
-/// ProTrack" (in-app meetings) or the external link (with Copy link). The
-/// end time, location and agenda aren't shown (older meetings keep them in
-/// Firestore). External links have no open button: `url_launcher` isn't a
-/// dependency.
+/// Start date and time, project, organizer (with their avatar), and either
+/// "Video call in ProTrack" (in-app meetings) or the external link (with
+/// Copy link). The end time and location aren't shown (older meetings keep
+/// them in Firestore); the agenda, when there is one, is shown under this
+/// card by the detail screen. External links have no open button:
+/// `url_launcher` isn't a dependency.
 class MeetingInfoCard extends StatelessWidget {
   const MeetingInfoCard({
     super.key,
@@ -35,7 +37,22 @@ class MeetingInfoCard extends StatelessWidget {
             _Row(Icons.schedule, formatMeetingStart(m.startAt)),
             if (projectName.isNotEmpty)
               _Row(Icons.folder_outlined, projectName),
-            _Row(Icons.person_outline, 'Organized by $organizerName'),
+            Padding(
+              key: const ValueKey('meeting-organizer-row'),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  UserAvatar(uid: m.organizerId, name: organizerName, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Organized by $organizerName',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
             // In-app meetings have no link to copy: the Join button opens
             // the call.
             if (m.inApp)

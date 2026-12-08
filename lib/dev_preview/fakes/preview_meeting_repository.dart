@@ -249,8 +249,12 @@ class PreviewMeetingRepository implements MeetingRepository {
       organizerName: organizerName,
       detail: detail,
     );
-    for (final e in writes.notices.entries) {
-      _notify(e.key, e.value);
+    // A deleted project: the meeting goes without notices (the rules
+    // need the project for them), like the real transaction.
+    if (projectOf(current.projectId) != null) {
+      for (final e in writes.notices.entries) {
+        _notify(e.key, e.value);
+      }
     }
     _meetings.remove(meetingId);
     _store.notify();
@@ -302,8 +306,9 @@ class PreviewMeetingRepository implements MeetingRepository {
 
   /// Rules: organizer only, in-app only, once (`startedAt` never changes
   /// after it's set; a second call is a no-op, like the real transaction).
+  /// Writes the same `meeting_started` notices as the real transaction.
   @override
-  Future<void> markStarted(String meetingId) async {
+  Future<void> markStarted(String meetingId, {required String hostName}) async {
     final current = _meetings[meetingId];
     if (current == null ||
         current.isCancelled ||
@@ -314,7 +319,13 @@ class PreviewMeetingRepository implements MeetingRepository {
     if (!current.isOrganizer(_me())) {
       throw const PreviewPermissionDenied('organizer only');
     }
-    _meetings[meetingId] = current.copyWith(startedAt: DateTime.now());
+    _meetings[meetingId] = current.copyWith(startedAt: now());
+    for (final e in meetingStartedNotices(
+      current,
+      hostName: hostName,
+    ).entries) {
+      _notify(e.key, e.value);
+    }
     _store.notify();
   }
 

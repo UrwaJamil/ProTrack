@@ -10,6 +10,7 @@ import '../../../tasks/application/tasks_providers.dart';
 import '../../application/projects_providers.dart';
 import '../../data/project.dart';
 import '../../data/project_repository.dart';
+import '../../../../core/widgets/shadow_card.dart';
 
 /// "Team Members (N)" with "+ Add" for Admins, and one row per member:
 /// Admins show a lock (they can't be removed); Members show a remove
@@ -60,7 +61,7 @@ class TeamMembersSection extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Card(
+        ShadowCard(
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: profiles.isLoading && known.isEmpty

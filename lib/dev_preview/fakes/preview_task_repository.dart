@@ -20,8 +20,16 @@ class PreviewTaskRepository implements TaskRepository {
 
   static String _key(String projectId, String taskId) => '$projectId/$taskId';
 
-  bool hasTasks(String projectId) =>
-      _tasks.values.any((t) => t.projectId == projectId);
+  /// The ids of [projectId]'s tasks (project delete).
+  List<String> taskIdsOf(String projectId) => [
+    for (final t in _tasks.values)
+      if (t.projectId == projectId) t.id,
+  ];
+
+  /// Removes one task (project delete's cascade).
+  void removeTask(String projectId, String taskId) {
+    if (_tasks.remove(_key(projectId, taskId)) != null) _store.notify();
+  }
 
   /// Removes [uid] from every task in [projectId] (what the real
   /// `ProjectRepository.removeMember` does in its transaction).

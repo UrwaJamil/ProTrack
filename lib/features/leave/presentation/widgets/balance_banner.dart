@@ -23,15 +23,22 @@ class BalanceBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final days = available;
+    // The "Remaining" stat card colors (sky), as on My leaves.
+    final c = theme.leaveColors.remaining;
     return Container(
+      key: const ValueKey('leave-balance-banner'),
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       decoration: BoxDecoration(
-        color: theme.appColors.chipBackground,
-        borderRadius: BorderRadius.circular(12),
+        color: c.background,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: c.border,
+          width: theme.leaveColors.borderWidth,
+        ),
       ),
       child: Row(
         children: [
-          Icon(Icons.event_available_outlined, color: theme.appColors.chipText),
+          Icon(Icons.hourglass_bottom_rounded, color: c.value),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -41,15 +48,14 @@ class BalanceBanner extends StatelessWidget {
                   days == null
                       ? '${type.label} leave'
                       : 'Available ${type.label} Leave',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: theme.textTheme.labelMedium?.copyWith(color: c.label),
                 ),
                 Text(
                   days == null
                       ? 'No yearly limit'
                       : '${formatDays(days)} ${days == 1 ? 'day' : 'days'}',
                   style: theme.textTheme.titleMedium?.copyWith(
+                    color: c.value,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

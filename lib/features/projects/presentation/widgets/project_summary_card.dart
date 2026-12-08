@@ -5,6 +5,7 @@ import '../../../../core/widgets/days_left_pill.dart';
 import '../../application/project_filters.dart';
 import '../../data/project.dart';
 import 'project_progress_bar.dart';
+import '../../../../core/widgets/shadow_card.dart';
 
 /// Description, date range with a days-left pill, and progress.
 class ProjectSummaryCard extends StatelessWidget {
@@ -24,7 +25,7 @@ class ProjectSummaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final overdue = isOverdue(project, today: today, progress: progress);
-    return Card(
+    return ShadowCard(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),

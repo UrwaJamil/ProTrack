@@ -155,7 +155,6 @@ void main() {
       expect(_rowTitles(tester), [
         'Appearance',
         'Team members',
-        'Meeting records',
         'Analytics & reports',
         'Monthly leave',
         'Change password',
@@ -198,7 +197,7 @@ void main() {
       final row = tester.getSize(find.byType(SettingsRow).first);
       expect(row.height, greaterThanOrEqualTo(56));
       expect(row.width, 390);
-      expect(find.byIcon(Icons.chevron_right), findsNWidgets(6));
+      expect(find.byIcon(Icons.chevron_right), findsNWidgets(5));
     });
 
     for (final b in Brightness.values) {

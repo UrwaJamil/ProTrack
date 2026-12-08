@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../features/chat/application/chat_providers.dart';
 import 'adaptive_shell.dart';
+import 'nav_dots.dart';
 import 'protrack_app_bar.dart';
 
 /// Member tabs: Home 0, My Tasks 1, Chat 2, Meet 3, Profile 4. Leave opens
@@ -48,7 +48,7 @@ class MemberShell extends ConsumerWidget {
       appBar: const ProTrackAppBar(profileLocation: '/member/profile'),
       destinations: memberDestinations,
       // Chat (index 2) gets a dot while any conversation is unread.
-      dotIndexes: {if (ref.watch(hasUnreadChatsProvider)) 2},
+      dotIndexes: ref.watch(navDotIndexesProvider),
       selectedIndex: navigationShell.currentIndex,
       onDestinationSelected: (index) => navigationShell.goBranch(
         index,

@@ -565,11 +565,13 @@ void main() {
       expect(find.text('Participants'), findsOneWidget);
     });
 
-    testWidgets('Admin leading no active project: no Schedule', (tester) async {
-      // admin2 leads nothing in these fixtures.
+    testWidgets('Admin leading no active project: New still shows', (
+      tester,
+    ) async {
+      // admin2 leads nothing in these fixtures; the button is role-based.
       await pumpMeetings(tester, uid: 'admin2', location: '/leader/meet');
       expect(find.text('Upcoming (0)'), findsOneWidget);
-      expect(find.byKey(const ValueKey('meet-new')), findsNothing);
+      expect(find.byKey(const ValueKey('meet-new')), findsOneWidget);
     });
   });
 }

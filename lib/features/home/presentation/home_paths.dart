@@ -1,4 +1,4 @@
-/// Completed projects (Home's "View record"), on each dashboard.
+/// Completed projects (Home's Completed box "View"), on each dashboard.
 String completedProjectsPath({required bool adminView}) =>
     adminView ? '/leader/projects/completed' : '/member/projects/completed';
 

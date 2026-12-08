@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme.dart';
 import '../../../../core/utils/date_format.dart';
+import '../../../../core/widgets/shadow_card.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../../auth/data/app_user.dart';
 import '../../../projects/application/projects_providers.dart';
@@ -14,6 +15,7 @@ import '../../data/working_days.dart';
 import '../leave_paths.dart';
 import 'deadline_conflict_warning.dart';
 import 'leave_badges.dart';
+import 'leave_request_tile.dart';
 
 /// One request on Leave Management (mock 03): avatar, name, dates, type,
 /// quoted reason, the requester's tasks due during the leave, and Reject
@@ -99,8 +101,8 @@ class _LeaveDecisionCardState extends ConsumerState<LeaveDecisionCard> {
           )
         : const <Never>[];
 
-    return Card(
-      margin: EdgeInsets.zero,
+    return ShadowCard(
+      shape: leaveCardShape(context),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(

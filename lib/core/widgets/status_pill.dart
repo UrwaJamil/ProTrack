@@ -25,7 +25,12 @@ class StatusPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         border: border == null ? null : Border.all(color: border!),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+      // Last resort on very narrow slots: scale the content down rather
+      // than overflow (no effect when it fits).
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, children: children),
+      ),
     );
   }
 }
@@ -63,6 +68,8 @@ class LabelPill extends StatelessWidget {
     required this.label,
     this.background,
     this.foreground,
+    this.dot,
+    this.border,
   });
 
   final String label;
@@ -71,9 +78,24 @@ class LabelPill extends StatelessWidget {
   final Color? background;
   final Color? foreground;
 
+  /// Optional small solid dot before the label (e.g. the green "N active"
+  /// chip) and optional 1 px border.
+  final Color? dot;
+  final Color? border;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final text = Text(
+      label,
+      maxLines: 1,
+      style: theme.textTheme.labelMedium?.copyWith(
+        color: foreground ?? theme.appColors.chipText,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.3,
+      ),
+    );
+    final dotColor = dot;
     return Container(
       height: 24,
       padding: const EdgeInsets.symmetric(horizontal: 9),
@@ -81,15 +103,26 @@ class LabelPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: background ?? theme.appColors.chipBackground,
         borderRadius: BorderRadius.circular(999),
+        border: border == null ? null : Border.all(color: border!),
       ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: foreground ?? theme.appColors.chipText,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.3,
-        ),
-      ),
+      child: dotColor == null
+          ? text
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  key: const ValueKey('label-pill-dot'),
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Flexible(child: text),
+              ],
+            ),
     );
   }
 }

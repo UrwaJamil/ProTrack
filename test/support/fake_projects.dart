@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:team_project_manager/features/auth/data/app_user.dart';
 import 'package:team_project_manager/features/projects/data/project.dart';
+import 'package:team_project_manager/features/projects/data/project_delete.dart';
 import 'package:team_project_manager/features/projects/data/project_repository.dart';
 
 /// In-memory [ProjectRepository]. Member changes go through the same pure
@@ -22,8 +23,11 @@ class FakeProjectRepository implements ProjectRepository {
   bool neverLoad = false;
   Object? loadError;
 
-  /// Ids of projects that have tasks (delete is refused for them).
-  final withTasks = <String>{};
+  /// Makes [delete] fail with this error (after reporting some progress).
+  Object? deleteError;
+
+  /// Holds [delete] open until completed (to see the progress UI).
+  Completer<void>? deleteGate;
 
   void _emit() => _changes.add(null);
 
@@ -141,13 +145,19 @@ class FakeProjectRepository implements ProjectRepository {
   }
 
   @override
-  Future<bool> hasTasks(String id) async => withTasks.contains(id);
-
-  @override
-  Future<void> delete(String id) async {
+  Future<void> delete(
+    String id, {
+    void Function(int done, int total)? onProgress,
+  }) async {
     calls.add('delete');
-    if (withTasks.contains(id)) throw const ProjectHasTasksException();
+    onProgress?.call(0, 2);
+    await deleteGate?.future;
+    if (deleteError case final error?) {
+      throw ProjectDeleteException(error, deletedSome: false);
+    }
+    onProgress?.call(1, 2);
     projects.remove(id);
+    onProgress?.call(2, 2);
     _emit();
   }
 

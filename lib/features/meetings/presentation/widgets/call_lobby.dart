@@ -21,7 +21,12 @@ class CallLobby extends StatelessWidget {
     required this.error,
     required this.onJoin,
     required this.onCancel,
+    this.hostWaiting = false,
   });
+
+  /// A participant, and the host hasn't started the meeting yet: joining
+  /// still works; the call waits for the host.
+  final bool hostWaiting;
 
   final MeetingRoomController controller;
   final String title;
@@ -50,6 +55,7 @@ class CallLobby extends StatelessWidget {
           error: error,
           onJoin: onJoin,
           onCancel: onCancel,
+          hostWaiting: hostWaiting,
         );
         if (wide) {
           return Center(
@@ -212,8 +218,10 @@ class _Form extends StatelessWidget {
     required this.error,
     required this.onJoin,
     required this.onCancel,
+    required this.hostWaiting,
   });
 
+  final bool hostWaiting;
   final MeetingRoomController controller;
   final String title;
   final TextEditingController name;
@@ -245,6 +253,28 @@ class _Form extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+        if (hostWaiting) ...[
+          const SizedBox(height: 12),
+          Row(
+            key: const ValueKey('call-lobby-host-waiting'),
+            children: [
+              Icon(
+                Icons.hourglass_empty,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  "The host hasn't started yet. You can join and wait.",
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 20),
         LabeledField(
           label: 'Your name',

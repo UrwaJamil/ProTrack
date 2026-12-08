@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme.dart';
 import '../../../../core/utils/relative_time.dart';
+import '../../../meetings/application/meeting_timing.dart';
 import '../../data/app_notification.dart';
+import '../../../../core/widgets/shadow_card.dart';
 
 /// Icon per type, so a notice doesn't rely on its text alone.
 IconData notificationIcon(NotificationType type) => switch (type) {
@@ -16,11 +18,23 @@ IconData notificationIcon(NotificationType type) => switch (type) {
   NotificationType.meetingScheduled => Icons.event_outlined,
   NotificationType.meetingUpdated => Icons.update,
   NotificationType.meetingCancelled => Icons.event_busy,
+  NotificationType.meetingStarted => Icons.video_call,
+};
+
+/// The meeting types, whose subtitle is the meeting itself.
+bool isMeetingNotification(NotificationType type) => switch (type) {
+  NotificationType.meetingScheduled ||
+  NotificationType.meetingUpdated ||
+  NotificationType.meetingCancelled ||
+  NotificationType.meetingStarted => true,
+  _ => false,
 };
 
 /// One notice (mocks 01 / 03): icon in a circle (with a dot while
-/// unread), message, a subtitle (the comment quoted, else [detail] or the
-/// project name) and the relative time. Unread notices are tinted.
+/// unread), message, a subtitle (the comment quoted; for meetings the
+/// meeting's title and start, or "Tap to join now" once it started; else
+/// [detail] or the project name) and the relative time. Unread notices are
+/// tinted.
 class NotificationTile extends StatelessWidget {
   const NotificationTile({
     super.key,
@@ -47,7 +61,7 @@ class NotificationTile extends StatelessWidget {
 
     return Semantics(
       label: unread ? 'Unread' : null,
-      child: Card(
+      child: ShadowCard(
         margin: EdgeInsets.zero,
         color: unread ? theme.appColors.chipBackground : null,
         clipBehavior: Clip.antiAlias,
@@ -105,7 +119,20 @@ class NotificationTile extends StatelessWidget {
   }
 
   String? _subtitle() {
-    final detail = notification.detail;
+    final n = notification;
+    final detail = n.detail;
+    if (n.type == NotificationType.meetingStarted) {
+      return detail == null || detail.isEmpty ? 'Tap to join now' : detail;
+    }
+    if (isMeetingNotification(n.type)) {
+      final start = n.meetingStartAt;
+      final when = start != null
+          ? formatMeetingStart(start)
+          : (detail == null || detail.isEmpty ? null : detail);
+      final title = n.meetingTitle;
+      final parts = [if (title != null && title.isNotEmpty) title, ?when];
+      return parts.isEmpty ? projectName : parts.join(' · ');
+    }
     if (notification.type == NotificationType.commentAdded &&
         detail != null &&
         detail.isNotEmpty) {

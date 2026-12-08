@@ -6,6 +6,7 @@ import '../../../../core/widgets/user_avatar.dart';
 import '../../data/task.dart';
 import 'task_priority_label.dart';
 import 'task_status_badge.dart';
+import '../../../../core/widgets/shadow_card.dart';
 
 /// One task in a list (Project Detail, My Tasks): status (+ Overdue),
 /// priority, title, two-line required work, deadline, subtask count and
@@ -34,7 +35,7 @@ class TaskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Card(
+    return ShadowCard(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -44,19 +45,23 @@ class TaskCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              // Badges left, priority right; on narrow cards / large text
+              // the priority moves to the next line instead of
+              // overflowing.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
                 children: [
-                  Flexible(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        TaskStatusBadge(status: task.status),
-                        if (overdue) const OverdueBadge(),
-                      ],
-                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      TaskStatusBadge(status: task.status),
+                      if (overdue) const OverdueBadge(),
+                    ],
                   ),
-                  const SizedBox(width: 8),
                   TaskPriorityLabel(priority: task.priority),
                 ],
               ),
@@ -130,11 +135,17 @@ class _Footer extends StatelessWidget {
       children: [
         Icon(Icons.calendar_today_outlined, size: 16, color: dateColor),
         const SizedBox(width: 6),
-        Text(
-          formatDate(task.deadline),
-          style: muted?.copyWith(
-            color: dateColor,
-            fontWeight: overdue ? FontWeight.w700 : FontWeight.w600,
+        // Shrinks (ellipsis) instead of overflowing on narrow cards /
+        // large text.
+        Flexible(
+          child: Text(
+            formatDate(task.deadline),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: muted?.copyWith(
+              color: dateColor,
+              fontWeight: overdue ? FontWeight.w700 : FontWeight.w600,
+            ),
           ),
         ),
         if (task.subtasks.isNotEmpty) ...[
@@ -151,7 +162,14 @@ class _Footer extends StatelessWidget {
         ],
         const Spacer(),
         if (assignees.isEmpty)
-          Text('Unassigned', style: muted)
+          Flexible(
+            child: Text(
+              'Unassigned',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: muted,
+            ),
+          )
         else
           AvatarStack(people: assignees),
       ],

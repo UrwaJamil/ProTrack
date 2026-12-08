@@ -7,6 +7,9 @@ import '../../../../core/responsive.dart';
 import '../../../../core/widgets/pill_toggle.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/data/app_user.dart';
+import '../../../home/presentation/home_paths.dart';
+import '../../../tasks/application/tasks_providers.dart';
+import '../../../../core/widgets/sticker_image.dart';
 import '../../application/completed_projects.dart';
 import '../../application/project_filters.dart';
 import '../../application/project_permissions.dart';
@@ -14,11 +17,13 @@ import '../../application/projects_providers.dart';
 import '../../data/project.dart';
 import '../project_ui_actions.dart';
 import 'project_card.dart';
+import 'delete_project_dialog.dart';
 import 'project_filter_chips.dart';
 import 'projects_header.dart';
 
 /// Home's Projects section (not scrollable; Home scrolls): the "Projects"
-/// heading with "N active", the Admin's All / My Projects toggle, the
+/// heading with "N active", the All / My Projects toggle (Admin: mine =
+/// joined, not created; Member: mine = with a task assigned to me), the
 /// filter chips with live counts and the project cards — or the empty
 /// state.
 class ProjectList extends ConsumerWidget {
@@ -42,7 +47,12 @@ class ProjectList extends ConsumerWidget {
     final home = Theme.of(context).homeColors;
     int progressOf(Project p) => ref.projectProgress(p);
 
-    final scoped = adminView ? applyScope(projects, scope, uid) : projects;
+    final scoped = adminView
+        ? applyScope(projects, scope, uid)
+        : applyMemberScope(projects, scope, {
+            for (final t in ref.watch(assignedTasksProvider).value ?? const [])
+              t.projectId,
+          });
     final split = splitProjects(scoped, today: today, progressOf: progressOf);
     final counts = split.counts;
     final visible = split.forFilter(filter);
@@ -61,30 +71,31 @@ class ProjectList extends ConsumerWidget {
       children: [
         ProjectsHeader(adminView: adminView, active: activeCount(counts)),
         const SizedBox(height: 14),
-        if (adminView) ...[
-          PillToggle<ProjectScope>(
-            value: scope,
-            // Dark mode: the design's toggle tokens (null in light).
-            selectedColor: home.toggleSelected,
-            selectedForeground: home.onToggleSelected,
-            trackBorder: home.toggleBorder,
-            trackBorderWidth: home.borderWidth,
-            trackColor: home.toggleTrack,
-            unselectedForeground: home.toggleUnselected,
-            onChanged: ref.read(projectScopeProvider.notifier).select,
-            segments: const [
-              PillSegment(value: ProjectScope.all, label: 'All Projects'),
-              PillSegment(value: ProjectScope.mine, label: 'My Projects'),
-            ],
-          ),
-          const SizedBox(height: 14),
-        ],
+        PillToggle<ProjectScope>(
+          key: const ValueKey('home-scope-toggle'),
+          value: scope,
+          shadows: Theme.of(context).appShadows.soft,
+          // Dark mode: the design's toggle tokens (null in light).
+          selectedColor: home.toggleSelected,
+          selectedForeground: home.onToggleSelected,
+          trackBorder: home.toggleBorder,
+          trackBorderWidth: home.borderWidth,
+          trackColor: home.toggleTrack,
+          unselectedForeground: home.toggleUnselected,
+          onChanged: ref.read(projectScopeProvider.notifier).select,
+          segments: const [
+            PillSegment(value: ProjectScope.all, label: 'All Projects'),
+            PillSegment(value: ProjectScope.mine, label: 'My Projects'),
+          ],
+        ),
+        // The chip row adds 12 px above and below for the chip shadows.
+        const SizedBox(height: 2),
         ProjectFilterChips(
           selected: filter,
           counts: counts,
           onSelected: ref.read(projectFilterProvider.notifier).select,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 4),
         if (visible.isEmpty)
           const EmptyState(
             icon: Icons.filter_alt_off_outlined,
@@ -160,7 +171,8 @@ class _ProjectGrid extends StatelessWidget {
 
 /// One project card wired to its progress, overdue state, avatars and
 /// actions. [readOnly] (Completed projects) keeps only "View details",
-/// plus "Reopen project" for a completed project's Admins.
+/// plus "Reopen project" for a completed project's Admins and "Delete
+/// project" for an Admin account leading it.
 class ProjectListItem extends ConsumerWidget {
   const ProjectListItem({
     super.key,
@@ -193,12 +205,15 @@ class ProjectListItem extends ConsumerWidget {
       ],
       canManage: !readOnly && permissions.isLeader,
       canReopen: permissions.canReopen,
+      // Delete stays available on the read-only Completed screen too.
+      canDelete: canDeleteProject(ref, permissions),
       onOpen: () =>
           context.push(projectDetailPath(project.id, adminView: adminView)),
       onEdit: () => context.push('/leader/projects/${project.id}/edit'),
       onMarkCompleted: () => markProjectCompleted(context, ref, project),
       onReopen: () => reopenProject(context, ref, project),
       onToggleArchive: () => toggleProjectArchived(context, ref, project),
+      onDelete: () => deleteProjectFlow(context, ref, project),
     );
   }
 }
@@ -221,14 +236,57 @@ class _NoProjects extends StatelessWidget {
       children: [
         ProjectsHeader(adminView: adminView, active: 0),
         const SizedBox(height: 8),
-        EmptyState(
-          icon: Icons.folder_open_outlined,
-          title: 'No projects yet',
-          message: adminView
-              ? 'Use "Create" above to plan tasks, deadlines and your team.'
-              : 'Projects appear here once an Admin adds you to one.',
-        ),
+        if (adminView)
+          const EmptyState(
+            icon: Icons.folder_open_outlined,
+            title: 'No projects yet',
+            message:
+                'Use "Create" above to plan tasks, deadlines and your team.',
+          )
+        else
+          const _MemberNoProjects(),
       ],
+    );
+  }
+}
+
+/// A Member with no projects: the friendly sticker-style empty state.
+class _MemberNoProjects extends StatelessWidget {
+  const _MemberNoProjects();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final home = theme.homeColors;
+    return Padding(
+      key: const ValueKey('home-member-no-projects'),
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
+      child: Column(
+        children: [
+          StickerImage(
+            HomeStickers.newProject,
+            fallbackIcon: Icons.folder_open_outlined,
+            color: home.createAccent,
+            size: 64,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'No projects yet',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Your Admin will add you to one.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

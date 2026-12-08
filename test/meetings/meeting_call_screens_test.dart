@@ -425,7 +425,8 @@ void main() {
       expect(room.participants.first.name, 'Mo M.');
       // Alone: your own tile fills the grid.
       expect(find.byKey(const ValueKey('call-grid-1')), findsOneWidget);
-      expect(find.text('Waiting for others to join'), findsOneWidget);
+      // A participant in before the host: the call waits for the host.
+      expect(find.text('Waiting for the host to start'), findsOneWidget);
     });
 
     testWidgets('a failed connection shows the error with Retry', (
@@ -448,6 +449,24 @@ void main() {
   });
 
   group('In the call', () {
+    testWidgets('recording was removed: the host gets no Record button, '
+        'chip or notice', (tester) async {
+      await pumpMeetings(
+        tester,
+        uid: 'admin',
+        location: '/meeting/mt1/call',
+        meetings: [_live()],
+      );
+      expect(find.textContaining('Record'), findsNothing);
+      await _joinNow(tester);
+      expect(find.byKey(const ValueKey('call-leave')), findsOneWidget);
+      expect(find.byKey(const ValueKey('call-record')), findsNothing);
+      expect(find.byTooltip('Record'), findsNothing);
+      expect(find.byTooltip('Stop recording'), findsNothing);
+      expect(find.textContaining('Record'), findsNothing);
+      expect(find.textContaining('recording'), findsNothing);
+    });
+
     Future<FakeMeetingRoomController> joined(
       WidgetTester tester, {
       required String uid,

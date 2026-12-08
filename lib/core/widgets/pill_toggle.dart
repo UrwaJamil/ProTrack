@@ -25,7 +25,12 @@ class PillToggle<T> extends StatelessWidget {
     this.trackColor,
     this.unselectedForeground,
     this.trackBorderWidth = 1,
+    this.shadows,
   });
+
+  /// Optional shadow on the track (Home's All / My Projects toggle uses
+  /// [AppShadows.soft]); none by default.
+  final List<BoxShadow>? shadows;
 
   final List<PillSegment<T>> segments;
   final T value;
@@ -53,6 +58,7 @@ class PillToggle<T> extends StatelessWidget {
           color: trackBorder ?? colors.outline,
           width: trackBorderWidth,
         ),
+        boxShadow: shadows,
       ),
       child: Row(
         children: [

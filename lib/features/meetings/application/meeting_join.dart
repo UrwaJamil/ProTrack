@@ -9,6 +9,14 @@ const joinClosesAfter = Duration(minutes: 30);
 /// The LiveKit room of an in-app meeting is its meeting id.
 String meetingRoomName(Meeting meeting) => meeting.id;
 
+/// The host has started in-app [meeting] and its call is still open at
+/// [now] (until `endAt` + [joinClosesAfter]).
+bool isMeetingLive(Meeting meeting, {required DateTime now}) =>
+    meeting.inApp &&
+    !meeting.isCancelled &&
+    meeting.startedAt != null &&
+    !now.isAfter(meeting.endAt.add(joinClosesAfter));
+
 /// Whether [uid] may join [meeting]'s call at [now], and if not, why.
 enum MeetingJoinStatus {
   open(null),

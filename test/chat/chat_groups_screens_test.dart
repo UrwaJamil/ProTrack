@@ -200,7 +200,7 @@ void main() {
       final menu = tester.getTopLeft(find.byTooltip('More options'));
       expect(menu.dx, greaterThan(title.dx));
       // The chips sit directly below the header.
-      final chipsY = tester.getTopLeft(find.text('All')).dy;
+      final chipsY = tester.getTopLeft(_chip('all')).dy;
       expect(chipsY, greaterThan(title.dy));
       expect(chipsY, lessThan(tester.getTopLeft(find.text('Design Team')).dy));
 
@@ -228,9 +228,12 @@ void main() {
         ],
       );
       expect(find.text('Chat'), findsOneWidget);
+      // Labels carry counts now ("Unread (1)"), so find the chips by key.
+      expect(_chip('all'), findsOneWidget);
+      expect(_chip('unread'), findsOneWidget);
+      expect(_chip('groups'), findsOneWidget);
       expect(find.text('All'), findsOneWidget);
-      expect(find.text('Unread'), findsOneWidget);
-      expect(find.text('Groups'), findsOneWidget);
+      expect(find.text('Groups (1)'), findsOneWidget);
       expect(find.byTooltip('More options'), findsNothing);
       expect(find.byIcon(Icons.more_vert), findsNothing);
       expect(find.text('Create group'), findsNothing);
@@ -241,29 +244,29 @@ void main() {
       await _pump(tester, conversations: all);
       expect(find.byType(ConversationTile), findsNWidgets(4));
 
-      await tester.tap(find.text('Unread'));
+      await _tapChip(tester, 'unread');
       await tester.pumpAndSettle();
       expect(find.byType(ConversationTile), findsNWidgets(2));
       expect(find.text('Mo Member'), findsOneWidget);
       expect(find.text('Design Team'), findsOneWidget);
 
-      await tester.tap(find.text('Groups'));
+      await _tapChip(tester, 'groups');
       await tester.pumpAndSettle();
       expect(find.byType(ConversationTile), findsNWidgets(2));
       expect(find.text('Design Team'), findsOneWidget);
       expect(find.text('QA Sync'), findsOneWidget);
 
-      await tester.tap(find.text('All'));
+      await _tapChip(tester, 'all');
       await tester.pumpAndSettle();
       expect(find.byType(ConversationTile), findsNWidgets(4));
     });
 
     testWidgets('"No unread chats" and "No groups yet"', (tester) async {
       await _pump(tester, conversations: [readDm]);
-      await tester.tap(find.text('Unread'));
+      await _tapChip(tester, 'unread');
       await tester.pumpAndSettle();
       expect(find.text('No unread chats'), findsOneWidget);
-      await tester.tap(find.text('Groups'));
+      await _tapChip(tester, 'groups');
       await tester.pumpAndSettle();
       expect(find.text('No groups yet'), findsOneWidget);
     });
@@ -421,4 +424,15 @@ void main() {
       expect(find.text('Hello team'), findsNothing);
     });
   });
+}
+
+/// A Chat tab filter chip, by key (its label may carry a count).
+Finder _chip(String name) => find.byKey(ValueKey('chat-filter-$name'));
+
+/// Scrolls the chip row so the chip is visible (the row scrolls
+/// sideways on narrow screens), then taps it.
+Future<void> _tapChip(WidgetTester tester, String name) async {
+  await tester.ensureVisible(_chip(name));
+  await tester.pumpAndSettle();
+  await tester.tap(_chip(name));
 }

@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../meetings/application/meetings_providers.dart';
+import '../../meetings/data/meeting.dart';
+import '../../meetings/data/meeting_repository.dart';
 import '../../projects/application/projects_providers.dart';
 import '../application/notification_center_providers.dart';
 import '../data/app_notification.dart';
@@ -31,8 +36,8 @@ class NotificationCenterBody extends ConsumerWidget {
                   icon: Icons.notifications_none,
                   title: 'No notifications yet',
                   message:
-                      'Help requests, comments and leave updates show up '
-                      'here.',
+                      'Help requests, comments, leave updates and meetings '
+                      'show up here.',
                 )
               : _List(items: list),
         );
@@ -69,7 +74,8 @@ class _ListState extends ConsumerState<_List> {
 
   Future<void> _open(AppNotification n) async {
     final router = GoRouter.of(context);
-    final target = notificationTarget(n, ref.read(notificationRoleProvider));
+    final role = ref.read(notificationRoleProvider);
+    var target = notificationTarget(n, role);
     if (!n.read) {
       // Best effort: opening the target matters more than the flag.
       ref
@@ -91,6 +97,25 @@ class _ListState extends ConsumerState<_List> {
       );
       return;
     }
+    if (n.type == NotificationType.meetingStarted && n.meetingId != null) {
+      // Straight into the call while it's open, else the detail.
+      final mid = n.meetingId!;
+      final uid = ref.read(currentUidProvider) ?? '';
+      final now = ref.read(meetingClockProvider)();
+      // One read of the meeting (a provider nobody listens to would stay
+      // paused); errors and timeouts fall back to the detail.
+      final meeting = await _firstMeeting(
+        ref.read(meetingRepositoryProvider).watchMeeting(mid),
+      );
+      if (!mounted) return;
+      target = meetingStartedTarget(
+        n,
+        role,
+        meeting: meeting,
+        uid: uid,
+        now: now,
+      );
+    }
     if (target != null) router.push(target);
   }
 
@@ -99,17 +124,14 @@ class _ListState extends ConsumerState<_List> {
     final items = widget.items;
     final unread = items.where((n) => !n.read).length;
     final now = ref.watch(todayProvider);
-    final projectNames = {
-      for (final p in ref.watch(myProjectsProvider).value ?? const [])
-        p.id: p.name,
-    };
+    final projectNames = ref.watch(projectNamesProvider);
 
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
             _Header(
               unread: unread,
@@ -123,7 +145,9 @@ class _ListState extends ConsumerState<_List> {
                 key: ValueKey(n.id),
                 notification: n,
                 now: now,
-                projectName: projectNames[n.projectId],
+                projectName: _nameOrNull(
+                  projectLabel(projectNames, n.projectId),
+                ),
                 onTap: () => _open(n),
               ),
             ],
@@ -133,6 +157,32 @@ class _ListState extends ConsumerState<_List> {
       ),
     );
   }
+}
+
+/// The meeting's current value, once (`null` when gone, refused or not
+/// there within 10 s). Listens and cancels without waiting on the cancel,
+/// unlike `Stream.first`.
+Future<Meeting?> _firstMeeting(Stream<Meeting?> stream) {
+  final done = Completer<Meeting?>();
+  late final StreamSubscription<Meeting?> sub;
+  void finish(Meeting? m) {
+    if (done.isCompleted) return;
+    done.complete(m);
+    unawaited(sub.cancel());
+  }
+
+  sub = stream.listen(
+    (m) => finish(visibleMeeting(m)),
+    onError: (Object _) => finish(null),
+    onDone: () => finish(null),
+  );
+  return done.future.timeout(
+    const Duration(seconds: 10),
+    onTimeout: () {
+      unawaited(sub.cancel());
+      return null;
+    },
+  );
 }
 
 class _Header extends StatelessWidget {
@@ -219,3 +269,5 @@ class _CaughtUp extends StatelessWidget {
     );
   }
 }
+
+String? _nameOrNull(String name) => name.isEmpty ? null : name;

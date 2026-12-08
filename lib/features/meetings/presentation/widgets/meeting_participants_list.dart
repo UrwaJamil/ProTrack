@@ -1,22 +1,28 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/role_pill.dart';
 import '../../../../core/widgets/status_pill.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../../auth/data/app_user.dart';
 import '../../data/meeting.dart';
 import 'meeting_pills.dart';
 
-/// "Participants (n)": organizer first, then by name, each with avatar,
-/// name and RSVP pill.
+/// "Participants (n)": organizer first, then by name, each with avatar
+/// (photo), name, their Admin / Member pill in the meeting's project and
+/// RSVP pill.
 class MeetingParticipantsList extends StatelessWidget {
   const MeetingParticipantsList({
     super.key,
     required this.meeting,
     required this.profiles,
+    this.roleOf,
   });
 
   final Meeting meeting;
   final Map<String, AppUser> profiles;
+
+  /// The person's role in the meeting's project (null = unknown, no pill).
+  final UserRole? Function(String uid)? roleOf;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +66,16 @@ class MeetingParticipantsList extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
+                  subtitle: switch (roleOf?.call(id)) {
+                    final role? => Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: RolePill(role: role),
+                      ),
+                    ),
+                    null => null,
+                  },
                   trailing: RsvpPill(
                     reply: m.rsvpOf(id),
                     organizer: id == m.organizerId,

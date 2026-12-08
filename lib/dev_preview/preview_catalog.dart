@@ -2,6 +2,7 @@ import '../features/auth/data/app_user.dart';
 import '../features/chat/presentation/chat_paths.dart';
 import '../features/home/presentation/home_paths.dart';
 import '../features/profile/presentation/settings_paths.dart';
+import '../features/search/presentation/search_paths.dart';
 import '../features/leave/presentation/leave_paths.dart';
 import '../features/meetings/presentation/meeting_paths.dart';
 import '../features/team/presentation/team_paths.dart';
@@ -13,6 +14,7 @@ import 'mock/mock_meetings.dart';
 import 'mock/mock_people.dart';
 import 'mock/mock_projects.dart';
 import 'mock/mock_tasks.dart';
+import 'preview_chat_selection.dart';
 
 enum PreviewSection {
   admin('Admin', UserRole.leader),
@@ -66,11 +68,34 @@ final previewEntries = <PreviewEntry>[
       'Home',
       '/leader/projects',
       'Home',
-      'Leave banner (4 to approve), Create, Projects, Completed',
+      'Live meeting card (Rejoin, +1 more), Leave banner (4 to approve), '
+          'Create, Projects, Completed',
       true,
+    ),
+    ('Search (empty)', searchPath, 'Search', 'Recents + quick searches', false),
+    (
+      'Search (results)',
+      '$searchPath?q=design',
+      'Search',
+      '"design": projects, tasks, meetings, people',
+      false,
     ),
     ('Calendar', '/leader/calendar', 'Phase 7', 'Nov 9 selected', true),
     ('Chat', '/leader/chat', 'Chat v1', '2 unread from Hamza', true),
+    (
+      'Chat: selecting',
+      previewChatSelectPath,
+      'Delete chat',
+      'Long-press mode: 2 selected, trash, no "+"',
+      false,
+    ),
+    (
+      'Chat: delete confirm',
+      '$previewChatSelectPath?confirm=1',
+      'Delete chat',
+      '"Delete 2 chats?" (Delete works; Undo restores)',
+      false,
+    ),
     ('Meet', '/leader/meet', 'Home', 'Meetings list (tab)', true),
     (
       'Leave requests',
@@ -100,27 +125,6 @@ final previewEntries = <PreviewEntry>[
       allMembersPath,
       'Settings',
       'Everyone but me; Bilal on leave',
-      false,
-    ),
-    (
-      'Meeting records',
-      meetingRecordsPath,
-      'Settings',
-      'Tariq hosts; retro has a transcript',
-      false,
-    ),
-    (
-      'Meeting record',
-      meetingRecordPath(MockMeetings.retro),
-      'Settings',
-      'Sprint retro: transcript + recordings (ready 12:30, failed, recording)',
-      false,
-    ),
-    (
-      'Meeting record: recorder offline',
-      '/preview/record-offline/${MockMeetings.retro}',
-      'Settings',
-      'Recordings listed; "Connect to the laptop that runs the recorder…"',
       false,
     ),
     (
@@ -254,7 +258,7 @@ final previewEntries = <PreviewEntry>[
       'Call: in call',
       '/preview/call/${MockMeetings.huddle}/call',
       'Video meetings',
-      '3 mock people, self-view, controls (host: Record button)',
+      '3 mock people, self-view, controls',
       false,
     ),
     (
@@ -262,27 +266,6 @@ final previewEntries = <PreviewEntry>[
       '/preview/call/${MockMeetings.huddle}/participants',
       'Video meetings',
       'Host: Ask to mute, Admin / Member pills',
-      false,
-    ),
-    (
-      'Call: recording (host)',
-      '/preview/call/${MockMeetings.huddle}/recording',
-      'Video meetings',
-      'Recording chip + timer, banner; Record is red (Stop recording)',
-      false,
-    ),
-    (
-      'Call: Record not set up',
-      '/preview/call/${MockMeetings.huddle}/record-unset',
-      'Video meetings',
-      'Tap Record: "Recording service is not set up" + Setup steps',
-      false,
-    ),
-    (
-      'Call: recorder offline',
-      '/preview/call/${MockMeetings.huddle}/record-offline',
-      'Video meetings',
-      'Tap Record, Start: "Recorder service is not reachable" + Retry',
       false,
     ),
     ('New project', '/leader/projects/new', 'Phase 2', null, false),
@@ -375,9 +358,30 @@ final previewEntries = <PreviewEntry>[
 
   // ------------------------------------------------------------ Member
   ..._member([
-    ('Home', '/member/projects', 'Home', 'Leave banner, Projects', true),
+    (
+      'Home',
+      '/member/projects',
+      'Home',
+      'Live meeting card (Client demo, +1 more), Leave banner, Projects '
+          'with All / My Projects',
+      true,
+    ),
     ('My Tasks', '/member/tasks', 'Phase 3', null, true),
-    ('Meet', '/member/meet', 'Home', 'Meetings list (tab)', true),
+    ('Search (empty)', searchPath, 'Search', 'Recents + quick searches', false),
+    (
+      'Search (results)',
+      '$searchPath?q=design',
+      'Search',
+      '"design": only what this Member can read',
+      false,
+    ),
+    (
+      'Meet',
+      '/member/meet',
+      'Home',
+      'No New button; Live now, Accept / Decline, Join (dot on the tab)',
+      true,
+    ),
     (
       'Completed projects',
       completedProjectsPath(adminView: false),
@@ -491,20 +495,33 @@ final previewEntries = <PreviewEntry>[
       false,
     ),
     (
-      'Call: in call (Member)',
-      '/preview/call/${MockMeetings.huddle}/call',
+      'Meeting detail: live now (Join)',
+      meetingDetailPath(MockMeetings.clientDemo, adminView: false),
       'Video meetings',
-      'No "End meeting for everyone"',
+      'Client demo, started by Tariq; agenda, role pills',
       false,
     ),
     (
-      'Call: host is recording (Member)',
-      '/preview/call/${MockMeetings.huddle}/recorded',
+      'Call lobby: host not started yet',
+      '/meeting/${MockMeetings.huddle}/call',
       'Video meetings',
-      'Notice (OK / Leave meeting) + Recording chip',
+      'Design huddle: "The host hasn\'t started yet…"',
       false,
     ),
-    ('Notifications', '/notifications', 'Phase 8', 'Mark all as read', false),
+    (
+      'Call: in call (Member)',
+      '/preview/call/${MockMeetings.huddle}/call',
+      'Video meetings',
+      'No End for everyone / Ask to mute; waiting for the host',
+      false,
+    ),
+    (
+      'Notifications',
+      '/notifications',
+      'Phase 8',
+      'Meeting started (opens the lobby), scheduled, cancelled',
+      false,
+    ),
   ]),
 
   // -------------------------------------------------------------- Auth

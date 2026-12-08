@@ -159,8 +159,6 @@ void main() {
       }
       for (final path in [
         '/leader/settings/team',
-        '/leader/meeting-records',
-        '/leader/meeting-records/mt1',
       ]) {
         expect(authRedirect(_signedIn(UserRole.leader), path), isNull);
         expect(
@@ -176,5 +174,54 @@ void main() {
       authRedirect(_signedIn(UserRole.member), '/leader/projects/new'),
       '/member/projects',
     );
+  });
+  test('Member bar: same icons and positions as the Admin bar, except My '
+      'Tasks (1); Chat at 2, Meet at 3', () {
+    expect(memberDestinations.map((d) => d.label).toList().indexOf('Chat'), 2);
+    expect(memberDestinations.map((d) => d.label).toList().indexOf('Meet'), 3);
+    for (final i in [0, 2, 3, 4]) {
+      expect(memberDestinations[i].icon, leaderDestinations[i].icon);
+      expect(
+        memberDestinations[i].selectedIcon,
+        leaderDestinations[i].selectedIcon,
+      );
+      expect(memberDestinations[i].label, leaderDestinations[i].label);
+    }
+    expect(memberDestinations.map((d) => d.label), isNot(contains('Leave')));
+  });
+
+  test('Members are sent home from every Admin route (tabs, deep links)', () {
+    for (final path in [
+      '/leader/projects',
+      '/leader/calendar',
+      '/leader/chat',
+      '/leader/profile',
+      '/leader/projects/new',
+      '/leader/projects/p1',
+      '/leader/meetings/m1',
+      '/leader/meetings/new',
+      '/leader/meetings/instant',
+      '/leader/analytics',
+      '/leader/settings/team',
+    ]) {
+      expect(
+        authRedirect(_signedIn(UserRole.member), path),
+        '/member/projects',
+        reason: path,
+      );
+    }
+    for (final path in [
+      '/member/projects',
+      '/member/tasks',
+      '/member/chat',
+      '/member/meet',
+      '/member/profile',
+      '/member/meetings/m1',
+      '/meeting/m1/call',
+      '/notifications',
+    ]) {
+      expect(authRedirect(_signedIn(UserRole.member), path), isNull,
+          reason: path);
+    }
   });
 }

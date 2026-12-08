@@ -4,10 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/state_views.dart';
 import '../../auth/application/session_role_provider.dart';
-import '../../profile/presentation/settings_paths.dart';
 import '../../projects/application/projects_providers.dart';
 import '../application/meeting_permissions.dart';
-import '../application/meeting_records_providers.dart';
 import '../application/meetings_providers.dart';
 import 'meeting_paths.dart';
 import 'widgets/meeting_detail_body.dart';
@@ -37,16 +35,6 @@ class MeetingDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Meeting'),
         actions: [
-          // The host Admin's private record, once the meeting is over.
-          if (meeting != null &&
-              meeting.organizerId == uid &&
-              ref.watch(isAdminSessionProvider) &&
-              canAddRecord(meeting, now: now))
-            IconButton(
-              tooltip: 'Meeting record',
-              icon: const Icon(Icons.description_outlined),
-              onPressed: () => context.push(meetingRecordPath(meetingId)),
-            ),
           if (permissions?.canEdit ?? false)
             Padding(
               padding: const EdgeInsets.only(right: 8),

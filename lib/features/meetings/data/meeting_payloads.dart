@@ -10,13 +10,20 @@ import 'meeting.dart';
 // - rescheduled: `meeting_updated_<mid>_<version>_<uid>`, where `version`
 //   is the meeting's new `scheduleVersion` (once per reschedule);
 // - cancelled: `meeting_cancelled_<mid>_<uid>`, in the batch that deletes
-//   the meeting (cancel = delete, before it starts).
+//   the meeting (cancel = delete, before it starts);
+// - started: `meeting_started_<mid>_<uid>`, in the write that sets the
+//   in-app meeting's `startedAt` for the first time (the host's first
+//   join).
 // Every meeting notice also carries a snapshot (`meetingTitle`,
 // `meetingStartAt`), so it still reads right once the meeting is gone.
 
 const meetingScheduledType = 'meeting_scheduled';
 const meetingUpdatedType = 'meeting_updated';
 const meetingCancelledType = 'meeting_cancelled';
+const meetingStartedType = 'meeting_started';
+
+/// The subtitle of a `meeting_started` notice.
+const meetingStartedDetail = 'Tap to join now';
 
 String meetingScheduledNotificationId(String meetingId, String recipient) =>
     'meeting_scheduled_${meetingId}_$recipient';
@@ -29,6 +36,9 @@ String meetingUpdatedNotificationId(
 
 String meetingCancelledNotificationId(String meetingId, String recipient) =>
     'meeting_cancelled_${meetingId}_$recipient';
+
+String meetingStartedNotificationId(String meetingId, String recipient) =>
+    'meeting_started_${meetingId}_$recipient';
 
 /// Who hears about a meeting: every participant except the organizer.
 List<String> meetingRecipients(
@@ -61,6 +71,7 @@ Map<String, dynamic> meetingNotification({
     'message': switch (type) {
       meetingScheduledType => '${clipText(organizerName, 60)} scheduled $title',
       meetingUpdatedType => '$title was rescheduled',
+      meetingStartedType => '${clipText(organizerName, 60)} started $title',
       _ => '$title was cancelled',
     },
     'detail': clipText(detail, 140),
@@ -105,6 +116,35 @@ MeetingCancelWrites meetingCancelWrites(
       ),
   },
 );
+
+/// The host's first join of in-app meeting [meeting]: a `meeting_started`
+/// notice per participant but the organizer (fixed id), keyed by id,
+/// written in the same write as `startedAt` (the rules check it with
+/// `getAfter`). Without `createdAt` (the writer adds the server
+/// timestamp). [hostName] falls back to "The host".
+Map<String, Map<String, dynamic>> meetingStartedNotices(
+  Meeting meeting, {
+  required String hostName,
+}) {
+  final name = hostName.trim().isEmpty ? 'The host' : hostName.trim();
+  return {
+    for (final uid in meetingRecipients(
+      meeting.participantIds,
+      meeting.organizerId,
+    ))
+      meetingStartedNotificationId(meeting.id, uid): meetingNotification(
+        type: meetingStartedType,
+        recipient: uid,
+        organizerUid: meeting.organizerId,
+        organizerName: name,
+        meetingTitle: meeting.title,
+        projectId: meeting.projectId,
+        meetingId: meeting.id,
+        detail: meetingStartedDetail,
+        meetingStartAt: meeting.startAt,
+      ),
+  };
+}
 
 /// Whether the organizer may still cancel (= delete) [m] at [now]: it
 /// hasn't started (by the clock or, in-app, by the host joining). The

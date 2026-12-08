@@ -39,8 +39,10 @@ class ProjectsHeader extends StatelessWidget {
                   child: LabelPill(
                     key: const ValueKey('projects-active-count'),
                     label: '$active active',
-                    background: home.countChipBackground,
-                    foreground: home.countChipForeground,
+                    background: home.activeChipBackground,
+                    foreground: home.activeChipText,
+                    dot: home.activeChipDot,
+                    border: home.activeChipBorder,
                   ),
                 ),
             ],

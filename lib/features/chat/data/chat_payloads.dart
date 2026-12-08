@@ -138,3 +138,46 @@ Map<String, Object?> groupMarkReadUpdate({
   required String me,
   required int messageCount,
 }) => {'readCount.$me': messageCount};
+
+/// "Delete chat" (for me only) on a DM or my self chat: my own
+/// `clearedAt` (= [now], the server time) and my own unread count (0),
+/// nothing else. The other person's copy is untouched.
+Map<String, Object?> clearChatUpdate({
+  required String me,
+  required Object now,
+}) => {'clearedAt.$me': now, 'unreadCounts.$me': 0};
+
+/// "Delete chat" on a group: my own `clearedAt` (= [now]) and my own
+/// readCount = the current [messageCount] (read in the same transaction),
+/// so my unread becomes 0.
+Map<String, Object?> groupClearChatUpdate({
+  required String me,
+  required Object now,
+  required int messageCount,
+}) => {'clearedAt.$me': now, 'readCount.$me': messageCount};
+
+/// Undo of "Delete chat": removes only my own `clearedAt` key ([delete]
+/// stands for `FieldValue.delete()`). My unread count stays 0.
+Map<String, Object?> restoreChatUpdate({
+  required String me,
+  required Object delete,
+}) => {'clearedAt.$me': delete};
+
+/// The update "Delete chat" writes on [data] (a stored conversation) for
+/// [me]: the group or the DM / self shape.
+Map<String, Object?> clearUpdateFor(
+  Map<String, Object?> data, {
+  required String me,
+  required Object now,
+}) => data['type'] == 'group'
+    ? groupClearChatUpdate(
+        me: me,
+        now: now,
+        messageCount: (data['messageCount'] as num?)?.toInt() ?? 0,
+      )
+    : clearChatUpdate(me: me, now: now);
+
+/// How many conversations one "Delete chat" transaction clears: Firestore
+/// allows 20 rules access calls per transaction / batch (the clear rules
+/// make none), and a small chunk keeps contention retries cheap.
+const clearChunkSize = 20;

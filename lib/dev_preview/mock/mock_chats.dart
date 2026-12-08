@@ -10,6 +10,8 @@ import 'mock_people.dart';
 /// - Group "Design Team" (Tariq created it; Ayesha, Sara, Bilal): 4
 ///   messages, 1 unread for Tariq, all read by Ayesha.
 /// - Group "QA Sync" (Tariq, Bilal, Zain): no messages yet.
+/// - Tariq ↔ Zain: deleted by Tariq ("Delete chat", for him only) after
+///   its last message, so it's hidden from his list; Zain keeps it.
 abstract final class MockChats {
   static const designTeam = 'grpDesignTeam';
   static const qaSync = 'grpQaSync';
@@ -22,6 +24,7 @@ abstract final class MockChats {
     MockPeople.tariq,
     MockPeople.ayesha,
   );
+  static final tariqZain = dmConversationId(MockPeople.tariq, MockPeople.zain);
   static final ayeshaSara = dmConversationId(
     MockPeople.ayesha,
     MockPeople.sara,
@@ -75,6 +78,10 @@ abstract final class MockChats {
         9,
         30,
       ),
+    ],
+    tariqZain: [
+      _m('tz1', MockPeople.zain, 'Old build notes, ignore.', 5, 11, 0),
+      _m('tz2', MockPeople.tariq, 'Noted, thanks.', 5, 11, 10),
     ],
     tariqSelf: [
       _m(
@@ -143,6 +150,14 @@ abstract final class MockChats {
       MockPeople.sara,
       unread: {MockPeople.ayesha: 1, MockPeople.sara: 0},
       readAt: {MockPeople.sara: DateTime(2026, 11, 9, 9, 30)},
+    ),
+    _conversation(
+      tariqZain,
+      MockPeople.tariq,
+      MockPeople.zain,
+      unread: {MockPeople.tariq: 0, MockPeople.zain: 0},
+      readAt: {MockPeople.zain: DateTime(2026, 11, 5, 11, 10)},
+      clearedAt: {MockPeople.tariq: DateTime(2026, 11, 6, 9)},
     ),
     _conversation(
       tariqSelf,
@@ -226,6 +241,7 @@ abstract final class MockChats {
     String b, {
     required Map<String, int> unread,
     required Map<String, DateTime> readAt,
+    Map<String, DateTime?> clearedAt = const {},
   }) {
     final last = messages[cid]!.last;
     return Conversation(
@@ -238,6 +254,7 @@ abstract final class MockChats {
       lastMessageId: last.id,
       readAt: readAt,
       unreadCounts: unread,
+      clearedAt: clearedAt,
     );
   }
 }

@@ -7,13 +7,17 @@ import '../../projects/application/projects_providers.dart';
 import '../application/chat_providers.dart';
 import '../data/chat_repository.dart';
 import '../data/conversation.dart';
+import 'widgets/delete_chats.dart';
 import 'widgets/message_composer.dart';
 import 'widgets/messages_list.dart';
 
 /// A 1:1 conversation with [otherUid], live. Before the first message the
 /// conversation doesn't exist and nothing is written: the screen shows
 /// "Say hello" and the first Send creates it with that message. While
-/// open, it marks the conversation read for me.
+/// open, it marks the conversation read for me. The 3-dot menu's "Delete
+/// chat" deletes it for me only, then closes the screen; after that (or
+/// when opened from New chat later) it shows only newer messages, or
+/// "Say hello" when there are none.
 class ConversationScreen extends ConsumerStatefulWidget {
   const ConversationScreen({
     super.key,
@@ -125,6 +129,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             ),
           ],
         ),
+        actions: [if (cid != null) ChatMenu(cid: cid)],
       ),
       body: cid == null
           ? const EmptyState(
@@ -152,10 +157,12 @@ class _Body extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(currentUidProvider);
     // Error first (see ChatsListBody): never an endless spinner.
     return switch (ref.watch(conversationProvider(cid))) {
       AsyncValue(hasValue: true, :final value) =>
-        value != null
+        // Deleted by me with nothing newer: like a new chat.
+        value != null && (me == null || !value.isHiddenFor(me))
             ? MessagesList(cid: cid)
             : self
             ? const EmptyState(

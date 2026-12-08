@@ -46,6 +46,28 @@ class PreviewTaskActivityRepository implements TaskActivityRepository {
 
   String _id() => 'preview-${_nextId++}';
 
+  /// Every comment / history path under one task (project delete).
+  List<String> childPaths(String projectId, String taskId) {
+    final task = 'projects/$projectId/tasks/$taskId';
+    final k = key(projectId, taskId);
+    return [
+      for (final c in _comments[k] ?? const <TaskComment>[])
+        '$task/comments/${c.id}',
+      for (final h in _history[k] ?? const <TaskHistoryEntry>[])
+        '$task/history/${h.id}',
+    ];
+  }
+
+  /// Removes one comment / history doc by path (project delete).
+  void removeChild(String path) {
+    final p = path.split('/');
+    if (p.length != 6) return;
+    final k = key(p[1], p[3]);
+    if (p[4] == 'comments') _comments[k]?.removeWhere((c) => c.id == p[5]);
+    if (p[4] == 'history') _history[k]?.removeWhere((h) => h.id == p[5]);
+    _store.notify();
+  }
+
   @override
   Stream<List<TaskComment>> watchComments(String projectId, String taskId) =>
       _store.watch(

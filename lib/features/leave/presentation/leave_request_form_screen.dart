@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/responsive.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../projects/application/projects_providers.dart';
 import '../application/leave_providers.dart';
@@ -36,7 +37,7 @@ class LeaveRequestFormScreen extends ConsumerWidget {
       body = Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
+          constraints: const BoxConstraints(maxWidth: ContentWidth.single),
           child: LeaveRequestForm(
             balance: balance.value!,
             settings: settings.value!,
