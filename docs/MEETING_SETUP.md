@@ -7,7 +7,9 @@ built on [LiveKit](https://livekit.io) (`livekit_client`). This page covers:
 - the three values the app needs;
 - how to run the app with them;
 - what the free plan allows;
-- moving from the development token provider to a token server.
+- moving from the development token provider to a token server;
+- the free token endpoint on Vercel (`/api/token`), used by the web
+  deployment and the APK.
 
 **Never commit a key or secret.** `livekit.local.json` is in `.gitignore`.
 Only `livekit.local.example.json` (placeholders) is committed. Don't paste
@@ -122,7 +124,8 @@ To join a room, each person needs a LiveKit token (a signed JWT).
 That's the real enforcement. To switch:
 
 1. Run or deploy the server (README: local, Render, Railway, Cloud Run,
-   Firebase Functions on Blaze).
+   Firebase Functions on Blaze), or use the Vercel function `/api/token`
+   (section 6), which is the same endpoint and is free.
 2. Set `"LIVEKIT_TOKEN_URL": "https://<host>/token"` in
    `livekit.local.json`.
 3. **Remove `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`** from
@@ -131,6 +134,102 @@ That's the real enforcement. To switch:
 
 The app sends `Authorization: Bearer <Firebase ID token>` and
 `{"meetingId": "<id>"}`, and expects `{"token": "…"}` back.
+
+## 6. Token endpoint on Vercel (free, used by the web deployment)
+
+The Vercel project that serves the web app (<https://protrack-io.vercel.app>)
+also runs the token endpoint as a serverless function: `api/token.js`, at
+`/api/token`. It's free on the Hobby plan (no card). It does exactly what
+`server/livekit-token/` does, with the same rules
+(`server/livekit-token/meeting_access.js`):
+
+- verifies the Firebase ID token (`Authorization: Bearer …`, firebase-admin);
+- reads `meetings/{meetingId}` and allows only the organizer or a
+  participant, of an in-app meeting that isn't cancelled, isn't ended
+  (`endedAt`) and is inside the join window (10 minutes before `startAt`
+  until 30 minutes after `endAt`; instant meetings: 3 hours after
+  `startedAt`);
+- returns `{"token": "…"}`: room = meeting id, identity = the verified
+  uid, name from `users/{uid}`, join / publish / subscribe / data grants,
+  valid 2 hours.
+
+Replies: **401** missing or invalid ID token, **403** not allowed (not
+invited, cancelled, not in-app, too early), **404** meeting not found,
+**410** meeting ended, **500** anything else (short JSON, no details).
+CORS allows the Vercel domain (and this project's preview URLs) and
+`localhost` / `127.0.0.1`. Android sends no `Origin` and needs no CORS.
+More origins: `CORS_ORIGINS` (comma-separated).
+
+### Vercel environment variables
+
+Vercel dashboard → the project → **Settings → Environment Variables**. Add
+these for **Production** (and Preview if you use preview deployments):
+
+| Name | Value | Used by |
+|---|---|---|
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | The whole service-account JSON file, pasted as one value. Get it from Firebase console → Project settings → Service accounts → **Generate new private key**. | function only (secret) |
+| `LIVEKIT_API_KEY` | LiveKit Cloud → Settings → API keys | function only (secret) |
+| `LIVEKIT_API_SECRET` | LiveKit Cloud → Settings → API keys | function only (secret) |
+| `LIVEKIT_URL` | `wss://<project>.livekit.cloud` | web build (not secret) |
+| `LIVEKIT_TOKEN_URL` | `/api/token` (optional: it's the default) or `https://protrack-io.vercel.app/api/token` | web build (not secret) |
+
+Then **redeploy** (Deployments → ⋯ → Redeploy). Environment variables only
+reach a new deployment.
+
+How the build uses them (`vercel.json`):
+
+- `installCommand` installs Flutter, then `npm ci` installs the
+  function's packages (root `package.json`: `firebase-admin`,
+  `livekit-server-sdk`).
+- `buildCommand` passes **only** `LIVEKIT_URL` and `LIVEKIT_TOKEN_URL` as
+  `--dart-define`s (`LIVEKIT_TOKEN_URL` defaults to `/api/token`). It
+  never mentions the key or secret, so they can't end up in the web bundle.
+  `String.fromEnvironment` reads dart-defines only, not process
+  environment variables.
+- The SPA rewrite skips `/api/`, so `/api/token` reaches the function.
+
+With `LIVEKIT_TOKEN_URL` set, the app uses `HttpTokenProvider`. A relative
+`/api/token` is resolved against the page's own origin (`Uri.base`).
+
+To check it's live: `curl -i -X POST https://protrack-io.vercel.app/api/token`
+should answer `401 {"error":"missing token"}`. A 500 means a variable is
+missing or `FIREBASE_SERVICE_ACCOUNT_JSON` isn't valid JSON (see the
+function's logs in Vercel; they name the problem, never the value).
+
+### APK against the same endpoint
+
+Build with only the URL and the **absolute** token URL. No key, no secret:
+
+```sh
+flutter build apk --release \
+  --dart-define=LIVEKIT_URL=wss://<project>.livekit.cloud \
+  --dart-define=LIVEKIT_TOKEN_URL=https://protrack-io.vercel.app/api/token
+```
+
+Or put just those two in a separate defines file (e.g.
+`livekit.release.json`, also kept out of git) and use
+`--dart-define-from-file`. Don't reuse a `livekit.local.json` that still
+holds `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`: whatever is in the file is
+compiled in. A relative `/api/token` doesn't work in the APK; the app then
+says "LIVEKIT_TOKEN_URL must be an absolute https:// URL".
+
+### Security note
+
+- The LiveKit secret and the service-account key live **only** in Vercel's
+  environment variables, used by the function at runtime. They are never
+  in the repo, the web bundle or the APK. The function never logs tokens,
+  keys or the secret.
+- Every token needs a valid Firebase ID token and passes the same checks
+  as the token server, so a modified client can't join a meeting it isn't
+  invited to, or join after it ended.
+- If a secret was ever compiled into a build (the development provider),
+  rotate it: create a new API key in LiveKit Cloud, update the Vercel
+  variables, redeploy, and delete the old key.
+- The service-account key has admin access to the Firebase project. Keep it
+  only in Vercel, and revoke it in the Google Cloud console if it leaks.
+
+Tests: `npm test` at the repo root (`node:test`, no network) covers the join
+window, `endedAt`, status codes and CORS.
 
 ## How it fits together
 

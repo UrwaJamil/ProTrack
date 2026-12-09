@@ -24,7 +24,8 @@ final meetingTokenProvider = Provider<MeetingTokenProvider>((ref) {
   final config = ref.watch(liveKitConfigProvider);
   if (config.usesTokenServer) {
     return HttpTokenProvider(
-      endpoint: Uri.parse(config.tokenUrl.trim()),
+      // `/api/token` on the web resolves to the page's own origin.
+      endpoint: config.tokenEndpoint(Uri.base),
       idToken: () async =>
           ref.read(firebaseAuthProvider).currentUser?.getIdToken(),
     );

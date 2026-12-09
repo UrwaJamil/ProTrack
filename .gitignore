@@ -75,3 +75,6 @@ server/**/*service-account*.json
 server/**/*serviceAccount*.json
 server/**/*adminsdk*.json
 server/**/serviceAccount*.json
+# Vercel function dependencies (root package.json) and local Vercel CLI state
+/node_modules/
+.vercel/

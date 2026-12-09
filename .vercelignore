@@ -3,3 +3,7 @@ build/
 android/
 firestore-tests/
 design/
+README.md
+node_modules/
+server/**/node_modules/
+flutter/

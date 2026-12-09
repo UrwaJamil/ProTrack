@@ -37,6 +37,13 @@ class LiveKitConfig {
 
   bool get usesTokenServer => tokenUrl.trim().isNotEmpty;
 
+  /// The token server as an absolute URL. A relative [tokenUrl] such as
+  /// `/api/token` (the Vercel deployment) is resolved against [base], the
+  /// page's own URL on the web (`Uri.base`). Android builds need an
+  /// absolute `https://…` URL: there [base] is a `file:` URI, and
+  /// `HttpTokenProvider` refuses anything that isn't http(s).
+  Uri tokenEndpoint(Uri base) => base.resolve(tokenUrl.trim());
+
   /// Enough to join a call: a server URL plus either a token server or a
   /// key and secret to mint tokens with.
   bool get isConfigured =>

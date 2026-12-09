@@ -268,6 +268,7 @@ Details, decisions and known limitations per phase live in `docs/PLAN.md`; this 
 - Small, working increments. After each step run `flutter analyze` and fix issues; run `flutter test` when tests exist.
 - Never commit secrets. `firebase_options.dart` is fine to commit; service-account keys are not.
 - **LiveKit config:** `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` and optional `LIVEKIT_TOKEN_URL` are compile-time defines read only in `LiveKitConfig` (`String.fromEnvironment`), supplied with `flutter run --dart-define-from-file=livekit.local.json`. `livekit.local.json` is git-ignored; only `livekit.local.example.json` (placeholders) is committed. Never open, print, copy or commit the real file, and never put a real key or secret in code, docs, tests or logs (tests use dummy keys). `server/**` keeps `node_modules`, `.env` and service-account JSON out of git.
+- **Vercel token endpoint:** `api/token.js` (`/api/token`, rules shared in `server/livekit-token/meeting_access.js`, tests via root `npm test`) mints LiveKit tokens with `FIREBASE_SERVICE_ACCOUNT_JSON` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` from Vercel env vars only; the web build (`vercel.json`) passes only `LIVEKIT_URL` and `LIVEKIT_TOKEN_URL` as dart-defines, never the key or secret. See `docs/MEETING_SETUP.md` section 6.
 - Every screen needs loading, empty, and error states.
 - Don't add packages without saying why. Prefer well-maintained ones (check pub.dev score).
 - Keep widgets small; extract when a build method passes ~80 lines.

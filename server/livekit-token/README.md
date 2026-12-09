@@ -6,6 +6,10 @@ provider, which compiles the LiveKit API secret into the app.
 
 It is not deployed for you. Nothing here holds a real key or secret.
 
+**On Vercel you don't need this server:** `api/token.js` (repo root) is
+the same endpoint as a free Vercel function, at `/api/token`. Both use the
+same rules in `meeting_access.js`. See docs/MEETING_SETUP.md, section 6.
+
 ## What it does
 
 `POST /token` with `Authorization: Bearer <Firebase ID token>` and the body
@@ -16,10 +20,13 @@ It is not deployed for you. Nothing here holds a real key or secret.
    - the caller is `organizerId` or in `participantIds`;
    - the meeting isn't `cancelled`;
    - `inApp` is `true`;
-   - `endedAt` is not set (the host hasn't ended it for everyone);
-   - now is inside the join window (10 minutes before `startAt` to 30
-     minutes after `endAt`; for instant meetings, `instant: true`, until
-     3 hours after `startedAt`, or after `startAt` before the host joins).
+   - now is not before the join window (10 minutes before `startAt`).
+
+   It refuses with **410** once the meeting is over: `endedAt` is set (the
+   host ended it for everyone), or now is past 30 minutes after `endAt`
+   (instant meetings, `instant: true`: 3 hours after `startedAt`, or after
+   `startAt` before the host joins). A missing meeting is 404, and a missing
+   or invalid ID token is 401.
 3. Returns `{"token": "<LiveKit JWT>"}` (via `livekit-server-sdk`):
    - identity = the caller's uid, name = their `users/{uid}.name`;
    - room = the meeting id;
@@ -27,6 +34,10 @@ It is not deployed for you. Nothing here holds a real key or secret.
    - valid for 2 hours.
 
 `GET /healthz` returns `ok`.
+
+The rules live in `meeting_access.js` (no Firebase, no network). Run
+`npm test` here or at the repo root: `node:test` checks the join window,
+`endedAt` and the Vercel function's status codes and CORS, with fakes.
 
 ## Environment
 

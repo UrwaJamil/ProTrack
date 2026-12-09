@@ -1,0 +1,14 @@
+{
+  "name": "protrack-vercel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vercel deployment of ProTrack: Flutter web (build/web) plus the LiveKit token function in api/ (docs/MEETING_SETUP.md). The Flutter app itself is built by vercel.json, not npm.",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test server/livekit-token/test/meeting_access.test.js server/livekit-token/test/vercel_token.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.4.0",
+    "livekit-server-sdk": "^2.13.0"
+  }
+}

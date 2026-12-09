@@ -6,7 +6,8 @@
 // -> 200 { "token": "<LiveKit JWT>" }
 //
 // The caller must be the meeting's organizer or one of its participantIds,
-// and the meeting must not be cancelled. The LiveKit identity is the
+// and the meeting must be in-app, not cancelled, not ended (410) and inside
+// the join window (meeting_access.js). The LiveKit identity is the
 // verified Firebase uid and the room is the meeting id, so a client can't
 // pick someone else's identity or another room.
 //
@@ -21,6 +22,13 @@ const express = require('express');
 const cors = require('cors');
 const admin = require('firebase-admin');
 const { AccessToken } = require('livekit-server-sdk');
+// Rules shared with the Vercel function (api/token.js).
+const {
+  TOKEN_TTL,
+  isValidMeetingId,
+  checkMeetingAccess,
+  meetingGrant,
+} = require('./meeting_access');
 
 const { LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET } = process.env;
 if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET) {
@@ -32,16 +40,6 @@ if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET) {
 
 admin.initializeApp();
 const db = admin.firestore();
-
-// Same as the app (meeting_join.dart): open from 10 minutes before the
-// start until 30 minutes after the end.
-const OPENS_BEFORE_MS = 10 * 60 * 1000;
-const CLOSES_AFTER_MS = 30 * 60 * 1000;
-// Instant meetings (instant: true) stay open this long after the host
-// joined (startedAt), or after startAt before that (the app's
-// instantMeetingMaxDuration).
-const INSTANT_MAX_MS = 3 * 60 * 60 * 1000;
-const TOKEN_TTL = '2h';
 
 const app = express();
 const origins = (process.env.CORS_ORIGINS || '')
@@ -65,35 +63,17 @@ app.post('/token', async (req, res) => {
   }
 
   const meetingId = req.body && req.body.meetingId;
-  if (typeof meetingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(meetingId)) {
+  if (!isValidMeetingId(meetingId)) {
     return res.status(400).json({ error: 'bad meetingId' });
   }
 
   const snap = await db.doc(`meetings/${meetingId}`).get();
-  if (!snap.exists) return res.status(404).json({ error: 'not found' });
-  const m = snap.data();
-
-  const invited =
-    m.organizerId === user.uid ||
-    (Array.isArray(m.participantIds) && m.participantIds.includes(user.uid));
-  if (!invited) return res.status(403).json({ error: 'not invited' });
-  if (m.status === 'cancelled') {
-    return res.status(403).json({ error: 'cancelled' });
-  }
-  if (m.inApp !== true) return res.status(403).json({ error: 'not in-app' });
-
-  // Ended for everyone by the host: nobody gets back in.
-  if (m.endedAt) return res.status(403).json({ error: 'ended' });
-
-  const now = Date.now();
-  const start = m.startAt.toMillis();
-  const closes =
-    m.instant === true
-      ? (m.startedAt ? m.startedAt.toMillis() : start) + INSTANT_MAX_MS
-      : m.endAt.toMillis() + CLOSES_AFTER_MS;
-  if (now < start - OPENS_BEFORE_MS || now > closes) {
-    return res.status(403).json({ error: 'outside the join window' });
-  }
+  const access = checkMeetingAccess(
+    snap.exists ? snap.data() : null,
+    user.uid,
+    Date.now(),
+  );
+  if (!access.ok) return res.status(access.status).json({ error: access.error });
 
   // The display name comes from the users doc, not from the request.
   const profile = await db.doc(`users/${user.uid}`).get();
@@ -104,13 +84,7 @@ app.post('/token', async (req, res) => {
     name: String(name).slice(0, 60),
     ttl: TOKEN_TTL,
   });
-  at.addGrant({
-    roomJoin: true,
-    room: meetingId,
-    canPublish: true,
-    canSubscribe: true,
-    canPublishData: true,
-  });
+  at.addGrant(meetingGrant(meetingId));
   // Logs only who joined which meeting, never tokens or secrets.
   console.log(`token issued: meeting=${meetingId} uid=${user.uid}`);
   return res.json({ token: await at.toJwt() });

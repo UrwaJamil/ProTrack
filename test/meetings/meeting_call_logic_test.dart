@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:team_project_manager/dev_preview/fakes/preview_meeting_repository.dart';
 import 'package:team_project_manager/features/meetings/application/meeting_call_providers.dart';
 import 'package:team_project_manager/features/meetings/application/meeting_join.dart';
@@ -200,6 +204,88 @@ void main() {
         ).read(meetingTokenProvider),
         isA<HttpTokenProvider>(),
       );
+    });
+  });
+
+  group('token endpoint (Vercel /api/token)', () {
+    test('a relative LIVEKIT_TOKEN_URL resolves against the page origin', () {
+      const config = LiveKitConfig(url: 'wss://x', tokenUrl: '/api/token');
+      expect(
+        config
+            .tokenEndpoint(Uri.parse('https://protrack-io.vercel.app/#/meet'))
+            .toString(),
+        'https://protrack-io.vercel.app/api/token',
+      );
+      expect(
+        config.tokenEndpoint(Uri.parse('http://localhost:5000/')).toString(),
+        'http://localhost:5000/api/token',
+      );
+    });
+
+    test('an absolute LIVEKIT_TOKEN_URL is kept as is', () {
+      const config = LiveKitConfig(
+        url: 'wss://x',
+        tokenUrl: ' https://protrack-io.vercel.app/api/token ',
+      );
+      expect(
+        config.tokenEndpoint(Uri.parse('file:///')).toString(),
+        'https://protrack-io.vercel.app/api/token',
+      );
+    });
+
+    HttpTokenProvider provider(Uri endpoint, http.Client client) =>
+        HttpTokenProvider(
+          endpoint: endpoint,
+          idToken: () async => 'id-token',
+          client: client,
+        );
+    Future<String> ask(HttpTokenProvider p) =>
+        p.tokenFor(roomName: 'm1', identity: 'u', displayName: 'U');
+
+    test('sends the ID token and meeting id, returns the token', () async {
+      late http.Request sent;
+      final client = MockClient((req) async {
+        sent = req;
+        return http.Response(jsonEncode({'token': 'jwt'}), 200);
+      });
+      final token = await ask(
+        provider(Uri.parse('https://h.example/api/token'), client),
+      );
+      expect(token, 'jwt');
+      expect(sent.method, 'POST');
+      expect(sent.headers['Authorization'], 'Bearer id-token');
+      expect(jsonDecode(sent.body)['meetingId'], 'm1');
+    });
+
+    test('maps 401 / 403 / 404 / 410 / 500 to short messages', () async {
+      Future<String> messageFor(int status) async {
+        final client = MockClient((_) async => http.Response('{}', status));
+        try {
+          await ask(provider(Uri.parse('https://h.example/api/token'), client));
+        } on MeetingTokenException catch (e) {
+          return e.message;
+        }
+        fail('expected an error');
+      }
+
+      expect(await messageFor(401), 'Please sign in again');
+      expect(await messageFor(403), 'Not invited to this meeting');
+      expect(await messageFor(404), 'This meeting no longer exists');
+      expect(await messageFor(410), 'Meeting ended');
+      expect(await messageFor(500), 'Token server replied 500');
+    });
+
+    test('refuses a non-http endpoint (relative URL on Android)', () async {
+      var called = false;
+      final client = MockClient((_) async {
+        called = true;
+        return http.Response('{}', 200);
+      });
+      await expectLater(
+        ask(provider(Uri.parse('file:///api/token'), client)),
+        throwsA(isA<MeetingTokenException>()),
+      );
+      expect(called, isFalse);
     });
   });
 

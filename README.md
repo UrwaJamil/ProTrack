@@ -115,6 +115,8 @@ flutter run --dart-define-from-file=livekit.local.json
 ```
 Without it, everything else works and meeting buttons say "Video meetings are not configured". Full steps and the security note are in [docs/MEETING_SETUP.md](docs/MEETING_SETUP.md).
 
+For a real deployment, use the **token endpoint** instead of putting the LiveKit secret in the app: the Vercel project also deploys `api/token.js` (`/api/token`, free on the Hobby plan). It checks the Firebase user is invited and returns a LiveKit token. The web build and the APK then need only `LIVEKIT_URL` and `LIVEKIT_TOKEN_URL`, with no key or secret. Setup: [docs/MEETING_SETUP.md](docs/MEETING_SETUP.md), section 6.
+
 ### 5. Preview the UI without Firebase
 ```sh
 flutter run -t lib/dev_preview/main_preview.dart
@@ -126,6 +128,7 @@ flutter run -t lib/dev_preview/main_preview.dart
 flutter analyze
 flutter test
 cd firestore-tests && npm install && npm test
+npm test   # repo root: token endpoint rules (node:test, no network)
 ```
 
 ## Documentation

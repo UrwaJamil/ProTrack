@@ -121,6 +121,11 @@ class HttpTokenProvider implements MeetingTokenProvider {
     required String identity,
     required String displayName,
   }) async {
+    if (!endpoint.isScheme('https') && !endpoint.isScheme('http')) {
+      throw const MeetingTokenException(
+        'LIVEKIT_TOKEN_URL must be an absolute https:// URL',
+      );
+    }
     final bearer = await idToken();
     if (bearer == null || bearer.isEmpty) {
       throw const MeetingTokenException('Not signed in');
@@ -138,8 +143,15 @@ class HttpTokenProvider implements MeetingTokenProvider {
     } catch (_) {
       throw const MeetingTokenException('Network error');
     }
-    if (res.statusCode == 403) {
-      throw const MeetingTokenException('Not invited to this meeting');
+    switch (res.statusCode) {
+      case 401:
+        throw const MeetingTokenException('Please sign in again');
+      case 403:
+        throw const MeetingTokenException('Not invited to this meeting');
+      case 404:
+        throw const MeetingTokenException('This meeting no longer exists');
+      case 410:
+        throw const MeetingTokenException('Meeting ended');
     }
     if (res.statusCode != 200) {
       throw MeetingTokenException('Token server replied ${res.statusCode}');
