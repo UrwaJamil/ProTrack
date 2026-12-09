@@ -50,6 +50,19 @@ class MeetingStartedException implements Exception {
   String toString() => 'This meeting has already started.';
 }
 
+/// Thrown when ending a meeting whose host never joined (`startedAt` not
+/// set): the rules only accept `endedAt` after `startedAt`.
+class MeetingNotStartedException implements Exception {
+  const MeetingNotStartedException();
+
+  @override
+  String toString() => "This meeting hasn't started yet.";
+}
+
+/// How long "End meeting for everyone" waits for the server before giving
+/// up with an error (the host stays in the call).
+const endMeetingTimeout = Duration(seconds: 15);
+
 /// `meetings/{mid}`. Permissions are enforced by Firestore rules; callers
 /// check `MeetingPermissions` for the UI. Notices go to every participant
 /// but the organizer, written in the same batch / transaction as the
@@ -265,6 +278,31 @@ class MeetingRepository {
           });
         }
       });
+
+  /// "End meeting for everyone" (organizer only, in the rules): sets
+  /// `endedAt` to the server time, once, and nothing else in that write
+  /// (the rules require exactly that, after `startedAt`). Every open call
+  /// screen listens to the meeting and leaves when it appears; the Live
+  /// card and Join buttons go away.
+  ///
+  /// A transaction, so it fails fast offline instead of queueing (the host
+  /// stays in the call and sees an error). Already ended = done. Throws
+  /// [MeetingClosedException] if the meeting is gone or cancelled and
+  /// [MeetingNotStartedException] before the host's first join.
+  Future<void> endForEveryone(String meetingId) => _firestore
+      .runTransaction((tx) async {
+        final ref = _meetings.doc(meetingId);
+        final current = _tryParse(await tx.get(ref));
+        if (current == null || current.isCancelled) {
+          throw const MeetingClosedException();
+        }
+        if (current.endedAt != null) return;
+        if (current.startedAt == null) {
+          throw const MeetingNotStartedException();
+        }
+        tx.update(ref, {'endedAt': FieldValue.serverTimestamp()});
+      })
+      .timeout(endMeetingTimeout);
 
   /// A participant's own reply: only `rsvp.<uid>` (and `updatedAt`)
   /// change, as the rules require.

@@ -100,7 +100,9 @@ void main() {
       expect(find.text('Opens 10 minutes before the start'), findsOneWidget);
     });
 
-    testWidgets('ended (after end + 30 min): disabled', (tester) async {
+    testWidgets('ended (after end + 30 min): no button, "Meeting ended"', (
+      tester,
+    ) async {
       await pumpMeetings(
         tester,
         uid: 'member1',
@@ -108,8 +110,7 @@ void main() {
         // 12:00–13:00; closed since 13:30.
         meetings: [testMeeting(inApp: true, start: DateTime(2026, 11, 17, 12))],
       );
-      final join = find.byKey(const ValueKey('meeting-join-button'));
-      expect(tester.widget<FilledButton>(join).onPressed, isNull);
+      expect(find.byKey(const ValueKey('meeting-join-button')), findsNothing);
       expect(find.text('Meeting ended'), findsOneWidget);
     });
 
@@ -620,10 +621,11 @@ void main() {
           const CallSignal(CallSignalType.meetingEnded, from: 'admin'),
         );
         await tester.pumpAndSettle();
-        expect(find.text('The host ended the meeting'), findsOneWidget);
         expect(room.hasLeft, isTrue);
-        await tapVisible(tester, find.byKey(const ValueKey('call-close')));
-        expect(find.text('The host ended the meeting'), findsNothing);
+        // Back on the screen underneath, saying why.
+        expect(find.byKey(const ValueKey('call-leave')), findsNothing);
+        expect(find.text('The host ended this meeting'), findsOneWidget);
+        expect(find.text('Home'), findsOneWidget);
       },
     );
 

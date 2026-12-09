@@ -169,6 +169,7 @@ class PreviewMeetingRepository implements MeetingRepository {
       scheduleVersion: 0,
       createdAt: DateTime.now(),
       inApp: draft.inApp,
+      instant: draft.instant && draft.inApp,
     );
     for (final uid in meetingRecipients(meeting.participantIds, me)) {
       _notify(
@@ -193,6 +194,9 @@ class PreviewMeetingRepository implements MeetingRepository {
     if (!current.isOrganizer(me) || draft.projectId != current.projectId) {
       throw const PreviewPermissionDenied('organizer only; project fixed');
     }
+    if (current.endedAt != null) {
+      throw const PreviewPermissionDenied('ended meetings are read-only');
+    }
     _validate(draft, me);
     final edit = meetingEditChange(current, draft);
     // The minimum applies only when participantIds changes.
@@ -216,6 +220,7 @@ class PreviewMeetingRepository implements MeetingRepository {
       scheduleVersion: edit.scheduleVersion,
       createdAt: current.createdAt,
       inApp: current.inApp,
+      instant: current.instant,
       startedAt: current.startedAt,
     );
     if (edit.rescheduled) {
@@ -326,6 +331,47 @@ class PreviewMeetingRepository implements MeetingRepository {
     ).entries) {
       _notify(e.key, e.value);
     }
+    _store.notify();
+  }
+
+  /// Tests: a write by someone else (e.g. the host ending the meeting on
+  /// their device) that this user's listeners then receive. Bypasses the
+  /// rule checks on purpose: it isn't this user's write.
+  void serverWrite(Meeting meeting) {
+    _meetings[meeting.id] = meeting;
+    _store.notify();
+  }
+
+  /// Tests: when set, [endForEveryone] throws it (a network error) and
+  /// changes nothing.
+  Object? endForEveryoneError;
+
+  /// Tests: how many times [endForEveryone] was called.
+  int endForEveryoneCalls = 0;
+
+  /// Tests: [endForEveryone] waits for this first (a slow network).
+  Future<void>? endForEveryoneGate;
+
+  /// Rules: only the organizer, only once `startedAt` is set, only once
+  /// (`endedAt` never changes after it's set), and nothing else in that
+  /// write. A second call after it ended is a no-op, like the real
+  /// transaction (it reads first).
+  @override
+  Future<void> endForEveryone(String meetingId) async {
+    endForEveryoneCalls++;
+    if (endForEveryoneGate case final gate?) await gate;
+    final error = endForEveryoneError;
+    if (error != null) throw error;
+    final current = _meetings[meetingId];
+    if (current == null || current.isCancelled) {
+      throw const MeetingClosedException();
+    }
+    if (current.endedAt != null) return;
+    if (current.startedAt == null) throw const MeetingNotStartedException();
+    if (!current.isOrganizer(_me())) {
+      throw const PreviewPermissionDenied('organizer only');
+    }
+    _meetings[meetingId] = current.copyWith(endedAt: now());
     _store.notify();
   }
 

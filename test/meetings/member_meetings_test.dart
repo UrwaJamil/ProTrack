@@ -557,7 +557,7 @@ void main() {
       expect(find.text('Home'), findsOneWidget);
     });
 
-    testWidgets('"The host ended the meeting" closes the call cleanly', (
+    testWidgets('"The host ended this meeting" closes the call cleanly', (
       tester,
     ) async {
       final room = FakeMeetingRoomController();
@@ -573,9 +573,8 @@ void main() {
         const CallSignal(CallSignalType.meetingEnded, from: 'admin'),
       );
       await tester.pumpAndSettle();
-      expect(find.text('The host ended the meeting'), findsOneWidget);
       expect(room.hasLeft, isTrue);
-      await tapVisible(tester, find.byKey(const ValueKey('call-close')));
+      expect(find.text('The host ended this meeting'), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
     });
 

@@ -1231,4 +1231,199 @@ describe('meeting rules (Phase 13)', () => {
       );
     });
   });
+
+  // -------------------------- End meeting for everyone: endedAt (set once)
+  describe('end for everyone: endedAt', () => {
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore();
+        await db.doc('meetings/running').set(
+          storedMeeting({ inApp: true, startedAt: at(20, 15) }),
+        );
+        await db.doc('meetings/notyet').set(storedMeeting({ inApp: true }));
+        await db.doc('meetings/over').set(
+          storedMeeting({
+            inApp: true,
+            startedAt: at(20, 15),
+            endedAt: at(20, 15, 30),
+          }),
+        );
+        await db.doc('meetings/instant').set(
+          storedMeeting({ inApp: true, instant: true, startedAt: at(20, 15) }),
+        );
+      });
+    });
+
+    it('the host sets endedAt once, to now, alone in the write', async () => {
+      await assertSucceeds(meeting('lead', 'running').update({ endedAt: now() }));
+      // A second time (now it's set) is rejected.
+      await assertFails(meeting('lead', 'running').update({ endedAt: now() }));
+      // Instant meetings end the same way.
+      await assertSucceeds(meeting('lead', 'instant').update({ endedAt: now() }));
+    });
+
+    it('a transaction (read, then write) works for the host', async () => {
+      const db = as('lead');
+      const ref = db.doc('meetings/running');
+      await assertSucceeds(
+        db.runTransaction(async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists) throw new Error('missing');
+          tx.update(ref, { endedAt: now() });
+        }),
+      );
+    });
+
+    it('rejects a Member, another leader and a participant', async () => {
+      await assertFails(meeting('m1', 'running').update({ endedAt: now() }));
+      await assertFails(meeting('m3', 'running').update({ endedAt: now() }));
+      // lead2 leads the project too but isn't the organizer.
+      await assertFails(meeting('lead2', 'running').update({ endedAt: now() }));
+      await assertFails(
+        meeting('m1', 'running').update({
+          'rsvp.m1': 'yes',
+          endedAt: now(),
+          updatedAt: now(),
+        }),
+      );
+    });
+
+    it('rejects extra fields in the same write', async () => {
+      await assertFails(
+        meeting('lead', 'running').update({ endedAt: now(), updatedAt: now() }),
+      );
+      await assertFails(
+        meeting('lead', 'running').update({ endedAt: now(), title: 'Done' }),
+      );
+    });
+
+    it('rejects endedAt before startedAt exists', async () => {
+      await assertFails(meeting('lead', 'notyet').update({ endedAt: now() }));
+      await assertFails(
+        meeting('lead', 'notyet').update({
+          startedAt: now(),
+          endedAt: now(),
+          updatedAt: now(),
+        }),
+      );
+      // Not on external meetings or old meetings either.
+      await assertFails(meeting('lead').update({ endedAt: now() }));
+    });
+
+    it('endedAt must be the server time', async () => {
+      await assertFails(
+        meeting('lead', 'running').update({ endedAt: at(20, 16) }),
+      );
+      await assertFails(meeting('lead', 'running').update({ endedAt: 'now' }));
+    });
+
+    it('endedAt can never be changed or removed', async () => {
+      await assertFails(meeting('lead', 'over').update({ endedAt: now() }));
+      await assertFails(
+        meeting('lead', 'over').update({ endedAt: FieldValue.delete() }),
+      );
+      await assertFails(
+        meeting('lead', 'over').update({
+          endedAt: FieldValue.delete(),
+          updatedAt: now(),
+        }),
+      );
+    });
+
+    it('an ended meeting is read-only to the organizer', async () => {
+      await assertFails(
+        meeting('lead', 'over').update({ title: 'Renamed', updatedAt: now() }),
+      );
+      // Still readable by the people invited.
+      await assertSucceeds(meeting('m1', 'over').get());
+      // And can't be deleted (it started).
+      await assertFails(meeting('lead', 'over').delete());
+    });
+
+    it('endedAt cannot be written on create or by an organizer edit',
+      async () => {
+        await assertFails(
+          meetings('lead').add(
+            newMeeting('lead', { inApp: true, endedAt: now() }),
+          ),
+        );
+        await assertFails(
+          meeting('lead', 'running').update({
+            title: 'Wrap-up',
+            endedAt: now(),
+            updatedAt: now(),
+          }),
+        );
+        // Ordinary edits of a running meeting still work.
+        await assertSucceeds(
+          meeting('lead', 'running').update({
+            title: 'Wrap-up',
+            updatedAt: now(),
+          }),
+        );
+      });
+
+    it('rejects ending a cancelled meeting', async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().doc('meetings/endcx').set(
+          storedMeeting({
+            inApp: true,
+            startedAt: at(20, 15),
+            status: 'cancelled',
+          }),
+        );
+      });
+      await assertFails(meeting('lead', 'endcx').update({ endedAt: now() }));
+    });
+  });
+
+  // ------------------------------------------ instant meetings: instant
+  describe('instant meetings: instant', () => {
+    it('instant: true is accepted on an in-app create only', async () => {
+      await assertSucceeds(
+        meetings('lead').add(newMeeting('lead', { inApp: true, instant: true })),
+      );
+      await assertFails(
+        meetings('lead').add(newMeeting('lead', { instant: true })),
+      );
+      await assertFails(
+        meetings('lead').add(
+          newMeeting('lead', { inApp: false, instant: true }),
+        ),
+      );
+      for (const bad of [false, 'yes', 1, null]) {
+        await assertFails(
+          meetings('lead').add(
+            newMeeting('lead', { inApp: true, instant: bad }),
+          ),
+        );
+      }
+    });
+
+    it('instant never changes after create', async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore();
+        await db.doc('meetings/inst').set(
+          storedMeeting({ inApp: true, instant: true }),
+        );
+        await db.doc('meetings/sched').set(storedMeeting({ inApp: true }));
+      });
+      await assertFails(
+        meeting('lead', 'inst').update({
+          instant: FieldValue.delete(),
+          updatedAt: now(),
+        }),
+      );
+      await assertFails(
+        meeting('lead', 'sched').update({ instant: true, updatedAt: now() }),
+      );
+      await assertFails(
+        meeting('m1', 'sched').update({ instant: true, updatedAt: now() }),
+      );
+      // Other edits keep working.
+      await assertSucceeds(
+        meeting('lead', 'inst').update({ title: 'Quick sync', updatedAt: now() }),
+      );
+    });
+  });
 });

@@ -34,9 +34,11 @@ class LiveMeeting {
 }
 
 /// In-app meetings [uid] organizes or is invited to that are live now
-/// (`startedAt` set and `now <= endAt + 30 min`) or about to start (from
-/// [liveCardLeadTime] before `startAt` until `endAt`, host not joined
-/// yet). Live ones first, then by start. Computed on read, never stored.
+/// ([isMeetingLive]: `startedAt` set, `endedAt` not set, and not past
+/// [meetingClosesAt]) or about to start (from [liveCardLeadTime] before
+/// `startAt` until `endAt`, host not joined yet). A meeting ended for
+/// everyone, or expired, never shows. Live ones first, then by start.
+/// Computed on read, never stored.
 List<LiveMeeting> liveMeetings(
   Iterable<Meeting> all, {
   required String uid,
@@ -45,9 +47,11 @@ List<LiveMeeting> liveMeetings(
   final out = <LiveMeeting>[];
   for (final m in all) {
     if (!m.inApp || m.isCancelled || !mayJoinMeeting(m, uid)) continue;
-    final closes = m.endAt.add(joinClosesAfter);
+    if (isMeetingEnded(m, now: now)) continue;
     if (m.startedAt != null) {
-      if (!now.isAfter(closes)) out.add(LiveMeeting(m, live: true, now: now));
+      if (isMeetingLive(m, now: now)) {
+        out.add(LiveMeeting(m, live: true, now: now));
+      }
       continue;
     }
     final opens = m.startAt.subtract(liveCardLeadTime);

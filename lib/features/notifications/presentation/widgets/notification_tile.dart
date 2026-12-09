@@ -42,7 +42,12 @@ class NotificationTile extends StatelessWidget {
     required this.now,
     required this.onTap,
     this.projectName,
+    this.meetingEnded = false,
   });
+
+  /// A `meeting_started` notice whose meeting has ended: "Ended" instead
+  /// of the join hint (tapping opens the detail, not the call).
+  final bool meetingEnded;
 
   final AppNotification notification;
   final DateTime now;
@@ -122,6 +127,10 @@ class NotificationTile extends StatelessWidget {
     final n = notification;
     final detail = n.detail;
     if (n.type == NotificationType.meetingStarted) {
+      if (meetingEnded) {
+        final title = n.meetingTitle;
+        return title == null || title.isEmpty ? 'Ended' : '$title · Ended';
+      }
       return detail == null || detail.isEmpty ? 'Tap to join now' : detail;
     }
     if (isMeetingNotification(n.type)) {

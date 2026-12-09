@@ -37,6 +37,10 @@ const db = admin.firestore();
 // start until 30 minutes after the end.
 const OPENS_BEFORE_MS = 10 * 60 * 1000;
 const CLOSES_AFTER_MS = 30 * 60 * 1000;
+// Instant meetings (instant: true) stay open this long after the host
+// joined (startedAt), or after startAt before that (the app's
+// instantMeetingMaxDuration).
+const INSTANT_MAX_MS = 3 * 60 * 60 * 1000;
 const TOKEN_TTL = '2h';
 
 const app = express();
@@ -78,10 +82,16 @@ app.post('/token', async (req, res) => {
   }
   if (m.inApp !== true) return res.status(403).json({ error: 'not in-app' });
 
+  // Ended for everyone by the host: nobody gets back in.
+  if (m.endedAt) return res.status(403).json({ error: 'ended' });
+
   const now = Date.now();
   const start = m.startAt.toMillis();
-  const end = m.endAt.toMillis();
-  if (now < start - OPENS_BEFORE_MS || now > end + CLOSES_AFTER_MS) {
+  const closes =
+    m.instant === true
+      ? (m.startedAt ? m.startedAt.toMillis() : start) + INSTANT_MAX_MS
+      : m.endAt.toMillis() + CLOSES_AFTER_MS;
+  if (now < start - OPENS_BEFORE_MS || now > closes) {
     return res.status(403).json({ error: 'outside the join window' });
   }
 

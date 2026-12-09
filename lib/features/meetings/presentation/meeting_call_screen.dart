@@ -28,8 +28,11 @@ import 'widgets/call_participants_sheet.dart';
 /// your name), then the call (participant grid, self-view, controls).
 /// Only the organizer and the participants get in, and only inside the
 /// join window (`meetingJoinStatus`); the token server enforces the same
-/// for real. Always dark, whatever the app theme.
-class MeetingCallScreen extends ConsumerWidget {
+/// for real. A meeting ended for everyone (`endedAt`) or expired can't be
+/// entered ("This meeting has ended"); one that ends while you're inside
+/// takes you out ("The host ended this meeting"). Always dark, whatever
+/// the app theme.
+class MeetingCallScreen extends ConsumerStatefulWidget {
   const MeetingCallScreen({
     super.key,
     required this.meetingId,
@@ -44,7 +47,19 @@ class MeetingCallScreen extends ConsumerWidget {
   final bool openParticipants;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MeetingCallScreen> createState() => _MeetingCallScreenState();
+}
+
+class _MeetingCallScreenState extends ConsumerState<MeetingCallScreen> {
+  /// Set once the session (lobby / call) was shown: from then on the
+  /// session stays mounted and gets every meeting update, so it can react
+  /// to `endedAt` itself instead of being swapped for a gate page.
+  bool _entered = false;
+
+  String get meetingId => widget.meetingId;
+
+  @override
+  Widget build(BuildContext context) {
     return Theme(
       data: AppTheme.darkTheme,
       child: Builder(builder: (context) => _body(context, ref)),
@@ -89,28 +104,50 @@ class MeetingCallScreen extends ConsumerWidget {
             ),
           );
         }
-        final status = meetingJoinStatus(m, uid, now: now);
-        if (!status.isOpen) {
-          return page(
-            EmptyState(
-              icon: Icons.videocam_off_outlined,
-              title: "Can't join right now",
-              message: status.reason!,
-            ),
-          );
+        if (!_entered) {
+          final status = meetingJoinStatus(m, uid, now: now);
+          if (status == MeetingJoinStatus.ended) {
+            return page(
+              EmptyState(
+                key: const ValueKey('call-meeting-ended'),
+                icon: Icons.event_busy_outlined,
+                title: 'This meeting has ended',
+                message: m.title,
+              ),
+            );
+          }
+          if (!status.isOpen) {
+            return page(
+              EmptyState(
+                icon: Icons.videocam_off_outlined,
+                title: "Can't join right now",
+                message: status.reason!,
+              ),
+            );
+          }
+          _entered = true;
         }
         return _CallSession(
           meeting: m,
           uid: uid,
-          autoJoin: autoJoin,
-          openParticipants: openParticipants,
+          autoJoin: widget.autoJoin,
+          openParticipants: widget.openParticipants,
         );
       },
     );
   }
 }
 
-enum _Phase { lobby, call, ended }
+enum _Phase { lobby, call }
+
+/// Shown (as a SnackBar, after the call screen closes) to everyone still in
+/// the call or lobby when the host ends the meeting.
+const hostEndedMeetingMessage = 'The host ended this meeting';
+
+/// Shown to the host when "End meeting for everyone" couldn't be saved;
+/// they stay in the call.
+const endMeetingFailedMessage =
+    "We couldn't end the meeting. Check your connection and try again.";
 
 class _CallSession extends ConsumerStatefulWidget {
   const _CallSession({
@@ -143,11 +180,34 @@ class _CallSessionState extends ConsumerState<_CallSession> {
   _Phase _phase = _Phase.lobby;
   bool _joining = false;
   String? _lobbyError;
-  String _endedTitle = 'You left the meeting';
   bool _awake = false;
+
+  /// The host's "End meeting for everyone" is being saved (double taps
+  /// are ignored; the leave button is disabled meanwhile).
+  bool _ending = false;
+
+  /// Leaving / closing has begun (one way out only).
+  bool _closing = false;
+
+  /// The host's pending `markStarted` write: ending waits for it, since
+  /// the rules accept `endedAt` only after `startedAt`.
+  Future<void>? _starting;
 
   Meeting get _m => widget.meeting;
   bool get _isHost => _m.isOrganizer(widget.uid);
+
+  @override
+  void didUpdateWidget(covariant _CallSession old) {
+    super.didUpdateWidget(old);
+    // The meeting doc is the source of truth: when `endedAt` appears
+    // (the host ended it), everyone else still here leaves. The host who
+    // is ending it right now leaves through [_endForEveryone].
+    if (old.meeting.endedAt == null &&
+        widget.meeting.endedAt != null &&
+        !_ending) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _hostEnded());
+    }
+  }
 
   @override
   void initState() {
@@ -187,8 +247,10 @@ class _CallSessionState extends ConsumerState<_CallSession> {
   void _onSignal(CallSignal s) {
     if (s.from != _m.organizerId || _isHost || !mounted) return;
     switch (s.type) {
+      // A fast path only: the host sends it after `endedAt` is saved, and
+      // the meeting doc listener (didUpdateWidget) does the same.
       case CallSignalType.meetingEnded:
-        unawaited(_finish('The host ended the meeting'));
+        unawaited(_hostEnded());
       case CallSignalType.muteRequest:
         if (!_c.micEnabled) return;
         unawaited(_c.setMic(false));
@@ -242,13 +304,11 @@ class _CallSessionState extends ConsumerState<_CallSession> {
   void _onConnected() {
     _setAwake(true);
     // The host's first join stamps startedAt (once; best effort).
-    if (_isHost && _m.startedAt == null) {
-      unawaited(
-        ref
-            .read(meetingRepositoryProvider)
-            .markStarted(_m.id, hostName: _myName)
-            .catchError((Object _) {}),
-      );
+    if (_isHost && _m.startedAt == null && _starting == null) {
+      _starting = ref
+          .read(meetingRepositoryProvider)
+          .markStarted(_m.id, hostName: _myName)
+          .catchError((Object _) {});
     }
     if (widget.openParticipants) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -262,41 +322,68 @@ class _CallSessionState extends ConsumerState<_CallSession> {
     await _join();
   }
 
-  /// Shows the "ended" page at once, then leaves the room (releasing the
-  /// camera and mic).
-  Future<void> _finish(String title) async {
-    _setAwake(false);
-    if (mounted) {
-      setState(() {
-        _endedTitle = title;
-        _phase = _Phase.ended;
-      });
-    }
+  /// Leaves the room (releasing the camera and mic) and closes the screen.
+  /// [message], if any, shows as a SnackBar on the screen underneath.
+  Future<void> _leaveAndClose({String? message}) async {
+    if (_closing) return;
+    _closing = true;
+    // Captured now: the app's messenger outlives this route.
+    final messenger = ScaffoldMessenger.maybeOf(context);
     final signals = _signals;
     _signals = null;
     unawaited(signals?.cancel());
+    _setAwake(false);
     await _c.leave();
+    _close();
+    if (message != null) {
+      messenger?.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  /// The host ended the meeting (`endedAt` arrived, or their signal):
+  /// leave and go back, saying why.
+  Future<void> _hostEnded() async {
+    if (!mounted || _ending) return;
+    await _leaveAndClose(message: hostEndedMeetingMessage);
   }
 
   Future<void> _onLeave() async {
-    if (!_isHost) {
-      await _c.leave();
-      _setAwake(false);
-      _close();
-      return;
-    }
+    if (_closing || _ending) return;
+    // "Leave" never ends the meeting for the others.
+    if (!_isHost) return _leaveAndClose();
     final choice = await showHostLeaveSheet(context);
     if (choice == null || !mounted) return;
-    if (choice == HostLeaveChoice.endForAll) {
-      try {
-        await _c.sendSignal(CallSignalType.meetingEnded);
-      } catch (_) {
-        // Leaving anyway; the others still see the host leave.
-      }
+    if (choice == HostLeaveChoice.endForAll) return _endForEveryone();
+    await _leaveAndClose();
+  }
+
+  /// "End meeting for everyone": saves `endedAt` first (everyone's call
+  /// screen listens for it), then tells the room, then leaves. If saving
+  /// fails the host stays in the call and sees why.
+  Future<void> _endForEveryone() async {
+    if (_ending || _closing) return;
+    setState(() => _ending = true);
+    try {
+      await _starting;
+      await ref.read(meetingRepositoryProvider).endForEveryone(_m.id);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _ending = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e is MeetingClosedException ? e.toString() : endMeetingFailedMessage,
+          ),
+        ),
+      );
+      return;
     }
-    await _c.leave();
-    _setAwake(false);
-    _close();
+    try {
+      await _c.sendSignal(CallSignalType.meetingEnded);
+    } catch (_) {
+      // Fine: the others leave when they see endedAt on the meeting.
+    }
+    await _leaveAndClose();
   }
 
   void _close() {
@@ -374,20 +461,6 @@ class _CallSessionState extends ConsumerState<_CallSession> {
             ),
           ),
           _Phase.call => _callView(context),
-          _Phase.ended => Scaffold(
-            body: SafeArea(
-              child: EmptyState(
-                icon: Icons.call_end,
-                title: _endedTitle,
-                message: _m.title,
-                action: FilledButton(
-                  key: const ValueKey('call-close'),
-                  onPressed: _close,
-                  child: const Text('Close'),
-                ),
-              ),
-            ),
-          ),
         };
       },
     );
@@ -450,6 +523,12 @@ class _CallSessionState extends ConsumerState<_CallSession> {
         child: Column(
           children: [
             _TopBar(title: _m.title, count: everyone.length),
+            if (_ending)
+              const Padding(
+                key: ValueKey('call-ending'),
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: LinearProgressIndicator(),
+              ),
             if (state == CallConnectionState.reconnecting)
               Container(
                 key: const ValueKey('call-reconnecting'),
@@ -521,7 +600,7 @@ class _CallSessionState extends ConsumerState<_CallSession> {
                 controller: _c,
                 participantCount: everyone.length,
                 onParticipants: _showParticipants,
-                onLeave: _onLeave,
+                onLeave: _ending ? null : _onLeave,
               ),
             ),
           ],

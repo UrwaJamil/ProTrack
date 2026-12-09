@@ -65,7 +65,9 @@ class Meeting {
     this.link,
     this.location,
     this.inApp = false,
+    this.instant = false,
     this.startedAt,
+    this.endedAt,
   });
 
   final String id;
@@ -93,8 +95,18 @@ class Meeting {
   /// meetings without the field are external.
   final bool inApp;
 
+  /// Started with "Start instant meeting": it has no real schedule, so
+  /// its call stays open for `instantMeetingMaxDuration` after the host
+  /// joins (not until `endAt`). Set only at create, with [inApp].
+  final bool instant;
+
   /// When the host first joined the in-app call (set once); null before.
   final DateTime? startedAt;
+
+  /// When the host chose "End meeting for everyone" (set once, only after
+  /// [startedAt]); null while it hasn't been ended explicitly. Once set the
+  /// meeting is never live again.
+  final DateTime? endedAt;
 
   bool get isCancelled => status == MeetingStatus.cancelled;
 
@@ -116,13 +128,16 @@ class Meeting {
     location: location ?? '',
     participantIds: participantIds,
     inApp: inApp,
+    instant: instant,
   );
 
-  /// A copy with [startedAt] set (the host's first join).
+  /// A copy with [startedAt] (the host's first join) or [endedAt] (ended
+  /// for everyone) set.
   Meeting copyWith({
     MeetingStatus? status,
     Map<String, Rsvp>? rsvp,
     DateTime? startedAt,
+    DateTime? endedAt,
   }) => Meeting(
     id: id,
     title: title,
@@ -139,7 +154,9 @@ class Meeting {
     scheduleVersion: scheduleVersion,
     createdAt: createdAt,
     inApp: inApp,
+    instant: instant,
     startedAt: startedAt ?? this.startedAt,
+    endedAt: endedAt ?? this.endedAt,
   );
 
   /// Throws [FormatException] for an unknown status (rules prevent it; the
@@ -167,7 +184,13 @@ class Meeting {
       createdAt: _date(map['createdAt'], fallback: DateTime.now()),
       // Missing on meetings created before in-app meetings existed.
       inApp: map['inApp'] == true,
+      instant: map['instant'] == true,
       startedAt: map['startedAt'] == null ? null : _date(map['startedAt']),
+      // A just-written server timestamp is pending (null) on the writer's
+      // own snapshot: count it as ended now rather than not ended.
+      endedAt: map.containsKey('endedAt')
+          ? _date(map['endedAt'], fallback: DateTime.now())
+          : null,
     );
   }
 
@@ -195,6 +218,7 @@ class MeetingDraft {
     this.link = '',
     this.location = '',
     this.inApp = false,
+    this.instant = false,
   });
 
   final String title;
@@ -211,6 +235,10 @@ class MeetingDraft {
   /// "In ProTrack" (a LiveKit call) vs "External link". Written only on
   /// create (the rules make it immutable); an in-app meeting has no link.
   final bool inApp;
+
+  /// "Start instant meeting" (always [inApp]). Written only on create, and
+  /// only when true.
+  final bool instant;
 
   /// The link to store: none for in-app meetings.
   String get effectiveLink => inApp ? '' : link.trim();
@@ -243,6 +271,7 @@ class MeetingDraft {
       'endAt': Timestamp.fromDate(endAt.toUtc()),
       'participantIds': participantsWith(organizerUid),
       if (!forUpdate) 'inApp': inApp,
+      if (!forUpdate && instant && inApp) 'instant': true,
       if (trimmedLink.isNotEmpty)
         'link': trimmedLink
       else if (forUpdate)

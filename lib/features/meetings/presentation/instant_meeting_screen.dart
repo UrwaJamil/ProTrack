@@ -21,9 +21,11 @@ import 'widgets/participant_picker.dart';
 
 /// "Start instant meeting" (Admin, `/leader/meetings/instant`): pick a
 /// project you lead and at least one participant, optionally a title
-/// ("Instant meeting" by default), then an in-app meeting is created for
-/// now → now + [meetingDuration] (with the usual `meeting_scheduled`
-/// notices) and the call opens at once, as host.
+/// ("Instant meeting" by default), then an in-app meeting is created with
+/// `instant: true` (`endAt` = now + [meetingDuration] only to satisfy the
+/// schema; its call stays open until the host ends it, at most
+/// [instantMeetingMaxDuration] after they join), with the usual
+/// `meeting_scheduled` notices, and the call opens at once, as host.
 class InstantMeetingScreen extends ConsumerWidget {
   const InstantMeetingScreen({super.key});
 
@@ -119,6 +121,9 @@ class _InstantMeetingFormState extends ConsumerState<_InstantMeetingForm> {
       endAt: start.add(meetingDuration),
       participantIds: _participants,
       inApp: true,
+      // No real schedule: the call stays open until the host ends it
+      // (at most instantMeetingMaxDuration after they join).
+      instant: true,
     );
     try {
       final id = await ref
@@ -214,7 +219,8 @@ class _InstantMeetingFormState extends ConsumerState<_InstantMeetingForm> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Starts now and lasts ${meetingDuration.inMinutes} minutes. '
+                  'Starts now and stays open until you end it (at most '
+                  '${instantMeetingMaxDuration.inHours} hours). '
                   'Participants are notified.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,

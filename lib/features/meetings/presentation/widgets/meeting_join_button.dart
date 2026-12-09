@@ -34,8 +34,12 @@ class MeetingJoinButton extends ConsumerWidget {
     final theme = Theme.of(context);
     final configured = ref.watch(meetingsConfiguredProvider);
     final status = meetingJoinStatus(meeting, uid, now: now);
+    // Ended (for everyone, or expired): no button at all, only the note.
+    final hidden = status == MeetingJoinStatus.ended;
     final host = meeting.isOrganizer(uid);
-    final reason = !configured ? meetingsNotConfiguredMessage : status.reason;
+    final reason = !configured && !hidden
+        ? meetingsNotConfiguredMessage
+        : status.reason;
     final enabled = configured && status.isOpen;
     final label = host ? 'Start meeting' : 'Join';
 
@@ -72,13 +76,13 @@ class MeetingJoinButton extends ConsumerWidget {
         spacing: 12,
         runSpacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
-        children: [button, ?note],
+        children: [if (!hidden) button, ?note],
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        button,
+        if (!hidden) button,
         if (note != null) ...[const SizedBox(height: 6), Center(child: note)],
       ],
     );

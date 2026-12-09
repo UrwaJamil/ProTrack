@@ -52,6 +52,8 @@ Meeting testMeeting({
   String? location,
   bool inApp = false,
   DateTime? startedAt,
+  bool instant = false,
+  DateTime? endedAt,
 }) {
   final s = start ?? DateTime(2026, 11, 17, 15);
   return Meeting(
@@ -71,6 +73,8 @@ Meeting testMeeting({
     createdAt: DateTime(2026, 11, 1),
     inApp: inApp,
     startedAt: startedAt,
+    instant: instant,
+    endedAt: endedAt,
   );
 }
 

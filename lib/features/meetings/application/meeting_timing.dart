@@ -1,10 +1,16 @@
 import '../data/meeting.dart';
+import 'meeting_join.dart';
 
 /// How far ahead "Starting soon" shows.
 const startingSoonWindow = Duration(minutes: 60);
 
-/// Computed on read, never stored: the meeting has ended.
-bool isMeetingPast(Meeting m, {required DateTime now}) => !m.endAt.isAfter(now);
+/// Computed on read: the meeting has ended. Ended for everyone
+/// (`endedAt`) is past at once; otherwise once `endAt` has passed, except
+/// while its in-app call is still live (an instant meeting, or one that
+/// runs over), so a live meeting never shows under Past.
+bool isMeetingPast(Meeting m, {required DateTime now}) =>
+    m.endedAt != null ||
+    (!m.endAt.isAfter(now) && !isMeetingLive(m, now: now));
 
 /// Starts today (local day) and hasn't ended yet.
 bool isMeetingToday(Meeting m, {required DateTime now}) {
@@ -19,7 +25,7 @@ bool isMeetingToday(Meeting m, {required DateTime now}) {
 /// Starts within the next [startingSoonWindow] (not yet started, not
 /// cancelled).
 bool isStartingSoon(Meeting m, {required DateTime now}) {
-  if (m.isCancelled) return false;
+  if (m.isCancelled || m.endedAt != null) return false;
   final until = m.startAt.difference(now);
   return until > Duration.zero && until <= startingSoonWindow;
 }

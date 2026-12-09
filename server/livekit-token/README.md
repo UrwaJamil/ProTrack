@@ -16,8 +16,10 @@ It is not deployed for you. Nothing here holds a real key or secret.
    - the caller is `organizerId` or in `participantIds`;
    - the meeting isn't `cancelled`;
    - `inApp` is `true`;
+   - `endedAt` is not set (the host hasn't ended it for everyone);
    - now is inside the join window (10 minutes before `startAt` to 30
-     minutes after `endAt`).
+     minutes after `endAt`; for instant meetings, `instant: true`, until
+     3 hours after `startedAt`, or after `startAt` before the host joins).
 3. Returns `{"token": "<LiveKit JWT>"}` (via `livekit-server-sdk`):
    - identity = the caller's uid, name = their `users/{uid}.name`;
    - room = the meeting id;

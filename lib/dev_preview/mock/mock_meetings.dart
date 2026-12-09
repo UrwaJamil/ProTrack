@@ -23,6 +23,11 @@ abstract final class MockMeetings {
   /// `meeting_started` notice for Ayesha.
   static const clientDemo = 'mtg8demo';
 
+  /// Instant meeting Tariq started at 9:00 and ended for everyone at 9:20
+  /// (`endedAt`): under Past, no Join, no Live card; the call route says
+  /// "This meeting has ended".
+  static const endedInstant = 'mtg9ended';
+
   static Meeting byId(String id) => all.firstWhere((m) => m.id == id);
 
   static final all = [
@@ -108,6 +113,17 @@ abstract final class MockMeetings {
       startedAt: DateTime(2026, 11, 9, 9, 46),
       agenda: 'Walk the client through the new login flow.',
     ),
+    _meeting(
+      endedInstant,
+      'Instant meeting',
+      MockProjects.mobileApp,
+      DateTime(2026, 11, 9, 9),
+      participants: [MockPeople.ayesha, MockPeople.sara],
+      inApp: true,
+      instant: true,
+      startedAt: DateTime(2026, 11, 9, 9),
+      endedAt: DateTime(2026, 11, 9, 9, 20),
+    ),
   ];
 
   static Meeting _meeting(
@@ -124,7 +140,9 @@ abstract final class MockMeetings {
     String? link,
     String? location,
     bool inApp = false,
+    bool instant = false,
     DateTime? startedAt,
+    DateTime? endedAt,
   }) => Meeting(
     id: id,
     title: title,
@@ -141,6 +159,8 @@ abstract final class MockMeetings {
     scheduleVersion: 0,
     createdAt: DateTime(2026, 11, 1),
     inApp: inApp,
+    instant: instant,
     startedAt: startedAt,
+    endedAt: endedAt,
   );
 }

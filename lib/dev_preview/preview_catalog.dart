@@ -502,6 +502,20 @@ final previewEntries = <PreviewEntry>[
       false,
     ),
     (
+      'Meeting detail: ended for everyone',
+      meetingDetailPath(MockMeetings.endedInstant, adminView: false),
+      'Video meetings',
+      'Instant meeting ended by the host: Ended, no Join',
+      false,
+    ),
+    (
+      'Call: meeting ended',
+      '/meeting/${MockMeetings.endedInstant}/call',
+      'Video meetings',
+      '"This meeting has ended" (no rejoin)',
+      false,
+    ),
+    (
       'Call lobby: host not started yet',
       '/meeting/${MockMeetings.huddle}/call',
       'Video meetings',

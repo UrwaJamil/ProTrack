@@ -17,7 +17,9 @@ class CallControlBar extends StatelessWidget {
   final MeetingRoomController controller;
   final int participantCount;
   final VoidCallback onParticipants;
-  final VoidCallback onLeave;
+
+  /// Null = disabled (e.g. while the host's "End for everyone" is saving).
+  final VoidCallback? onLeave;
 
   @override
   Widget build(BuildContext context) {

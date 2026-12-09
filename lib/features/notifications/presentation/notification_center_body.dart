@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../meetings/application/meeting_join.dart';
 import '../../meetings/application/meetings_providers.dart';
 import '../../meetings/data/meeting.dart';
 import '../../meetings/data/meeting_repository.dart';
@@ -125,6 +126,18 @@ class _ListState extends ConsumerState<_List> {
     final unread = items.where((n) => !n.read).length;
     final now = ref.watch(todayProvider);
     final projectNames = ref.watch(projectNamesProvider);
+    // A `meeting_started` notice of a meeting that has ended (for everyone,
+    // or expired) says "Ended" instead of "Tap to join now".
+    final meetingNow = ref.watch(meetingClockProvider)();
+    final meetings = {
+      for (final m in ref.watch(myMeetingsProvider).value ?? const <Meeting>[])
+        m.id: m,
+    };
+    bool meetingEnded(AppNotification n) {
+      if (n.type != NotificationType.meetingStarted) return false;
+      final m = meetings[n.meetingId];
+      return m != null && isMeetingEnded(m, now: meetingNow);
+    }
 
     return Align(
       alignment: Alignment.topCenter,
@@ -145,6 +158,7 @@ class _ListState extends ConsumerState<_List> {
                 key: ValueKey(n.id),
                 notification: n,
                 now: now,
+                meetingEnded: meetingEnded(n),
                 projectName: _nameOrNull(
                   projectLabel(projectNames, n.projectId),
                 ),

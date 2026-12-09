@@ -731,8 +731,13 @@ service cloud.firestore {
     // changes, so older meetings with just the organizer stay editable.
     // In-app video meetings: inApp (bool) is set only at create (older
     // meetings don't have it and never get it); startedAt is set once by
-    // the organizer (to request.time, in-app meetings only). The rsvp
-    // whitelist keeps participants away from both.
+    // the organizer (to request.time, in-app meetings only). instant
+    // (true, in-app only) is set only at create. endedAt is set once by
+    // the organizer ("End meeting for everyone", after startedAt, alone in
+    // its write) and never changes after; an ended meeting is read-only
+    // to the organizer. Live = startedAt set, endedAt not set, and not
+    // expired (computed in the app). The rsvp whitelist keeps participants
+    // away from all of these.
     match /meetings/{meetingId} {
       function meetingProject(d) {
         return get(/databases/$(database)/documents/projects/$(d.projectId))
@@ -744,7 +749,8 @@ service cloud.firestore {
         return d.keys().hasOnly(['title', 'agenda', 'projectId',
             'organizerId', 'startAt', 'endAt', 'link', 'location',
             'participantIds', 'rsvp', 'status', 'scheduleVersion',
-            'createdAt', 'updatedAt', 'inApp', 'startedAt'])
+            'createdAt', 'updatedAt', 'inApp', 'startedAt', 'instant',
+            'endedAt'])
           && d.keys().hasAll(['title', 'projectId', 'organizerId',
             'startAt', 'endAt', 'participantIds', 'rsvp', 'status',
             'scheduleVersion', 'createdAt', 'updatedAt'])
@@ -772,7 +778,10 @@ service cloud.firestore {
           && d.status in ['scheduled', 'cancelled']
           && d.scheduleVersion is int && d.scheduleVersion >= 0
           && (!('inApp' in d) || d.inApp is bool)
-          && (!('startedAt' in d) || d.startedAt is timestamp);
+          && (!('instant' in d)
+            || (d.instant == true && d.get('inApp', false) == true))
+          && (!('startedAt' in d) || d.startedAt is timestamp)
+          && (!('endedAt' in d) || d.endedAt is timestamp);
       }
 
       // Edit details or reschedule (scheduleVersion + 1), while scheduled.
@@ -788,13 +797,18 @@ service cloud.firestore {
         return before.organizerId == request.auth.uid
           && before.status == 'scheduled'
           && after.status == 'scheduled'
+          // An ended meeting (endedAt set) is read-only.
+          && !('endedAt' in before)
+          && !('endedAt' in after)
           && validMeeting(after)
           && after.organizerId == before.organizerId
           && after.projectId == before.projectId
           && after.createdAt == before.createdAt
           && after.updatedAt == request.time
-          // inApp is fixed at create (also never added or removed later).
+          // inApp and instant are fixed at create (also never added or
+          // removed later).
           && after.get('inApp', null) == before.get('inApp', null)
+          && after.get('instant', null) == before.get('instant', null)
           // startedAt: set once, to now, on an in-app meeting (the host's
           // first join); never changed or removed after that.
           && (after.get('startedAt', null) == before.get('startedAt', null)
@@ -809,6 +823,23 @@ service cloud.firestore {
               && after.scheduleVersion == before.scheduleVersion + 1)
             || (!timeChanged
               && after.scheduleVersion == before.scheduleVersion));
+      }
+
+      // "End meeting for everyone": only the organizer, only after the
+      // host joined (startedAt set), only once (endedAt absent before,
+      // = request.time after), and nothing else in the same write. After
+      // that endedAt never changes and is never removed (no other update
+      // path may touch it).
+      function endUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return before.organizerId == request.auth.uid
+          && before.status == 'scheduled'
+          && before.get('inApp', false) == true
+          && 'startedAt' in before
+          && !('endedAt' in before)
+          && after.diff(before).affectedKeys().hasOnly(['endedAt'])
+          && after.endedAt == request.time;
       }
 
       // A participant (not the organizer) still in the project sets only
@@ -849,10 +880,12 @@ service cloud.firestore {
         && request.resource.data.scheduleVersion == 0
         && request.resource.data.rsvp.size() == 0
         && !('startedAt' in request.resource.data)
+        && !('endedAt' in request.resource.data)
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
-      allow update: if signedIn() && (organizerUpdate() || rsvpUpdate());
+      allow update: if signedIn()
+        && (organizerUpdate() || rsvpUpdate() || endUpdate());
 
       // Cancel = delete: only the organizer, only before it starts (by
       // the clock) and, for in-app meetings, before the host joined
